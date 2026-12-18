@@ -312,6 +312,12 @@ export function processProductionTick(dt, offline = false) {
     // Jobs that use up resources go first, then pure producers fill whatever
     // space is left. That way a full resource stays steady at the top instead of
     // flickering (producers pausing one tick, consumers draining it the next).
+    // Villagers eat first when there's enough food, so the harvest can then top
+    // food up to full (eating last would leave it stuck just below the max).
+    const foodNeeded = G.pop.total * C.POP_EAT * dt;
+    const ateFirst = G.res.food.cur >= foodNeeded;
+    if (ateFirst) G.res.food.cur -= foodNeeded;
+
     const order = Object.keys(C.PROD).sort((a, b) => hasInputs(b) - hasInputs(a));
     for (const r in potential) delete potential[r];
 
@@ -366,13 +372,14 @@ export function processProductionTick(dt, offline = false) {
 
     for (let res in produced) addRes(res, produced[res]);
 
-    // Feed the population after this tick's harvest is in
-    const foodNeeded = G.pop.total * C.POP_EAT * dt;
+    // Otherwise feed the population after this tick's harvest is in
     potential.food = (potential.food || 0) - G.pop.total * C.POP_EAT;
     if (G.pop.total > 0) (breakdown.food ||= {}).eating = -G.pop.total * C.POP_EAT;
     let starving = false;
 
-    if (G.res.food.cur >= foodNeeded) {
+    if (ateFirst) {
+        G.starvationAccumulator = 0;
+    } else if (G.res.food.cur >= foodNeeded) {
         G.res.food.cur -= foodNeeded;
         G.starvationAccumulator = 0;
     } else {
