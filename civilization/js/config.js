@@ -14,7 +14,7 @@ export const C = {
         digger: { clay: 0.5 },
         hunter: { food: 1, skins: 0.2 }, 
         scholar: { science: 0.2 },
-        miner: { copper: 0.2, coal: 0.1, iron: 0.05, gold: 0.1 },
+        miner: { copper: 0.4, coal: 0.5, iron: 0.25, gold: 0.1 },
         blacksmith: { wood: -0.5, copper: -0.2, tools: 0.1 },
         smelter: { iron: -0.2, coal: -0.5, steel: 0.1 },
         priest: { faith: 0.5 },
