@@ -277,7 +277,10 @@ export function tick() {
 // One live step of `dt` seconds: production plus everything that reacts to it.
 // The pacing simulator calls this directly.
 export function advance(dt) {
-    processProductionTick(dt);
+    // Big steps (background tab runs about once a second) are split into small
+    // ones, so a tick never needs more food or room than storage can hold.
+    const steps = Math.max(1, Math.ceil(dt / 0.25));
+    for (let i = 0; i < steps; i++) processProductionTick(dt / steps);
     housekeeping(dt);
 }
 
@@ -293,7 +296,7 @@ function housekeeping(dt) {
 function autoRecruit() {
     // Only grow while food is comfortable, so auto-recruit never starves the town
     const food = G.res.food;
-    if (food.cur >= C.COST_VILLAGER && food.cur >= food.max * 0.5 && (rates.food || 0) > 0.5
+    if (food.cur >= C.COST_VILLAGER && food.cur >= food.max * 0.5 && (rates.food || 0) >= C.POP_EAT + 0.5
         && G.pop.total < getMaxPop()) {
         recruitVillager(true);
     }
@@ -341,7 +344,8 @@ export function processProductionTick(dt, offline = false) {
         let roomEff = outputs.length ? 0 : 1;
         for (const res of outputs) {
             const make = recipe[res] * count * dt * getOutputMult(job, res, mods);
-            const room = Math.max(0, G.res[res].max - G.res[res].cur - (produced[res] || 0));
+            const reserved = (res === 'food' && !ateFirst) ? foodNeeded : 0;   // eaten straight from the harvest
+            const room = Math.max(0, G.res[res].max - G.res[res].cur + reserved - (produced[res] || 0));
             roomEff = Math.max(roomEff, make > 0 ? Math.min(1, room / make) : 1);
         }
 
@@ -370,7 +374,11 @@ export function processProductionTick(dt, offline = false) {
         }
     }
 
-    for (let res in produced) addRes(res, produced[res]);
+    for (let res in produced) {
+        // Food the villagers still have to eat this tick isn't capped by storage yet
+        if (res === 'food' && !ateFirst) G.res.food.cur += produced.food;
+        else addRes(res, produced[res]);
+    }
 
     // Otherwise feed the population after this tick's harvest is in
     potential.food = (potential.food || 0) - G.pop.total * C.POP_EAT;
@@ -380,16 +388,17 @@ export function processProductionTick(dt, offline = false) {
     if (ateFirst) {
         G.starvationAccumulator = 0;
     } else if (G.res.food.cur >= foodNeeded) {
-        G.res.food.cur -= foodNeeded;
+        G.res.food.cur = Math.min(G.res.food.cur - foodNeeded, G.res.food.max);
         G.starvationAccumulator = 0;
     } else {
         G.res.food.cur = 0;
         starving = G.pop.total > 0;
         if (starving && !offline) {
             G.starvationAccumulator += dt;
-            while (G.starvationAccumulator >= 1.0 && G.pop.total > 0) {
+            // One death per 2 seconds without food
+            while (G.starvationAccumulator >= 2.0 && G.pop.total > 0) {
                 killVillager();
-                G.starvationAccumulator -= 1.0;
+                G.starvationAccumulator -= 2.0;
                 log("A villager has died from starvation!", "bad");
             }
         }
@@ -523,8 +532,11 @@ function killVillager() {
         G.pop.idle--;
         return;
     }
-    // Pick a victim weighted by how many people work each job
-    const jobs = Object.keys(G.pop).filter(k => k !== 'total' && k !== 'idle' && G.pop[k] > 0);
+    // Pick a victim weighted by how many people work each job, sparing the
+    // people who make food (losing them would only make the famine worse)
+    const makesFood = (j) => (C.PROD[j]?.food || 0) > 0;
+    let jobs = Object.keys(G.pop).filter(k => k !== 'total' && k !== 'idle' && G.pop[k] > 0);
+    if (jobs.some(j => !makesFood(j))) jobs = jobs.filter(j => !makesFood(j));
     const employed = jobs.reduce((sum, j) => sum + G.pop[j], 0);
     let pick = Math.random() * employed;
     for (const job of jobs) {
