@@ -29,6 +29,8 @@ export const hooks = {
 export const rates = {};
 // How well each job ran last tick (0 = idle/no inputs, 1 = full speed)
 export const jobEff = {};
+// Why a job is slowed down: 'inputs' (short on materials) or 'full' (no room for its output)
+export const jobLimit = {};
 // Per-resource breakdown of the last tick: { res: { job: perSecond } } (for tooltips)
 export const breakdown = {};
 
@@ -299,38 +301,59 @@ function autoRecruit() {
 
 // Runs one production step of `dt` seconds. Returns true if the population ran out of food.
 // When `offline` is true nobody dies and temporary buffs don't apply.
+const hasInputs = (job) => Object.values(C.PROD[job]).some(v => v < 0);
+const potential = {};
+
 export function processProductionTick(dt, offline = false) {
-    const deltas = {};
     const produced = {};
     const mods = getModifiers(!offline);
     for (const r in breakdown) delete breakdown[r];
 
-    for (let job in C.PROD) {
+    // Jobs that use up resources go first, then pure producers fill whatever
+    // space is left. That way a full resource stays steady at the top instead of
+    // flickering (producers pausing one tick, consumers draining it the next).
+    const order = Object.keys(C.PROD).sort((a, b) => hasInputs(b) - hasInputs(a));
+    for (const r in potential) delete potential[r];
+
+    for (const job of order) {
         const count = G.pop[job];
+        delete jobLimit[job];
         if (!count || count <= 0) { jobEff[job] = 0; continue; }
 
         const recipe = C.PROD[job];
         const outputs = Object.keys(recipe).filter(r => recipe[r] > 0);
 
-        // Don't burn inputs when everything this job makes is already full
-        if (outputs.length > 0 && outputs.every(r => G.res[r].cur >= G.res[r].max)) {
-            jobEff[job] = 0;
-            continue;
-        }
-
-        let efficiency = 1.0;
-        for (let res in recipe) {
+        // Limited by inputs on hand
+        let inputEff = 1.0;
+        for (const res in recipe) {
             if (recipe[res] < 0) {
-                const amountNeeded = -recipe[res] * count * dt;
-                if (G.res[res].cur < amountNeeded) {
-                    efficiency = Math.min(efficiency, G.res[res].cur / amountNeeded);
-                }
+                const needed = -recipe[res] * count * dt;
+                if (G.res[res].cur < needed) inputEff = Math.min(inputEff, G.res[res].cur / needed);
             }
         }
+        // Limited by free storage for its outputs (the most useful output counts)
+        let roomEff = outputs.length ? 0 : 1;
+        for (const res of outputs) {
+            const make = recipe[res] * count * dt * getOutputMult(job, res, mods);
+            const room = Math.max(0, G.res[res].max - G.res[res].cur - (produced[res] || 0));
+            roomEff = Math.max(roomEff, make > 0 ? Math.min(1, room / make) : 1);
+        }
+
+        const efficiency = Math.max(0, Math.min(inputEff, roomEff));
         jobEff[job] = efficiency;
+        if (efficiency < 0.99) jobLimit[job] = inputEff <= roomEff ? 'inputs' : 'full';
+
+        // What this job contributes to the displayed rate. Producers without
+        // inputs count at full speed (their surplus is real, just not storable).
+        const shownEff = hasInputs(job) ? efficiency : inputEff;
+        for (const res in recipe) {
+            const mult = recipe[res] > 0 ? getOutputMult(job, res, mods) : 1;
+            potential[res] = (potential[res] || 0) + recipe[res] * count * shownEff * mult;
+            (breakdown[res] ||= {})[job] = recipe[res] * count * shownEff * mult;
+        }
         if (efficiency <= 0) continue;
 
-        for (let res in recipe) {
+        for (const res in recipe) {
             let amount = recipe[res] * count * dt * efficiency;
             if (amount < 0) {
                 G.res[res].cur = Math.max(0, G.res[res].cur + amount);
@@ -338,8 +361,6 @@ export function processProductionTick(dt, offline = false) {
                 amount *= getOutputMult(job, res, mods);
                 produced[res] = (produced[res] || 0) + amount;
             }
-            deltas[res] = (deltas[res] || 0) + amount;
-            (breakdown[res] ||= {})[job] = amount / dt;
         }
     }
 
@@ -347,7 +368,7 @@ export function processProductionTick(dt, offline = false) {
 
     // Feed the population after this tick's harvest is in
     const foodNeeded = G.pop.total * C.POP_EAT * dt;
-    deltas.food = (deltas.food || 0) - foodNeeded;
+    potential.food = (potential.food || 0) - G.pop.total * C.POP_EAT;
     if (G.pop.total > 0) (breakdown.food ||= {}).eating = -G.pop.total * C.POP_EAT;
     let starving = false;
 
@@ -367,7 +388,7 @@ export function processProductionTick(dt, offline = false) {
         }
     }
 
-    for (let res in G.res) rates[res] = (deltas[res] || 0) / dt;
+    for (let res in G.res) rates[res] = potential[res] || 0;
     return starving;
 }
 
@@ -739,6 +760,7 @@ export function resetGameState() {
     for(let t in G.tech) G.tech[t].researched = false;
     for(let k in rates) rates[k] = 0;
     for(let k in jobEff) delete jobEff[k];
+    for(let k in jobLimit) delete jobLimit[k];
 
     invalidate();
     getUnlocked();

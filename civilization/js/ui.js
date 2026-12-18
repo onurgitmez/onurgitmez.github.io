@@ -267,9 +267,8 @@ function updateJobOutputs() {
         let text = `Each: ${jobPerWorker(job)}`;
         const eff = E.jobEff[job];
         if (G.pop[job] > 0 && eff !== undefined && eff < 0.99) {
-            const outputs = Object.keys(C.PROD[job]).filter(r => C.PROD[job][r] > 0);
-            const full = outputs.length && outputs.every(r => G.res[r].cur >= G.res[r].max);
-            text += full ? ' · ⏸️ storage full' : eff === 0 ? ' · ⚠️ missing inputs' : ` · ⚠️ ${Math.round(eff * 100)}% speed`;
+            text += E.jobLimit[job] === 'full' ? ' · ⏸️ storage full'
+                : eff === 0 ? ' · ⚠️ missing inputs' : ` · ⚠️ ${Math.round(eff * 100)}% speed (short on inputs)`;
         }
         setText(el, text);
     }
@@ -612,7 +611,9 @@ function tipContent(key) {
         const eff = E.jobEff[id];
         if (G.pop[id] > 0 && eff !== undefined && eff < 0.99) {
             const missing = Object.keys(C.PROD[id]).filter(r => C.PROD[id][r] < 0 && G.res[r].cur < 1);
-            lines.push(eff === 0 && missing.length === 0 ? '⚠️ Paused: storage for its output is full' : `⚠️ Running at ${Math.round(eff * 100)}%${missing.length ? ` (short on ${missing.join(', ')})` : ''}`);
+            lines.push(E.jobLimit[id] === 'full'
+                ? `⏸️ Running at ${Math.round(eff * 100)}%: storage for its output is full`
+                : `⚠️ Running at ${Math.round(eff * 100)}%${missing.length ? ` (short on ${missing.join(', ')})` : ' (short on inputs)'}`);
         }
     } else if (kind === 'build') {
         title = BUILDING_INFO[id].title;
