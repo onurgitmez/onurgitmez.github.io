@@ -1,7 +1,7 @@
 import { G } from './state.js';
-import { C, ACHIEVEMENTS } from './config.js';
-import { formatTime, formatNumber, log } from './utils.js';
-import { getNetRate, getCost } from './engine.js';
+import { C, ACHIEVEMENTS, WONDERS, ERA_NAMES } from './config.js';
+import { formatTime, formatNumber, formatRate, log } from './utils.js';
+import { getNetRate, getCost, getMaxPop, canAfford, isWonder } from './engine.js';
 
 // ===== UI GENERATION =====
 export function generateJobsUI() {
@@ -52,7 +52,7 @@ export function generateJobsUI() {
         // Era 5
         nucleartech: { title: "☢️ Nuclear Tech", desc: "Nuclear power", locked: true },
         synthesizer: { title: "🔬 Synthesizer", desc: "Superalloy", locked: true },
-        geneticist: { title: "🧬 Geneticist", desc: "Boosts pop", locked: true },
+        geneticist: { title: "🧬 Geneticist", desc: "+5 max population each (uses science & power)", locked: true },
         aiarchitect: { title: "🤖 AI Architect", desc: "AI science", locked: true },
         miner_uranium: { title: "☢️ Uranium Miner", desc: "Mines uranium", locked: true },
         refiner: { title: "🚀 Refiner", desc: "Rocket fuel", locked: true },
@@ -90,7 +90,7 @@ export function generateBuildingsUI() {
         hut: { title: "🏚️ Hut", desc: "+5 max population" },
         stockpile: { title: "📦 Stockpile", desc: "+20 wood storage" },
         granary: { title: "🌾 Granary", desc: "+50 food storage", locked: true },
-        warehouse: { title: "🏭 Warehouse", desc: "+100 all storage", locked: true },
+        warehouse: { title: "🏭 Warehouse", desc: "+100 storage for every resource except food & science", locked: true },
         vault: { title: "🏦 Vault", desc: "+20 gold storage", locked: true },
         house: { title: "🏠 House", desc: "+10 max population", locked: true },
         library: { title: "📚 Library", desc: "+100 science storage", locked: true },
@@ -99,7 +99,7 @@ export function generateBuildingsUI() {
         // Era 1
         sawmill: { title: "🪚 Sawmill", desc: "+50 lumber storage", locked: true },
         glassworks: { title: "🏺 Glassworks", desc: "+50 glass storage", locked: true },
-        academy: { title: "🎓 Academy", desc: "+200 science storage", locked: true },
+        academy: { title: "🎓 Academy", desc: "+2,500 science storage", locked: true },
         magetower: { title: "🗼 Mage Tower", desc: "+50 mana storage", locked: true },
         colosseum: { title: "🏟️ Colosseum", desc: "+30 max pop", locked: true },
         parthenon: { title: "🏛️ Parthenon", desc: "Monument (Era 2)", locked: true },
@@ -113,7 +113,7 @@ export function generateBuildingsUI() {
         bank: { title: "🏦 Bank", desc: "+50 gold storage", locked: true },
         museum: { title: "🖼️ Museum", desc: "+50 art storage", locked: true },
         shipyard: { title: "⛵ Shipyard", desc: "+50 spices storage", locked: true },
-        observatory: { title: "🔭 Observatory", desc: "+300 science storage", locked: true },
+        observatory: { title: "🔭 Observatory", desc: "+13,000 science storage", locked: true },
         printingpress: { title: "📰 Printing Press", desc: "+50 parchment storage", locked: true },
         globetheatre: { title: "🎭 Globe Theatre", desc: "Monument (Era 4)", locked: true },
         // Era 4
@@ -121,11 +121,11 @@ export function generateBuildingsUI() {
         powerplant: { title: "⚡ Power Plant", desc: "+200 power storage", locked: true },
         factory: { title: "🏭 Factory", desc: "+100 concrete storage", locked: true },
         skyscraper: { title: "🏢 Skyscraper", desc: "+100 max population", locked: true },
-        railroad: { title: "🚂 Railroad", desc: "+500 all storage", locked: true },
+        railroad: { title: "🚂 Railroad", desc: "+500 storage for every resource", locked: true },
         eiffeltower: { title: "🗼 Eiffel Tower", desc: "Monument (Era 5)", locked: true },
         // Era 5
-        nuclearreactor: { title: "☢️ Nuclear Reactor", desc: "+500 power storage", locked: true },
-        launchpad: { title: "🚀 Launch Pad", desc: "+100 rocket fuel storage", locked: true },
+        nuclearreactor: { title: "☢️ Nuclear Reactor", desc: "+500 power, +150,000 science storage", locked: true },
+        launchpad: { title: "🚀 Launch Pad", desc: "+100 rocket fuel, +500 superalloy & nanobot storage", locked: true },
         cryochamber: { title: "❄️ Cryochamber", desc: "+200 max population", locked: true },
         hadroncollider: { title: "⚛️ Hadron Collider", desc: "+10 antimatter storage", locked: true },
         spaceelevator: { title: "🛰️ Space Elevator", desc: "Victory!", locked: true }
@@ -141,7 +141,7 @@ export function generateBuildingsUI() {
                 <span class="card-desc">${bld.desc}</span>
                 <button id="btn-${key}" class="btn-action" onclick="window.buildStructure('${key}')">
                     <span id="${key}-cost">...</span>
-                    <span class="build-max" onclick="window.buildMax(event, '${key}')">MAX</span>
+                    ${isWonder(key) ? '' : `<span class="build-max" onclick="window.buildMax(event, '${key}')">MAX</span>`}
                 </button>
             </div>
         `;
@@ -155,18 +155,18 @@ export function generateTechUI() {
     
     const tech = {
         // Era 0
-        stoneTools: { title: "🪨 Stone Tools", desc: "Unlocks Mason & Digger" },
-        mining: { title: "⛏️ Mining", desc: "Unlocks Miner", locked: true },
+        stoneTools: { title: "🪨 Stone Tools", desc: "Mason, Digger, Hunter & Library" },
+        mining: { title: "⛏️ Mining", desc: "Miner & Vault", locked: true },
         construction: { title: "🏗️ Construction", desc: "Granary & Warehouse", locked: true },
         smelting: { title: "🔥 Smelting", desc: "Blacksmith & Smelter", locked: true },
-        steelwork: { title: "⚙️ Steelworking", desc: "Better steel", locked: true },
+        steelwork: { title: "⚙️ Steelworking", desc: "Smelters produce 50% more steel", locked: true },
         mysticism: { title: "🙏 Mysticism", desc: "Priest & Temple", locked: true },
         monumentalism: { title: "🔺 Monumentalism", desc: "Great Pyramid", locked: true },
         // Era 1
         mathematics: { title: "📐 Mathematics", desc: "Carpenter", locked: true },
         engineering: { title: "🏗️ Engineering", desc: "Brickmaker", locked: true },
         glassblowing: { title: "🏺 Glassblowing", desc: "Glassblower", locked: true },
-        currency: { title: "💰 Currency", desc: "Vault & Academy", locked: true },
+        currency: { title: "💰 Currency", desc: "Academy", locked: true },
         drama: { title: "🎭 Drama", desc: "Colosseum", locked: true },
         magic: { title: "✨ Magic", desc: "Wizard", locked: true },
         alchemy: { title: "⚗️ Alchemy", desc: "Alchemist", locked: true },
@@ -181,12 +181,12 @@ export function generateTechUI() {
         inquisition: { title: "⚖️ Inquisition", desc: "Inquisitors", locked: true },
         gothicarch: { title: "⛪ Gothic Architecture", desc: "Grand Cathedral", locked: true },
         // Era 3
-        exploration: { title: "🗺️ Exploration", desc: "Navigators", locked: true },
+        exploration: { title: "🗺️ Exploration", desc: "Navigators & Shipyard", locked: true },
         gunpowdertech: { title: "💥 Gunpowder", desc: "Chemists", locked: true },
         banking: { title: "💰 Banking", desc: "Bankers", locked: true },
         artistry: { title: "🎨 Artistry", desc: "Painters", locked: true },
-        navigation: { title: "🧭 Navigation", desc: "Advanced trade", locked: true },
-        printing: { title: "📰 Printing Press", desc: "Mass production", locked: true },
+        navigation: { title: "🧭 Navigation", desc: "Navigators bring back 2x spices", locked: true },
+        printing: { title: "📰 Printing Press", desc: "Printing Press & Observatory", locked: true },
         humanism: { title: "🎭 Humanism", desc: "Globe Theatre", locked: true },
         // Era 4
         steelframe: { title: "🏢 Steel Frame", desc: "Skyscrapers", locked: true },
@@ -223,139 +223,210 @@ export function generateTechUI() {
 }
 
 // ===== UI UPDATES =====
-export function updateUI() {
-    checkUnlocks(); 
+let activeTab = 'village';
+let renderedAchievementCount = -1;
+let lastStatsRender = 0;
 
-    // Update resources
+const setText = (el, text) => { if (el && el.textContent !== text) el.textContent = text; };
+
+export function updateUI() {
+    checkUnlocks();
+
+    // Resources
     for(let r in G.res) {
         if(!G.res[r].unlocked) continue;
-        
-        const curEl = document.getElementById(`${r}-current`);
-        const maxEl = document.getElementById(`${r}-max`);
+        const res = G.res[r];
+
         const barEl = document.getElementById(`${r}-bar`);
         const rateEl = document.getElementById(`${r}-rate`);
-        const boxEl = document.getElementById(`box-${r}`);
-        
-        if(boxEl) boxEl.classList.remove('locked');
-        if(curEl) curEl.innerText = formatNumber(Math.floor(G.res[r].cur));
-        if(maxEl) maxEl.innerText = formatNumber(G.res[r].max);
-        if(barEl) barEl.style.width = Math.min(100, (G.res[r].cur / G.res[r].max) * 100) + "%";
-        
+        setText(document.getElementById(`${r}-current`), formatNumber(res.cur));
+        setText(document.getElementById(`${r}-max`), formatNumber(res.max));
+        if(barEl) barEl.style.width = Math.min(100, res.max > 0 ? (res.cur / res.max) * 100 : 0) + "%";
+
         if(rateEl) {
             const rate = getNetRate(r);
-            rateEl.innerText = (rate >= 0 ? "+" : "") + formatNumber(rate) + "/s";
-            rateEl.style.color = rate > 0 ? "var(--accent-food)" : rate < 0 ? "var(--accent-danger)" : "#555";
+            setText(rateEl, formatRate(rate));
+            rateEl.style.color = rate > 0.001 ? "var(--accent-food)" : rate < -0.001 ? "var(--accent-danger)" : "#555";
         }
     }
-    
-    // Update population
-    let maxPopEl = document.getElementById('pop-max');
-    // Calculate max pop dynamically (from engine.js)
-    import('./engine.js').then(module => {
-        if(maxPopEl) maxPopEl.innerText = formatNumber(module.getMaxPop());
-        
-        const btnRecruit = document.getElementById('btn-recruit');
-        if(btnRecruit) btnRecruit.disabled = G.res.food.cur < C.COST_VILLAGER || G.pop.total >= module.getMaxPop();
-    });
 
-    document.getElementById('pop-total').innerText = formatNumber(G.pop.total);
-    document.getElementById('pop-idle').innerText = formatNumber(G.pop.idle);
-    document.getElementById('current-era').innerText = G.era;
-    
-    // Update prestige
-    if(G.prestigeLevel > 0) {
-        document.getElementById('prestige-level').style.display = 'block';
-        document.getElementById('prestige-count').innerText = G.prestigeLevel;
-    }
-    
-    // Update job counts  
+    // Population
+    const maxPop = getMaxPop();
+    setText(document.getElementById('pop-max'), formatNumber(maxPop));
+    setText(document.getElementById('pop-total'), formatNumber(G.pop.total));
+    setText(document.getElementById('pop-idle'), formatNumber(G.pop.idle));
+    setText(document.getElementById('current-era'), `${G.era} · ${ERA_NAMES[G.era] || ''}`);
+    const btnRecruit = document.getElementById('btn-recruit');
+    if(btnRecruit) btnRecruit.disabled = G.res.food.cur < C.COST_VILLAGER || G.pop.total >= maxPop;
+
+    // Prestige
+    const prestigeBtn = document.getElementById('btn-prestige');
+    if (prestigeBtn) prestigeBtn.style.display = G.era >= 3 ? 'block' : 'none';
+    const prestigeLabel = document.getElementById('prestige-level');
+    if (prestigeLabel) prestigeLabel.style.display = G.prestigeLevel > 0 ? 'block' : 'none';
+    setText(document.getElementById('prestige-count'), String(G.prestigeLevel));
+
+    // Job counts
     for(let job in G.pop) {
         if(job === 'total' || job === 'idle') continue;
-        const el = document.getElementById(`count-${job}`);
-        if(el) el.innerText = formatNumber(G.pop[job]);
+        setText(document.getElementById(`count-${job}`), formatNumber(G.pop[job]));
     }
-    
-    // Update tech buttons
+
+    // Tech buttons
     for(let tech in G.tech) {
         const btn = document.getElementById(`btn-tech-${tech}`);
         const card = document.getElementById(`tech-${tech}`);
-        if(btn) {
-            if(G.tech[tech].researched) {
-                btn.innerText = "Researched";
-                if(card) card.classList.add('tech-purchased');
-            } else {
-                btn.disabled = G.res.science.cur < G.tech[tech].cost;
-            }
+        if(!btn) continue;
+        if(G.tech[tech].researched) {
+            setText(btn, "Researched");
+            if(card) card.classList.add('tech-purchased');
+        } else {
+            btn.disabled = G.res.science.cur < G.tech[tech].cost;
         }
     }
-    
-    // Update building buttons
+
+    // Building buttons
     for(let b in G.bld) {
-        const countEl = document.getElementById(`${b}-count`);
-        if(countEl) countEl.innerText = formatNumber(G.bld[b].count);
-        
+        setText(document.getElementById(`${b}-count`), formatNumber(G.bld[b].count));
+
         const btn = document.getElementById(`btn-${b}`);
         const costEl = document.getElementById(`${b}-cost`);
-        if(btn && costEl) {
-            const costs = getCost(b);
-            let str = "";
-            let canAfford = true;
-            for(let res in costs) {
-                if(!G.res[res]) continue;
-                str += `${formatNumber(costs[res])} ${res}, `;
-                if(G.res[res].cur < costs[res]) canAfford = false;
-            }
-            costEl.innerText = str.slice(0, -2);
-            btn.disabled = !canAfford;
+        if(!btn || !costEl) continue;
+
+        if (isWonder(b) && G.bld[b].count >= 1) {
+            setText(costEl, "Built ✓");
+            btn.disabled = true;
+            document.getElementById(`build-${b}`)?.classList.add('tech-purchased');
+            continue;
         }
+        const costs = getCost(b);
+        const parts = [];
+        for(let res in costs) {
+            if(G.res[res]) parts.push(`${formatNumber(costs[res])} ${res}`);
+        }
+        setText(costEl, parts.join(', '));
+        btn.disabled = !canAfford(b);
     }
-    
-    updateAchievements();
-    updateStatistics();
+
+    // Only draw what the player can see
+    if (activeTab === 'village') {
+        updateEraProgress();
+        updateHint();
+    }
+    if (activeTab === 'achievements') updateAchievements();
+    if (activeTab === 'stats' && Date.now() - lastStatsRender > 1000) updateStatistics();
+}
+
+// ===== ERA PROGRESS & HINTS =====
+function getCurrentWonder() {
+    for (let key in WONDERS) {
+        if (WONDERS[key].era === G.era) return key;
+    }
+    return null;
+}
+
+function updateEraProgress() {
+    const container = document.getElementById('era-advance-container');
+    if (!container) return;
+
+    const wonder = getCurrentWonder();
+    let html = '';
+    if (!wonder) {
+        html = '<div class="era-card">🎉 You have built every wonder. Prestige to start again with a production bonus.</div>';
+    } else if (G.bld[wonder].count >= 1) {
+        html = '<div class="era-card">🎉 You have reached the stars! Prestige to start again with a production bonus.</div>';
+    } else {
+        const title = document.querySelector(`#build-${wonder} .card-title`)?.firstChild?.textContent.replace(/\(\s*$/, '').trim() || wonder;
+        const tech = WONDERS[wonder].tech;
+        const next = G.era < 5 ? `Era ${G.era + 1}: ${ERA_NAMES[G.era + 1]}` : 'Victory';
+        html = `<div class="era-card"><div class="era-goal">Build <b>${title}</b> to reach ${next}</div>`;
+
+        if (!G.tech[tech].researched) {
+            const techTitle = document.querySelector(`#tech-${tech} .card-title`)?.textContent || tech;
+            const techVisible = !document.getElementById(`tech-${tech}`)?.classList.contains('locked');
+            html += techVisible
+                ? `<div class="era-step">First research <b>${techTitle}</b> in the Technology tab.</div>`
+                : `<div class="era-step">Keep researching technologies to unlock it.</div>`;
+            html += progressRow('science', G.res.science.cur, G.tech[tech].cost);
+        } else {
+            const costs = getCost(wonder);
+            for (let res in costs) html += progressRow(res, G.res[res].cur, costs[res]);
+        }
+        html += '</div>';
+    }
+    if (container.innerHTML !== html) container.innerHTML = html;
+}
+
+function progressRow(res, cur, need) {
+    const pct = Math.min(100, need > 0 ? (cur / need) * 100 : 100);
+    const max = G.res[res].max;
+    const warn = max < need ? ` <span class="era-warn">(storage ${formatNumber(max)} — build more storage)</span>` : '';
+    return `<div class="era-row"><span>${res}</span><span>${formatNumber(cur)} / ${formatNumber(need)}${warn}</span></div>
+        <div class="res-bar-bg"><div class="res-bar-fill" style="width:${pct.toFixed(1)}%;background:var(--primary)"></div></div>`;
+}
+
+function updateHint() {
+    const el = document.getElementById('hint');
+    if (!el) return;
+    let hint = '';
+    if (G.pop.total === 0 && G.res.food.cur < C.COST_VILLAGER) hint = '👋 Click <b>Gather Resources</b> to collect food, then recruit your first villager.';
+    else if (G.pop.total === 0) hint = '👥 You have enough food — click <b>Recruit Villager</b>.';
+    else if (G.pop.idle > 0) hint = '👷 You have idle villagers. Give them a job in the <b>Jobs</b> tab (start with Farmers so nobody starves).';
+    else if (getNetRate('food') < 0) hint = '⚠️ Your people eat more than they grow. Move some workers to <b>Farmer</b>.';
+    else if (!G.tech.stoneTools.researched) hint = '📚 Put villagers to work as <b>Scholars</b> and research <b>Stone Tools</b> in the Technology tab.';
+    else if (G.bld.hut.count === 0) hint = '🏚️ Build <b>Huts</b> in the Buildings tab to grow your population.';
+    if (el.dataset.hint !== hint) { el.dataset.hint = hint; el.innerHTML = hint; }
+    el.style.display = hint ? 'block' : 'none';
+}
+
+// ===== NOTIFICATIONS =====
+export function showNotification(title, desc, kind = 'positive', duration = 4000) {
+    let stack = document.getElementById('toast-stack');
+    if (!stack) {
+        stack = document.createElement('div');
+        stack.id = 'toast-stack';
+        document.body.appendChild(stack);
+    }
+    const notif = document.createElement('div');
+    notif.className = `event-notification ${kind}`;
+    const t = document.createElement('div');
+    t.className = 'event-title';
+    t.textContent = title;
+    const d = document.createElement('div');
+    d.className = 'event-desc';
+    d.textContent = desc;
+    notif.append(t, d);
+    stack.appendChild(notif);
+    // Keep at most 4 on screen
+    while (stack.children.length > 4) stack.firstChild.remove();
+    setTimeout(() => notif.remove(), duration);
 }
 
 export function showEventNotification(event) {
-    const notif = document.createElement('div');
-    notif.className = `event-notification ${event.type === 'good' ? 'positive' : 'negative'}`;
-    notif.innerHTML = `
-        <div class="event-title">${event.name}</div>
-        <div class="event-desc">${event.desc}</div>
-    `;
-    document.body.appendChild(notif);
-    setTimeout(() => notif.remove(), 4000);
+    showNotification(event.name, event.desc, event.type === 'good' ? 'positive' : 'negative');
 }
 
 export function showAchievement(key) {
     const ach = ACHIEVEMENTS[key];
     if(!ach) return;
-    
-    G.stats.achievementsUnlocked++;
     log(`🏆 Achievement: ${ach.name}`, "good");
-    
-    const notif = document.createElement('div');
-    notif.className = 'event-notification positive';
-    notif.innerHTML = `
-        <div class="event-title">${ach.icon} ${ach.name}</div>
-        <div class="event-desc">${ach.desc}</div>
-    `;
-    document.body.appendChild(notif);
-    setTimeout(() => notif.remove(), 5000);
+    showNotification(`${ach.icon} ${ach.name}`, ach.desc, 'positive', 5000);
 }
 
 export function updateAchievements() {
     const container = document.getElementById('achievements-container');
     if(!container) return;
-    
+
+    const unlockedCount = Object.keys(ACHIEVEMENTS).filter(k => G.achievements[k]).length;
+    if (unlockedCount === renderedAchievementCount) return;
+    renderedAchievementCount = unlockedCount;
+
     let html = '';
-    let unlockedCount = 0;
-    
     for(let key in ACHIEVEMENTS) {
         const ach = ACHIEVEMENTS[key];
         const unlocked = G.achievements[key];
-        if(unlocked) unlockedCount++;
-        
         html += `
-            <div class="achievement-card ${unlocked ? 'unlocked' : 'locked'}">
+            <div class="achievement-card ${unlocked ? 'unlocked' : 'locked-ach'}">
                 <div class="achievement-icon">${ach.icon}</div>
                 <div class="achievement-info">
                     <div class="achievement-title">${ach.name}</div>
@@ -365,9 +436,8 @@ export function updateAchievements() {
             </div>
         `;
     }
-    
     container.innerHTML = html;
-    
+
     const progress = document.getElementById('achievement-progress');
     if(progress) progress.innerText = `(${unlockedCount}/${Object.keys(ACHIEVEMENTS).length})`;
 }
@@ -375,7 +445,10 @@ export function updateAchievements() {
 export function updateStatistics() {
     const container = document.getElementById('stats-container');
     if(!container) return;
-    
+    lastStatsRender = Date.now();
+
+    const total = Object.keys(ACHIEVEMENTS).length;
+    const unlocked = Object.keys(ACHIEVEMENTS).filter(k => G.achievements[k]).length;
     const stats = [
         { title: "Time Played", value: formatTime(G.stats.timePlayed) },
         { title: "Total Resources", value: formatNumber(G.stats.totalResourcesGathered) },
@@ -387,39 +460,48 @@ export function updateStatistics() {
         { title: "Highest Era", value: G.stats.eraReached },
         { title: "Prestige Level", value: G.prestigeLevel },
         { title: "Production Bonus", value: `+${(G.prestigeLevel * 5)}%` },
-        { title: "Achievements", value: `${G.stats.achievementsUnlocked}/${Object.keys(ACHIEVEMENTS).length}` },
+        { title: "Achievements", value: `${unlocked}/${total}` },
         { title: "Current Population", value: formatNumber(G.pop.total) }
     ];
-    
-    let html = '';
-    for(let stat of stats) {
-        html += `
+
+    container.innerHTML = stats.map(stat => `
             <div class="stat-card">
                 <div class="stat-card-title">${stat.title}</div>
                 <div class="stat-card-value">${stat.value}</div>
-            </div>
-        `;
-    }
-    
-    container.innerHTML = html;
+            </div>`).join('');
 }
 
 export function switchTab(tab, event) {
     document.querySelectorAll('.content-area').forEach(e => e.classList.remove('active'));
     document.querySelectorAll('.tab-btn').forEach(e => e.classList.remove('active'));
     document.getElementById(`tab-${tab}`).classList.add('active');
-    event.target.classList.add('active');
+    const btn = event?.currentTarget || document.querySelector(`.tab-btn[data-tab="${tab}"]`);
+    if (btn) btn.classList.add('active');
+    activeTab = tab;
+    renderedAchievementCount = -1;
+    lastStatsRender = 0;
+    updateUI();
+}
+
+// After a prestige: put every card and resource back to its locked starting state
+export function resetUIState() {
+    generateJobsUI();
+    generateBuildingsUI();
+    generateTechUI();
+    const starters = ['box-food', 'box-wood', 'box-science'];
+    document.querySelectorAll('aside .res-box, aside .sb-category[id]').forEach(el => {
+        if (!starters.includes(el.id)) el.classList.add('locked');
+    });
+    renderedAchievementCount = -1;
 }
 
 export function checkUnlocks() {
     const unlock = (id) => {
         const el = document.getElementById(id);
-        if (el && el.classList.contains('locked')) {
-            el.classList.remove('locked');
-            if(id.startsWith('box-')) {
-                const resName = id.replace('box-', '');
-                if(G.res[resName]) G.res[resName].unlocked = true;
-            }
+        if (el) el.classList.remove('locked');
+        if (id.startsWith('box-')) {
+            const resName = id.replace('box-', '');
+            if (G.res[resName]) G.res[resName].unlocked = true;
         }
     };
 
@@ -431,6 +513,7 @@ export function checkUnlocks() {
         unlock('job-mason');
         unlock('job-digger');
         unlock('job-hunter');
+        unlock('build-library');
         unlock('cat-materials');
         unlock('box-stone');
         unlock('box-clay');
@@ -442,6 +525,10 @@ export function checkUnlocks() {
         unlock('job-miner');
         unlock('box-copper');
         unlock('box-coal');
+        unlock('cat-industry');
+        unlock('box-iron');
+        unlock('box-gold');
+        unlock('build-vault');
     }
 
     if (G.tech.construction.researched) {
@@ -463,12 +550,7 @@ export function checkUnlocks() {
         unlock('job-smelter');
         unlock('cat-industry');
         unlock('box-tools');
-        unlock('box-iron');
-    }
-
-    if (G.tech.steelwork.researched) {
         unlock('box-steel');
-        unlock('box-gold');
     }
 
     if (G.tech.monumentalism.researched) {
@@ -516,7 +598,7 @@ export function checkUnlocks() {
     }
 
     if (G.tech.currency.researched) {
-        unlock('build-vault'); 
+        unlock('build-academy');
     }
     
     if (G.tech.alchemy.researched) {
@@ -531,7 +613,6 @@ export function checkUnlocks() {
 
     if (G.tech.drama.researched) {
         unlock('build-colosseum');
-        unlock('build-academy');
     }
 
     // --- ERA 2 (Medieval) ---
@@ -592,9 +673,6 @@ export function checkUnlocks() {
     if (G.tech.exploration.researched) {
         unlock('tech-navigation');
         unlock('tech-gunpowdertech');
-    }
-    
-    if (G.tech.navigation.researched) {
         unlock('job-navigator');
         unlock('build-shipyard');
         unlock('box-spices');

@@ -121,7 +121,8 @@ header { background-color: var(--bg-panel); border-bottom: 1px solid var(--borde
 .job-btn:hover { background: #555; }
 
 /* Notifications */
-.event-notification { position: fixed; top: 80px; right: 25px; width: 350px; background: linear-gradient(135deg, #2a2a30 0%, #202024 100%); border: 2px solid var(--primary); border-radius: 12px; padding: 20px; box-shadow: 0 10px 30px rgba(0,0,0,0.5); animation: slideInRight 0.5s ease; z-index: 200; }
+#toast-stack { position: fixed; top: 80px; right: 25px; width: 350px; display: flex; flex-direction: column; gap: 10px; z-index: 200; pointer-events: none; }
+.event-notification { position: relative; background: linear-gradient(135deg, #2a2a30 0%, #202024 100%); border: 2px solid var(--primary); border-radius: 12px; padding: 20px; box-shadow: 0 10px 30px rgba(0,0,0,0.5); animation: slideInRight 0.5s ease; }
 .event-notification.positive { border-color: var(--accent-food); }
 .event-notification.negative { border-color: var(--accent-danger); }
 .event-title { font-weight: bold; margin-bottom: 5px; }
@@ -153,3 +154,52 @@ header { background-color: var(--bg-panel); border-bottom: 1px solid var(--borde
 ::-webkit-scrollbar { width: 8px; }
 ::-webkit-scrollbar-track { background: var(--bg-dark); }
 ::-webkit-scrollbar-thumb { background: #444; border-radius: 4px; }
+/* Header layout */
+.tab-bar { display: flex; gap: 15px; }
+.header-right { display: flex; gap: 10px; align-items: center; }
+
+/* Hints for new players */
+.hint { background: rgba(130, 87, 229, 0.12); border: 1px solid rgba(130, 87, 229, 0.4); border-radius: var(--radius); padding: 12px 16px; margin-bottom: 20px; font-size: 0.95rem; line-height: 1.4; }
+
+/* Era progress */
+.era-card { background: var(--bg-card); border: 1px solid var(--border); border-radius: var(--radius); padding: 18px 20px; display: flex; flex-direction: column; gap: 6px; }
+.era-goal { font-size: 1rem; margin-bottom: 4px; }
+.era-step { font-size: 0.9rem; color: var(--text-dim); margin-bottom: 4px; }
+.era-row { display: flex; justify-content: space-between; font-size: 0.85rem; margin-top: 8px; text-transform: capitalize; font-family: 'Roboto Mono', monospace; }
+.era-warn { color: var(--accent-danger); text-transform: none; }
+
+/* Achievements still to earn are dimmed (not hidden) */
+.achievement-card { margin-bottom: 10px; }
+.achievement-badge { margin-left: auto; color: var(--accent-food); font-weight: 700; }
+
+/* ===== Phones & small tablets ===== */
+@media (max-width: 800px) {
+    body { flex-direction: column; height: 100dvh; }
+    aside {
+        width: auto; max-height: 32dvh; padding: 10px 12px; gap: 6px;
+        display: grid; grid-template-columns: repeat(2, 1fr); align-content: start;
+        border-right: none; border-bottom: 1px solid var(--border);
+    }
+    .brand, .sb-category { grid-column: 1 / -1; margin: 4px 0 0; }
+    .brand { font-size: 1.1rem; margin-bottom: 0; }
+    .res-box { padding: 6px 8px; }
+    .res-header { font-size: 0.8rem; }
+    .res-sub { font-size: 0.7rem; }
+    main { min-height: 0; }
+    header { height: auto; padding: 0 10px; flex-wrap: wrap; gap: 6px; }
+    .tab-bar { overflow-x: auto; gap: 12px; width: 100%; scrollbar-width: none; }
+    .tab-bar::-webkit-scrollbar { display: none; }
+    .tab-btn { padding: 12px 2px; white-space: nowrap; font-size: 0.85rem; }
+    .header-right { width: 100%; justify-content: flex-end; padding-bottom: 8px; }
+    .content-area { padding: 14px; padding-bottom: 80px; min-height: 0; flex: 1; height: auto; }
+    .content-area.active { display: block; }
+    .pop-dashboard { flex-direction: column; align-items: stretch; gap: 16px; padding: 16px; }
+    .pop-stats { gap: 30px; }
+    .stat-value { font-size: 1.7rem; }
+    .card-grid { grid-template-columns: 1fr; gap: 12px; }
+    .game-card { padding: 14px; }
+    .game-card:hover { transform: none; }
+    #toast-stack { top: 10px; right: 10px; left: 10px; width: auto; }
+    .event-notification { padding: 12px 14px; }
+    #log-overlay { right: 10px; left: 10px; width: auto; bottom: 10px; }
+}

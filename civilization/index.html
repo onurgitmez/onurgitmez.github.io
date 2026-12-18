@@ -65,16 +65,16 @@
 
     <main>
         <header>
-            <div style="display: flex; gap: 15px;">
-                <button class="tab-btn active" onclick="switchTab('village', event)">🏘️ Village</button>
-                <button class="tab-btn" onclick="switchTab('jobs', event)">👷 Jobs</button>
-                <button class="tab-btn" onclick="switchTab('buildings', event)">🏛️ Buildings</button>
-                <button class="tab-btn" onclick="switchTab('tech', event)">🔬 Technology</button>
-                <button class="tab-btn" onclick="switchTab('achievements', event)">🏆 Achievements</button>
-                <button class="tab-btn" onclick="switchTab('stats', event)">📊 Statistics</button>
+            <div class="tab-bar">
+                <button data-tab="village" class="tab-btn active" onclick="switchTab('village', event)">🏘️ Village</button>
+                <button data-tab="jobs" class="tab-btn" onclick="switchTab('jobs', event)">👷 Jobs</button>
+                <button data-tab="buildings" class="tab-btn" onclick="switchTab('buildings', event)">🏛️ Buildings</button>
+                <button data-tab="tech" class="tab-btn" onclick="switchTab('tech', event)">🔬 Technology</button>
+                <button data-tab="achievements" class="tab-btn" onclick="switchTab('achievements', event)">🏆 Achievements</button>
+                <button data-tab="stats" class="tab-btn" onclick="switchTab('stats', event)">📊 Statistics</button>
             </div>
-            <div style="display: flex; gap: 10px; align-items: center;">
-                <span style="font-size: 0.9rem; color: var(--text-dim);">Era <span id="current-era">0</span></span>
+            <div class="header-right">
+                <span style="font-size: 0.9rem; color: var(--text-dim); white-space: nowrap;">Era <span id="current-era">0</span></span>
                 <span id="prestige-level" style="font-size: 0.9rem; color: var(--accent-gold); display:none;">⭐ Prestige <span id="prestige-count">0</span></span>
                 <button onclick="confirmPrestige()" class="btn-prestige" id="btn-prestige" style="display: none;">🌟 Prestige</button>
                 <button onclick="confirmReset()" class="btn-reset">🔄 Reset</button>
@@ -98,6 +98,8 @@
                     <span class="recruit-cost">10 Food</span>
                 </button>
             </div>
+
+            <div id="hint" class="hint" style="display:none"></div>
 
             <div class="action-deck">
                 <button class="btn-manual" onclick="manualGather()">
@@ -141,6 +143,7 @@
         <div id="log-overlay"></div>
     </main>
 
+    <div id="toast-stack"></div>
     <script type="module" src="js/main.js"></script>
 </body>
 </html>
