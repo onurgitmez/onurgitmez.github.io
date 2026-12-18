@@ -133,13 +133,13 @@ export const G = {
         combustion: { researched: false, cost: 2400000 },
         capitalism: { researched: false, cost: 3200000 },
         modernarch: { researched: false, cost: 3300000 },
-        nuclear: { researched: false, cost: 4000000 },
-        rocketry: { researched: false, cost: 5000000 },
-        nanotechnology: { researched: false, cost: 7000000 },
-        genetics: { researched: false, cost: 6000000 },
-        ai: { researched: false, cost: 4500000 },
-        antimatterphysics: { researched: false, cost: 8000000 },
-        spacecolonization: { researched: false, cost: 10000000 }
+        nuclear: { researched: false, cost: 3500000 },
+        rocketry: { researched: false, cost: 4500000 },
+        nanotechnology: { researched: false, cost: 6000000 },
+        genetics: { researched: false, cost: 5000000 },
+        ai: { researched: false, cost: 4000000 },
+        antimatterphysics: { researched: false, cost: 7000000 },
+        spacecolonization: { researched: false, cost: 8500000 }
     },
     stats: {
         totalResourcesGathered: 0,
@@ -152,6 +152,16 @@ export const G = {
         achievementsUnlocked: 0
     },
     achievements: {},
+    // Prestige shop: points to spend and levels bought (kept forever)
+    legacy: { points: 0, earned: 0, upgrades: {} },
+    // Index of the current quest in QUESTS (restarts each run)
+    questIndex: 0,
+    // Temporary production effects: { name, mult, until } (until = timePlayed seconds)
+    buffs: [],
+    // Player toggles
+    auto: { recruit: false },
+    // Samples for the Statistics chart: { t, pop, science, food }
+    history: [],
     lastSaveTime: Date.now()
 };
 

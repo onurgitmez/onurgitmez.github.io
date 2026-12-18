@@ -16,8 +16,21 @@ export function formatTime(seconds) {
     return `${h}h ${m}m ${s}s`;
 }
 
+// Short human duration: "45s", "2m 30s", "1h 5m", "2d 3h"
+export function formatDuration(seconds) {
+    seconds = Math.max(0, Math.round(seconds));
+    if (seconds < 60) return `${seconds}s`;
+    const m = Math.floor(seconds / 60), s = seconds % 60;
+    if (m < 60) return s ? `${m}m ${s}s` : `${m}m`;
+    const h = Math.floor(m / 60), mm = m % 60;
+    if (h < 48) return mm ? `${h}h ${mm}m` : `${h}h`;
+    const d = Math.floor(h / 24), hh = h % 24;
+    return hh ? `${d}d ${hh}h` : `${d}d`;
+}
+
 // Simple logging system for the UI
 export function log(msg, type = "") {
+    if (typeof document === 'undefined') return; // running headless (pacing simulator)
     const d = document.createElement('div');
     d.className = `log-msg ${type}`;
     d.innerText = msg;

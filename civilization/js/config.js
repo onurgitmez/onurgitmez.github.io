@@ -69,10 +69,37 @@ export const C = {
         uranium: 10, rocketfuel: 30, superalloy: 20, nanobots: 10, antimatter: 5
     },
 
-    // Production multipliers granted by technologies
+    // Production multipliers granted by technologies (job: multiplier)
     TECH_BONUS: {
-        steelwork: { smelter: 1.5 },   // Better steel: smelters +50%
-        navigation: { navigator: 2 }   // Advanced trade: navigators x2
+        stoneTools: { farmer: 1.25, woodcutter: 1.25 },
+        construction: { woodcutter: 1.25 },
+        mining: { mason: 1.5 },
+        smelting: { miner: 1.25 },
+        steelwork: { smelter: 1.5, blacksmith: 1.5 },
+        mysticism: { scholar: 1.25 },
+        monumentalism: { mason: 1.25 },
+        mathematics: { scholar: 1.5 },
+        engineering: { digger: 1.5, mason: 1.25 },
+        currency: { miner: 1.5 },
+        drama: { farmer: 1.25 },
+        metalworking: { blacksmith: 1.5, miner: 1.25 },
+        divineright: { priest: 1.5 },
+        feudalism: { farmer: 1.5, hunter: 1.5 },
+        manuscript: { scholar: 1.5 },
+        inquisition: { priest: 1.5 },
+        gothicarch: { mason: 1.5, glassblower: 1.5 },
+        gunpowdertech: { miner: 1.5 },
+        artistry: { weaver: 1.25 },
+        navigation: { navigator: 2 },
+        printing: { scholar: 2, scribe: 1.5 },
+        humanism: { scholar: 1.25, painter: 1.5 },
+        steelframe: { smelter: 1.5 },
+        electricity: { farmer: 1.5, woodcutter: 1.5, mason: 1.5, digger: 1.5 },
+        assembly: { blacksmith: 2, weaponsmith: 1.5, brickmaker: 1.5, carpenter: 1.5 },
+        combustion: { miner: 1.5 },
+        capitalism: { banker: 1.5 },
+        genetics: { farmer: 2 },
+        ai: { scholar: 2 }
     },
 
     // Warehouses store every resource except these (they have their own buildings)
@@ -93,6 +120,115 @@ export const WONDERS = {
 };
 
 export const ERA_NAMES = ['Ancient', 'Classical', 'Medieval', 'Renaissance', 'Industrial', 'Space Age'];
+
+// Lasting bonuses from each wonder. res = output multiplier per resource,
+// all = every job, cost = building cost multiplier, popMult = max population multiplier.
+export const WONDER_BONUS = {
+    pyramid: { res: { food: 1.15, wood: 1.15, stone: 1.25 }, text: "Food & wood +15%, stone +25%" },
+    parthenon: { res: { science: 1.25 }, text: "Science +25%" },
+    grandcathedral: { res: { faith: 1.5, chivalry: 1.5 }, popMult: 1.1, text: "Faith & chivalry +50%, max population +10%" },
+    globetheatre: { res: { art: 1.5, influence: 1.5, gold: 1.25 }, text: "Art & influence +50%, gold +25%" },
+    eiffeltower: { cost: 0.8, text: "All buildings 20% cheaper" },
+    spaceelevator: { all: 1.25, text: "All production +25%" }
+};
+
+// What each tech / era reveals. "start" is visible from the beginning.
+export const UNLOCKS = {
+    start: ['job-farmer', 'job-woodcutter', 'job-scholar', 'build-hut', 'build-stockpile', 'tech-stoneTools', 'box-food', 'box-wood', 'box-science'],
+    // ERA 0
+    'tech:stoneTools': ['tech-mining', 'tech-construction', 'tech-mysticism', 'job-mason', 'job-digger', 'job-hunter', 'build-library', 'cat-materials', 'box-stone', 'box-clay', 'box-skins'],
+    'tech:mining': ['tech-smelting', 'job-miner', 'box-copper', 'box-coal', 'cat-industry', 'box-iron', 'box-gold', 'build-vault'],
+    'tech:construction': ['build-granary', 'build-warehouse', 'build-house'],
+    'tech:mysticism': ['tech-monumentalism', 'job-priest', 'build-temple', 'box-faith'],
+    'tech:smelting': ['tech-steelwork', 'job-blacksmith', 'job-smelter', 'box-tools', 'box-steel'],
+    'tech:monumentalism': ['build-pyramid'],
+    // ERA 1
+    'era:1': ['tech-mathematics', 'tech-divineright', 'tech-drama', 'cat-refined', 'box-lumber', 'box-brick'],
+    'tech:mathematics': ['tech-engineering', 'job-carpenter', 'build-sawmill'],
+    'tech:engineering': ['tech-glassblowing', 'job-brickmaker', 'build-glassworks'],
+    'tech:glassblowing': ['tech-alchemy', 'job-glassblower', 'box-glass'],
+    'tech:divineright': ['build-parthenon', 'tech-magic', 'tech-currency'],
+    'tech:magic': ['job-wizard', 'build-magetower', 'box-mana'],
+    'tech:currency': ['build-academy'],
+    'tech:alchemy': ['job-alchemist', 'tech-metalworking'],
+    'tech:metalworking': ['job-metalworker', 'box-brass'],
+    'tech:drama': ['build-colosseum'],
+    // ERA 2
+    'era:2': ['tech-feudalism', 'tech-manuscript', 'tech-gothicarch'],
+    'tech:feudalism': ['build-castle', 'tech-chivalrycode'],
+    'tech:chivalrycode': ['job-knight', 'box-chivalry', 'tech-inquisition', 'tech-platearmor'],
+    'tech:manuscript': ['job-scribe', 'box-parchment', 'build-scriptorium', 'tech-brewing'],
+    'tech:brewing': ['job-brewer', 'box-ale'],
+    'tech:platearmor': ['job-armorsmith', 'job-weaponsmith', 'build-barracks', 'box-armor', 'box-weapons'],
+    'tech:inquisition': ['job-inquisitor'],
+    'tech:gothicarch': ['build-cathedral', 'build-grandcathedral'],
+    // ERA 3
+    'era:3': ['tech-exploration', 'tech-humanism', 'tech-artistry'],
+    'tech:exploration': ['tech-navigation', 'tech-gunpowdertech', 'job-navigator', 'build-shipyard', 'box-spices'],
+    'tech:gunpowdertech': ['job-chemist', 'job-musketeer', 'box-gunpowder'],
+    'tech:artistry': ['job-painter', 'job-weaver', 'box-art', 'box-canvas', 'build-museum'],
+    'tech:humanism': ['build-globetheatre', 'tech-printing', 'tech-banking'],
+    'tech:printing': ['build-printingpress', 'build-observatory'],
+    'tech:banking': ['job-banker', 'build-bank', 'box-influence'],
+    // ERA 4
+    'era:4': ['tech-steelframe', 'tech-combustion', 'cat-modern'],
+    'tech:steelframe': ['tech-modernarch', 'build-skyscraper', 'build-railroad'],
+    'tech:combustion': ['job-engineer', 'box-engines', 'tech-petroleum'],
+    'tech:petroleum': ['job-driller', 'job-tapper', 'box-oil', 'box-rubber', 'build-oilrig', 'tech-assembly'],
+    'tech:assembly': ['job-factoryworker', 'build-factory', 'box-concrete', 'tech-electricity'],
+    'tech:electricity': ['job-operator', 'build-powerplant', 'box-power', 'tech-capitalism'],
+    'tech:capitalism': ['job-capitalist'],
+    'tech:modernarch': ['build-eiffeltower'],
+    // ERA 5
+    'era:5': ['tech-nuclear', 'tech-ai', 'cat-space'],
+    'tech:nuclear': ['job-nucleartech', 'job-miner_uranium', 'build-nuclearreactor', 'box-uranium', 'tech-rocketry'],
+    'tech:rocketry': ['job-refiner', 'build-launchpad', 'box-rocketfuel', 'tech-genetics'],
+    'tech:genetics': ['job-geneticist', 'build-cryochamber', 'tech-nanotechnology'],
+    'tech:nanotechnology': ['job-nanobuilder', 'job-synthesizer', 'box-nanobots', 'box-superalloy', 'tech-antimatterphysics'],
+    'tech:antimatterphysics': ['job-physicist', 'build-hadroncollider', 'box-antimatter', 'tech-spacecolonization'],
+    'tech:ai': ['job-aiarchitect'],
+    'tech:spacecolonization': ['build-spaceelevator']
+};
+
+// ===== LEGACY (prestige shop) =====
+// Bought with Legacy points earned when you prestige. They last forever.
+export const LEGACY_UPGRADES = {
+    settlers: { name: "👥 Settlers", desc: "Start each run with +5 villagers and +5 max population", max: 3, cost: (lvl) => 15 * (lvl + 1) },
+    knowledge: { name: "📜 Ancient Knowledge", desc: "Start each run with Stone Tools, Mining & Construction researched", max: 1, cost: () => 30 },
+    efficiency: { name: "⚒️ Skilled Workers", desc: "+10% production from every job", max: 10, cost: (lvl) => 10 * (lvl + 1) },
+    storage: { name: "📦 Deep Cellars", desc: "+20% storage for every resource", max: 5, cost: (lvl) => 15 * (lvl + 1) },
+    builders: { name: "🏗️ Master Builders", desc: "Buildings cost 5% less", max: 4, cost: (lvl) => 20 * (lvl + 1) },
+    luck: { name: "🍀 Lucky Stars", desc: "Good random events happen twice as often", max: 1, cost: () => 25 }
+};
+
+// ===== QUESTS =====
+// Played in order each run. check() returns [current, target].
+export const QUESTS = [
+    { text: "Collect 10 food", check: (G) => [G.res.food.cur, 10], reward: { food: 20 } },
+    { text: "Grow to 3 villagers", check: (G) => [G.pop.total, 3], reward: { food: 30 } },
+    { text: "Employ 2 Farmers", check: (G) => [G.pop.farmer, 2], reward: { wood: 30 } },
+    { text: "Build a Hut", check: (G) => [G.bld.hut.count, 1], reward: { food: 50 } },
+    { text: "Research Stone Tools", check: (G) => [+G.tech.stoneTools.researched, 1], reward: { wood: 50 } },
+    { text: "Grow to 10 villagers", check: (G) => [G.pop.total, 10], reward: { science: 100 } },
+    { text: "Build a Library", check: (G) => [G.bld.library.count, 1], reward: { stone: 20 } },
+    { text: "Build 3 Stockpiles", check: (G) => [G.bld.stockpile.count, 3], reward: { wood: 100 } },
+    { text: "Research Mysticism", check: (G) => [+G.tech.mysticism.researched, 1], reward: { faith: 50 } },
+    { text: "Grow to 25 villagers", check: (G) => [G.pop.total, 25], reward: { food: 300 } },
+    { text: "Build the Great Pyramid", check: (G) => [G.bld.pyramid.count, 1], reward: { science: 2000 } },
+    { text: "Research Mathematics", check: (G) => [+G.tech.mathematics.researched, 1], reward: { lumber: 100 } },
+    { text: "Build an Academy", check: (G) => [G.bld.academy.count, 1], reward: { science: 5000 } },
+    { text: "Build the Parthenon", check: (G) => [G.bld.parthenon.count, 1], reward: { gold: 300 } },
+    { text: "Grow to 100 villagers", check: (G) => [G.pop.total, 100], reward: { food: 2000 } },
+    { text: "Research Feudalism", check: (G) => [+G.tech.feudalism.researched, 1], reward: { lumber: 1000 } },
+    { text: "Build the Grand Cathedral", check: (G) => [G.bld.grandcathedral.count, 1], reward: { faith: 3000 } },
+    { text: "Research Exploration", check: (G) => [+G.tech.exploration.researched, 1], reward: { spices: 200 } },
+    { text: "Build the Globe Theatre", check: (G) => [G.bld.globetheatre.count, 1], reward: { art: 1000 } },
+    { text: "Research Combustion", check: (G) => [+G.tech.combustion.researched, 1], reward: { engines: 100 } },
+    { text: "Build the Eiffel Tower", check: (G) => [G.bld.eiffeltower.count, 1], reward: { steel: 5000 } },
+    { text: "Research Nuclear Energy", check: (G) => [+G.tech.nuclear.researched, 1], reward: { uranium: 100 } },
+    { text: "Research Space Colonization", check: (G) => [+G.tech.spacecolonization.researched, 1], reward: { superalloy: 3000 } },
+    { text: "Build the Space Elevator", check: (G) => [G.bld.spaceelevator.count, 1], reward: { legacy: 50 } }
+];
 
 export const ACHIEVEMENTS = {
     firstClick: { name: "First Steps", desc: "Manually gather resources", icon: "👋", unlocked: false },
@@ -122,26 +258,102 @@ export const ACHIEVEMENTS = {
 };
 
 // ===== RANDOM EVENTS =====
+// Simple events happen on their own. canFire(G) decides if they make sense right now.
 export const RANDOM_EVENTS = [
-    { name: "Bountiful Harvest", desc: "+500 Food", type: "good", effect: (G, addRes) => { addRes('food', 500, G); } },
-    { name: "Gold Discovery", desc: "+50 Gold", type: "good", canFire: (G) => G.res.gold.unlocked, effect: (G, addRes) => { addRes('gold', 50, G); } },
-    { name: "Scientific Breakthrough", desc: "+1000 Science", type: "good", effect: (G, addRes) => { addRes('science', 1000, G); } },
-    { name: "Generous Donation", desc: "+100 of random resource", type: "good", effect: (G, addRes) => {
+    { name: "Bountiful Harvest", desc: "+25% food storage worth of food", type: "good", effect: (G, api) => api.addRes('food', G.res.food.max * 0.25) },
+    { name: "Gold Discovery", desc: "Miners strike a rich vein of gold", type: "good", canFire: (G) => G.res.gold.unlocked, effect: (G, api) => api.addRes('gold', Math.max(50, G.res.gold.max * 0.2)) },
+    { name: "Scientific Breakthrough", desc: "+20% science storage worth of science", type: "good", effect: (G, api) => api.addRes('science', G.res.science.max * 0.2) },
+    { name: "Generous Donation", desc: "A patron fills some of your stores", type: "good", effect: (G, api) => {
         const resources = Object.keys(G.res).filter(r => G.res[r].unlocked);
         const random = resources[Math.floor(Math.random() * resources.length)];
-        addRes(random, 100, G);
+        api.addRes(random, G.res[random].max * 0.3);
     }},
-    { name: "Plague", desc: "-20% Population", type: "bad", canFire: (G) => G.pop.total >= 5, effect: (G, addRes, killMultiple) => {
-        const loss = Math.floor(G.pop.total * 0.2);
-        killMultiple(loss, G);
-    }},
-    { name: "Famine", desc: "-50% Food", type: "bad", effect: (G) => {
-        G.res.food.cur = Math.floor(G.res.food.cur * 0.5);
-    }},
-    { name: "Fire", desc: "-30% Wood", type: "bad", effect: (G) => {
-        G.res.wood.cur = Math.floor(G.res.wood.cur * 0.7);
-    }},
-    { name: "Earthquake", desc: "-50% Stone", type: "bad", canFire: (G) => G.res.stone.unlocked, effect: (G) => {
-        G.res.stone.cur = Math.floor(G.res.stone.cur * 0.5);
-    }}
+    { name: "Plague", desc: "-20% Population", type: "bad", maxEra: 1, canFire: (G) => G.pop.total >= 5, effect: (G, api) => api.killMultiple(Math.floor(G.pop.total * 0.2)) },
+    { name: "Famine", desc: "-50% Food", type: "bad", effect: (G) => { G.res.food.cur = Math.floor(G.res.food.cur * 0.5); } },
+    { name: "Fire", desc: "-30% Wood", type: "bad", maxEra: 2, effect: (G) => { G.res.wood.cur = Math.floor(G.res.wood.cur * 0.7); } },
+    { name: "Earthquake", desc: "-50% Stone", type: "bad", canFire: (G) => G.res.stone.unlocked, effect: (G) => { G.res.stone.cur = Math.floor(G.res.stone.cur * 0.5); } }
+];
+
+// Choice events wait for the player to decide. If nobody answers in time, the
+// option marked `def` is chosen. Amounts scale with storage so they stay relevant.
+const pct = (G, r, p) => Math.floor(G.res[r].max * p);
+export const CHOICE_EVENTS = [
+    {
+        id: 'merchant', name: "🐪 Traveling Merchant", type: 'good',
+        canFire: (G) => G.res.gold.unlocked && G.res.gold.max >= 50,
+        desc: (G) => `A merchant offers ${pct(G, 'gold', 0.25)} gold for ${pct(G, 'food', 0.4)} food.`,
+        choices: [
+            { label: "Trade", can: (G) => G.res.food.cur >= pct(G, 'food', 0.4), effect: (G, api) => { G.res.food.cur -= pct(G, 'food', 0.4); api.addRes('gold', pct(G, 'gold', 0.25)); } },
+            { label: "No thanks", def: true, effect: () => {} }
+        ]
+    },
+    {
+        id: 'scholars', name: "📚 Wandering Scholars", type: 'good',
+        desc: (G) => `Scholars will share their notes (+${pct(G, 'science', 0.3)} science) if you feed them ${pct(G, 'food', 0.3)} food.`,
+        choices: [
+            { label: "Feed them", can: (G) => G.res.food.cur >= pct(G, 'food', 0.3), effect: (G, api) => { G.res.food.cur -= pct(G, 'food', 0.3); api.addRes('science', pct(G, 'science', 0.3)); } },
+            { label: "Send them away", def: true, effect: () => {} }
+        ]
+    },
+    {
+        id: 'refugees', name: "🧳 Refugees", type: 'good',
+        canFire: (G, api) => api.getMaxPop() - G.pop.total >= 3,
+        desc: (G, api) => `${Math.min(10, api.getMaxPop() - G.pop.total)} refugees ask to join your people. They are hungry.`,
+        choices: [
+            { label: "Welcome them", effect: (G, api) => { api.addVillagers(Math.min(10, api.getMaxPop() - G.pop.total)); G.res.food.cur *= 0.7; } },
+            { label: "Turn them away", def: true, effect: () => {} }
+        ]
+    },
+    {
+        id: 'oracle', name: "🔮 The Oracle", type: 'good',
+        canFire: (G) => G.res.faith.unlocked && G.res.faith.max >= 50,
+        desc: (G) => `Offer ${pct(G, 'faith', 0.5)} faith for a Golden Age: +50% production for 2 minutes.`,
+        choices: [
+            { label: "Make the offering", can: (G) => G.res.faith.cur >= pct(G, 'faith', 0.5), effect: (G, api) => { G.res.faith.cur -= pct(G, 'faith', 0.5); api.addBuff('Golden Age', 1.5, 120); } },
+            { label: "Ignore", def: true, effect: () => {} }
+        ]
+    },
+    {
+        id: 'games', name: "🏟️ The Great Games", type: 'good', minEra: 1, maxEra: 2,
+        canFire: (G) => G.res.gold.unlocked && G.res.gold.max >= 50,
+        desc: (G) => `Host games for ${pct(G, 'gold', 0.3)} gold. Happy citizens work 30% harder for 3 minutes.`,
+        choices: [
+            { label: "Host the games", can: (G) => G.res.gold.cur >= pct(G, 'gold', 0.3), effect: (G, api) => { G.res.gold.cur -= pct(G, 'gold', 0.3); api.addBuff('Festival', 1.3, 180); } },
+            { label: "Not this year", def: true, effect: () => {} }
+        ]
+    },
+    {
+        id: 'blackdeath', name: "☠️ The Black Death", type: 'bad', minEra: 2, maxEra: 3,
+        canFire: (G) => G.pop.total >= 10,
+        desc: (G) => `Plague spreads. Pay ${pct(G, 'faith', 0.4)} faith for healers (lose 5% of people) or pray (lose 25%).`,
+        choices: [
+            { label: "Pay the healers", can: (G) => G.res.faith.cur >= pct(G, 'faith', 0.4), effect: (G, api) => { G.res.faith.cur -= pct(G, 'faith', 0.4); api.killMultiple(Math.floor(G.pop.total * 0.05)); } },
+            { label: "Pray", def: true, effect: (G, api) => api.killMultiple(Math.floor(G.pop.total * 0.25)) }
+        ]
+    },
+    {
+        id: 'patron', name: "🎨 A Wealthy Patron", type: 'good', minEra: 3, maxEra: 4,
+        canFire: (G) => G.res.art.unlocked,
+        desc: (G) => `A patron offers ${pct(G, 'gold', 0.4)} gold for ${pct(G, 'art', 0.3)} art.`,
+        choices: [
+            { label: "Sell the art", can: (G) => G.res.art.cur >= pct(G, 'art', 0.3), effect: (G, api) => { G.res.art.cur -= pct(G, 'art', 0.3); api.addRes('gold', pct(G, 'gold', 0.4)); } },
+            { label: "Keep it", def: true, effect: () => {} }
+        ]
+    },
+    {
+        id: 'strike', name: "✊ Workers' Strike", type: 'bad', minEra: 4,
+        desc: (G) => `Workers demand ${pct(G, 'gold', 0.3)} gold. Refuse and production drops 50% for 2 minutes.`,
+        choices: [
+            { label: "Raise wages", can: (G) => G.res.gold.cur >= pct(G, 'gold', 0.3), effect: (G) => { G.res.gold.cur -= pct(G, 'gold', 0.3); } },
+            { label: "Refuse", def: true, effect: (G, api) => api.addBuff('Strike', 0.5, 120) }
+        ]
+    },
+    {
+        id: 'solarflare', name: "☀️ Solar Flare", type: 'bad', minEra: 5,
+        desc: () => `A solar flare threatens the grid. Shield it with 30% of your power, or lose 60% of stored power.`,
+        choices: [
+            { label: "Shield the grid", can: (G) => G.res.power.unlocked, effect: (G) => { G.res.power.cur *= 0.7; } },
+            { label: "Take the hit", def: true, effect: (G) => { G.res.power.cur *= 0.4; } }
+        ]
+    }
 ];

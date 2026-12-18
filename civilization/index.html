@@ -70,6 +70,7 @@
                 <button data-tab="jobs" class="tab-btn" onclick="switchTab('jobs', event)">👷 Jobs</button>
                 <button data-tab="buildings" class="tab-btn" onclick="switchTab('buildings', event)">🏛️ Buildings</button>
                 <button data-tab="tech" class="tab-btn" onclick="switchTab('tech', event)">🔬 Technology</button>
+                <button data-tab="legacy" class="tab-btn" onclick="switchTab('legacy', event)" style="display:none">⭐ Legacy</button>
                 <button data-tab="achievements" class="tab-btn" onclick="switchTab('achievements', event)">🏆 Achievements</button>
                 <button data-tab="stats" class="tab-btn" onclick="switchTab('stats', event)">📊 Statistics</button>
             </div>
@@ -77,6 +78,7 @@
                 <span style="font-size: 0.9rem; color: var(--text-dim); white-space: nowrap;">Era <span id="current-era">0</span></span>
                 <span id="prestige-level" style="font-size: 0.9rem; color: var(--accent-gold); display:none;">⭐ Prestige <span id="prestige-count">0</span></span>
                 <button onclick="confirmPrestige()" class="btn-prestige" id="btn-prestige" style="display: none;">🌟 Prestige</button>
+                <button onclick="toggleMute()" class="btn-icon" id="btn-mute" title="Sound on/off" aria-label="Sound on/off">🔊</button>
                 <button onclick="confirmReset()" class="btn-reset">🔄 Reset</button>
             </div>
         </header>
@@ -93,16 +95,23 @@
                         <div class="stat-value highlight-idle" id="pop-idle">0</div>
                     </div>
                 </div>
-                <button id="btn-recruit" class="btn-recruit" onclick="recruitVillager()">
-                    Recruit Villager
-                    <span class="recruit-cost">10 Food</span>
-                </button>
+                <div class="recruit-box">
+                    <button id="btn-recruit" class="btn-recruit" onclick="recruitVillager()">
+                        Recruit Villager
+                        <span class="recruit-cost">10 Food</span>
+                    </button>
+                    <label class="toggle" title="Recruits automatically while food is above half full and growing">
+                        <input type="checkbox" id="auto-recruit" onchange="setAutoRecruit(this.checked)"> Auto-recruit
+                    </label>
+                </div>
             </div>
 
             <div id="hint" class="hint" style="display:none"></div>
+            <div id="buffs" class="buffs"></div>
+            <div id="quest-card" class="quest-card" style="display:none"></div>
 
             <div class="action-deck">
-                <button class="btn-manual" onclick="manualGather()">
+                <button class="btn-manual" onclick="manualGather(event)">
                     <span class="manual-icon">👋</span>
                     <div>
                         <div style="font-weight: 700; font-size: 1.1rem;">Gather Resources</div>
@@ -121,13 +130,34 @@
         </div>
 
         <div id="tab-buildings" class="content-area">
-            <div class="section-title">Available Buildings</div>
+            <div class="section-row">
+                <div class="section-title">Available Buildings</div>
+                <div class="buy-amount" role="group" aria-label="How many to build">
+                    <button data-amount="1" class="active" onclick="setBuyAmount(1)">×1</button>
+                    <button data-amount="10" onclick="setBuyAmount(10)">×10</button>
+                    <button data-amount="max" onclick="setBuyAmount('max')">Max</button>
+                </div>
+            </div>
             <div class="card-grid" id="buildings-container"></div>
         </div>
 
         <div id="tab-tech" class="content-area">
             <div class="section-title">Research Technologies</div>
             <div class="card-grid" id="tech-container"></div>
+        </div>
+
+        <div id="tab-legacy" class="content-area">
+            <div class="legacy-header">
+                <div>
+                    <div class="stat-label">Legacy points</div>
+                    <div class="stat-value legacy-points" id="legacy-points">0</div>
+                    <div class="legacy-sub">Earned in total: <span id="legacy-earned">0</span></div>
+                </div>
+                <button class="btn-recruit" id="btn-legacy-prestige" onclick="confirmPrestige()">🌟 Prestige</button>
+            </div>
+            <p class="legacy-intro">Prestige to start a new run and earn Legacy points. The further you got, the more you earn. Upgrades bought here last forever.</p>
+            <div class="section-title">Permanent upgrades</div>
+            <div class="card-grid" id="legacy-container"></div>
         </div>
 
         <div id="tab-achievements" class="content-area">
@@ -138,6 +168,13 @@
         <div id="tab-stats" class="content-area">
             <div class="section-title">Your Statistics</div>
             <div class="stat-grid" id="stats-container"></div>
+            <div class="section-title">Progress over time</div>
+            <div id="history-chart" class="history-chart"></div>
+            <div class="section-title">Your save</div>
+            <div class="save-actions">
+                <button class="btn-action" onclick="openExport()">📤 Export save</button>
+                <button class="btn-action" onclick="openImport()">📥 Import save</button>
+            </div>
         </div>
 
         <div id="log-overlay"></div>
