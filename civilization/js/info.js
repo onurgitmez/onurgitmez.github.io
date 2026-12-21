@@ -27,10 +27,10 @@ export const JOB_INFO = {
         inquisitor: { title: "⚖️ Inquisitor", desc: "Enforces faith" },
         // Era 3
         chemist: { title: "🧪 Chemist", desc: "Makes gunpowder" },
-        musketeer: { title: "🔫 Musketeer", desc: "Wields influence" },
+        musketeer: { title: "🔫 Musketeer", desc: "Turns gunpowder into influence (+1% Gold & Art per 25 stored)" },
         painter: { title: "🎨 Painter", desc: "Creates art" },
         navigator: { title: "🧭 Navigator", desc: "Finds spices" },
-        banker: { title: "💰 Banker", desc: "Grows influence" },
+        banker: { title: "💰 Banker", desc: "Turns gold into influence (+1% Gold & Art per 25 stored)" },
         weaver: { title: "🧵 Weaver", desc: "Weaves canvas" },
         // Era 4
         driller: { title: "🛢️ Driller", desc: "Drills oil" },
@@ -75,8 +75,8 @@ export const BUILDING_INFO = {
         scriptorium: { title: "📜 Scriptorium", desc: "+30 parchment storage, +2% science" },
         grandcathedral: { title: "⛪ Grand Cathedral", desc: "Monument (Era 3)" },
         // Era 3
-        bank: { title: "🏦 Bank", desc: "+50 gold storage" },
-        museum: { title: "🖼️ Museum", desc: "+50 art storage" },
+        bank: { title: "🏦 Bank", desc: "+50 gold storage, +100 influence storage" },
+        museum: { title: "🖼️ Museum", desc: "+50 art storage, +50 influence storage" },
         shipyard: { title: "⛵ Shipyard", desc: "+50 spices storage" },
         observatory: { title: "🔭 Observatory", desc: "+13,000 science storage, +5% science (costs parchment)" },
         printingpress: { title: "📰 Printing Press", desc: "+50 parchment storage, +4% science" },

@@ -68,6 +68,10 @@ export const C = {
     // and drink FEAST_ALE Ale per Knight per second
     FEAST_ALE: 0.2,
     FEAST_BOOST: 1.5,
+    // Influence: every INFLUENCE_STEP stored gives +INFLUENCE_BONUS to Gold and Art production (up to the max)
+    INFLUENCE_STEP: 25,
+    INFLUENCE_BONUS: 0.01,
+    INFLUENCE_BONUS_MAX: 0.25,
     // Chivalry: every CHIVALRY_STEP stored gives +CHIVALRY_BONUS to ALL production (up to the max)
     CHIVALRY_STEP: 40,
     CHIVALRY_BONUS: 0.01,

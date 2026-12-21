@@ -139,16 +139,23 @@ export function resetUIState() {
 // ===== MAIN UPDATE =====
 // Displayed rates are smoothed over ~2 seconds so a resource hovering near zero
 // (production about equal to use) doesn't flash green / red / grey every tick.
+// The moment you change a job or build something, the real numbers show instantly (no delay).
 const smoothedRate = {};
 let lastRateTime = performance.now();
+let lastRateSig = '';
 
 export function updateUI() {
     applyLocks();
     document.body.dataset.era = G.era;
 
     const nowT = performance.now();
-    const rateAlpha = 1 - Math.exp(-Math.min(5000, nowT - lastRateTime) / 2000);
+    const rateAlpha = 1 - Math.exp(-Math.min(5000, nowT - lastRateTime) / 1000);
     lastRateTime = nowT;
+    // Snap to the true rates whenever jobs or buildings change
+    let rateSig = '';
+    for (const j in G.pop) if (j !== 'total' && j !== 'idle') rateSig += G.pop[j] + ',';
+    for (const bn in G.bld) rateSig += G.bld[bn].count + ';';
+    if (rateSig !== lastRateSig) { lastRateSig = rateSig; for (const k in smoothedRate) delete smoothedRate[k]; }
 
     // Resources
     for (const r in G.res) {
@@ -358,6 +365,7 @@ function updateBuffs() {
     }).join('')
         + (E.status.arcane > 0.01 ? `<span class="buff buff-good">🔮 Arcane Study +${Math.round((C.ARCANE_BOOST - 1) * E.status.arcane * 100)}% Science</span>` : '')
         + (E.status.feast > 0.01 ? `<span class="buff buff-good">🍺 Feasting +${Math.round((C.FEAST_BOOST - 1) * E.status.feast * 100)}% Chivalry</span>` : '')
+        + (E.getInfluenceBonus() > 0 ? `<span class="buff buff-good">🏛️ Influence +${Math.round(E.getInfluenceBonus() * 100)}% Gold & Art</span>` : '')
         + (E.getChivalryBonus() > 0 ? `<span class="buff buff-good">⚜️ Chivalry +${Math.round(E.getChivalryBonus() * 100)}% all production</span>` : '');
     if (el.dataset.html !== html) { el.dataset.html = html; el.innerHTML = html; }
 }

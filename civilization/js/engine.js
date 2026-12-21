@@ -106,6 +106,12 @@ export function getChivalryBonus() {
     return Math.min(C.CHIVALRY_BONUS_MAX, Math.floor(have / C.CHIVALRY_STEP) * C.CHIVALRY_BONUS);
 }
 
+// Influence in stock boosts Gold and Art (+1% per 25, max +25%)
+export function getInfluenceBonus() {
+    const have = G.res.influence ? G.res.influence.cur : 0;
+    return Math.min(C.INFLUENCE_BONUS_MAX, Math.floor(have / C.INFLUENCE_STEP) * C.INFLUENCE_BONUS);
+}
+
 export function getBuffMult() {
     return G.buffs.reduce((mult, b) => mult * b.mult, 1);
 }
@@ -113,7 +119,11 @@ export function getBuffMult() {
 export function getModifiers(includeBuffs = true) {
     if (!modsCache) modsCache = buildModifiers();
     const buff = (includeBuffs ? getBuffMult() : 1) * (includeBuffs ? 1 + getChivalryBonus() : 1);
-    return buff === 1 ? modsCache : { ...modsCache, all: modsCache.all * buff };
+    const infl = includeBuffs ? getInfluenceBonus() : 0;
+    if (buff === 1 && infl === 0) return modsCache;
+    const out = { ...modsCache, all: modsCache.all * buff };
+    if (infl > 0) out.res = { ...modsCache.res, gold: (modsCache.res.gold || 1) * (1 + infl), art: (modsCache.res.art || 1) * (1 + infl) };
+    return out;
 }
 
 // Multiplier on `res` made by `job`
@@ -178,6 +188,7 @@ export function recalcCaps() {
         // ERA 3
         if(r === 'art') base += getGeom(50, b('museum'));
         if(r === 'spices') base += getGeom(50, b('shipyard'));
+        if(r === 'influence') base += getGeom(100, b('bank')) + getGeom(50, b('museum'));
 
         // ERA 4
         if(r === 'oil') base += getGeom(100, b('oilrig'));
