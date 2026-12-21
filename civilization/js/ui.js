@@ -161,9 +161,10 @@ export function updateUI() {
 
     // Population & header
     const maxPop = E.getMaxPop();
-    setText($('pop-max'), formatNumber(maxPop));
-    setText($('pop-total'), formatNumber(G.pop.total));
-    setText($('pop-idle'), formatNumber(G.pop.idle));
+    // Population is shown exactly (no 1k / 1.3k rounding) so you can see how much room is left
+    setText($('pop-max'), Math.floor(maxPop).toLocaleString('en-US'));
+    setText($('pop-total'), Math.floor(G.pop.total).toLocaleString('en-US'));
+    setText($('pop-idle'), Math.floor(G.pop.idle).toLocaleString('en-US'));
     setText($('current-era'), `${G.era} · ${ERA_NAMES[G.era] || ''}`);
     const btnRecruit = $('btn-recruit');
     if (btnRecruit) btnRecruit.disabled = G.res.food.cur < C.COST_VILLAGER || G.pop.total >= maxPop;
