@@ -23,7 +23,7 @@ export const C = {
         brickmaker: { clay: -2, brick: 1 },
         glassblower: { stone: -1, coal: -1, glass: 1 },
         wizard: { gold: -0.2, mana: 0.5 },
-        alchemist: { iron: -0.5, mana: -1, gold: 0.5 },
+        alchemist: { iron: -0.5, mana: -0.5, gold: 1 },
         metalworker: { copper: -1, coal: -0.5, brass: 0.3 }, 
         // ERA 2
         scribe: { wood: -1, parchment: 0.5 },

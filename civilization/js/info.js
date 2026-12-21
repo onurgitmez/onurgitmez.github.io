@@ -16,7 +16,7 @@ export const JOB_INFO = {
         brickmaker: { title: "🧱 Brickmaker", desc: "Makes bricks" },
         glassblower: { title: "🏺 Glassblower", desc: "Blows glass" },
         wizard: { title: "🧙 Wizard", desc: "Channels mana that powers your Scholars" },
-        alchemist: { title: "⚗️ Alchemist", desc: "Transmutes gold" },
+        alchemist: { title: "⚗️ Alchemist", desc: "Turns Iron and Mana into Gold (late-game Gold engine)" },
         metalworker: { title: "🔔 Metalworker", desc: "Creates brass" },
         // Era 2
         scribe: { title: "📜 Scribe", desc: "Writes parchment" },
