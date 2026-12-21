@@ -153,7 +153,8 @@ export function updateUI() {
         $(`box-${r}`)?.classList.toggle('full', res.max > 0 && res.cur >= res.max);
         if (rateEl) {
             const rate = E.getNetRate(r);
-            setText(rateEl, formatRate(rate));
+            const buffed = r === 'food' && G.buffs.length > 0 && Math.abs(E.baseline.food - rate) > 0.05;
+            setText(rateEl, buffed ? `${formatRate(rate)} (base ${formatRate(E.baseline.food)})` : formatRate(rate));
             rateEl.style.color = rate > 0.001 ? "var(--accent-food)" : rate < -0.001 ? "var(--accent-danger)" : "#555";
         }
     }

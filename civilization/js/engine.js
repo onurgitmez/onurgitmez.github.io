@@ -27,6 +27,9 @@ export const hooks = {
 
 // Net change per second of each resource, measured during the latest production tick
 export const rates = {};
+// Net food rate WITHOUT temporary buffs (Golden Age, Festival...). Auto-recruit and the
+// UI use this so a buff that is about to end can't trick the town into over-growing.
+export const baseline = { food: 0 };
 // How well each job ran last tick (0 = idle/no inputs, 1 = full speed)
 export const jobEff = {};
 // Why a job is slowed down: 'inputs' (short on materials) or 'full' (no room for its output)
@@ -296,7 +299,7 @@ function housekeeping(dt) {
 function autoRecruit() {
     // Only grow while food is comfortable, so auto-recruit never starves the town
     const food = G.res.food;
-    if (food.cur >= C.COST_VILLAGER && food.cur >= food.max * 0.5 && (rates.food || 0) >= C.POP_EAT + 0.5
+    if (food.cur >= C.COST_VILLAGER && food.cur >= food.max * 0.5 && baseline.food >= C.POP_EAT + 0.5
         && G.pop.total < getMaxPop()) {
         recruitVillager(true);
     }
@@ -323,6 +326,7 @@ export function processProductionTick(dt, offline = false) {
 
     const order = Object.keys(C.PROD).sort((a, b) => hasInputs(b) - hasInputs(a));
     for (const r in potential) delete potential[r];
+    let foodGross = 0, foodUse = 0;
 
     for (const job of order) {
         const count = G.pop[job];
@@ -358,6 +362,10 @@ export function processProductionTick(dt, offline = false) {
         const shownEff = hasInputs(job) ? efficiency : inputEff;
         for (const res in recipe) {
             const mult = recipe[res] > 0 ? getOutputMult(job, res, mods) : 1;
+            if (res === 'food') {
+                const v = recipe[res] * count * shownEff * mult;
+                if (v > 0) foodGross += v; else foodUse += v;
+            }
             potential[res] = (potential[res] || 0) + recipe[res] * count * shownEff * mult;
             (breakdown[res] ||= {})[job] = recipe[res] * count * shownEff * mult;
         }
@@ -382,6 +390,8 @@ export function processProductionTick(dt, offline = false) {
 
     // Otherwise feed the population after this tick's harvest is in
     potential.food = (potential.food || 0) - G.pop.total * C.POP_EAT;
+    // Same food rate with temporary buffs taken out (buffs scale all production)
+    baseline.food = foodGross / (offline ? 1 : getBuffMult()) + foodUse - G.pop.total * C.POP_EAT;
     if (G.pop.total > 0) (breakdown.food ||= {}).eating = -G.pop.total * C.POP_EAT;
     let starving = false;
 
