@@ -57,6 +57,11 @@ export function getUnlocked() {
     for (const t in G.tech) {
         if (G.tech[t].researched) (UNLOCKS['tech:' + t] || []).forEach(id => set.add(id));
     }
+    // Anything an unlocked job produces is shown too (so e.g. Musketeers' Influence isn't hidden)
+    for (const job in C.PROD) {
+        if (!set.has('job-' + job)) continue;
+        for (const r in C.PROD[job]) if (C.PROD[job][r] > 0 && G.res[r]) set.add('box-' + r);
+    }
     for (const r in G.res) if (set.has('box-' + r)) G.res[r].unlocked = true;
     unlockedCache = set;
     return set;
@@ -106,6 +111,12 @@ export function getChivalryBonus() {
     return Math.min(C.CHIVALRY_BONUS_MAX, Math.floor(have / C.CHIVALRY_STEP) * C.CHIVALRY_BONUS);
 }
 
+// Spices in stock boost Food (+1% per 10, max +25%)
+export function getSpiceBonus() {
+    const have = G.res.spices ? G.res.spices.cur : 0;
+    return Math.min(C.SPICE_BONUS_MAX, Math.floor(have / C.SPICE_STEP) * C.SPICE_BONUS);
+}
+
 // Influence in stock boosts Gold and Art (+1% per 25, max +25%)
 export function getInfluenceBonus() {
     const have = G.res.influence ? G.res.influence.cur : 0;
@@ -120,9 +131,14 @@ export function getModifiers(includeBuffs = true) {
     if (!modsCache) modsCache = buildModifiers();
     const buff = (includeBuffs ? getBuffMult() : 1) * (includeBuffs ? 1 + getChivalryBonus() : 1);
     const infl = includeBuffs ? getInfluenceBonus() : 0;
-    if (buff === 1 && infl === 0) return modsCache;
+    const spice = includeBuffs ? getSpiceBonus() : 0;
+    if (buff === 1 && infl === 0 && spice === 0) return modsCache;
     const out = { ...modsCache, all: modsCache.all * buff };
-    if (infl > 0) out.res = { ...modsCache.res, gold: (modsCache.res.gold || 1) * (1 + infl), art: (modsCache.res.art || 1) * (1 + infl) };
+    if (infl > 0 || spice > 0) {
+        out.res = { ...modsCache.res };
+        if (infl > 0) { out.res.gold = (out.res.gold || 1) * (1 + infl); out.res.art = (out.res.art || 1) * (1 + infl); }
+        if (spice > 0) out.res.food = (out.res.food || 1) * (1 + spice);
+    }
     return out;
 }
 
@@ -187,7 +203,7 @@ export function recalcCaps() {
 
         // ERA 3
         if(r === 'art') base += getGeom(50, b('museum'));
-        if(r === 'spices') base += getGeom(50, b('shipyard'));
+        if(r === 'spices') base += getGeom(50, b('shipyard')) + getGeom(50, b('bank'));
         if(r === 'influence') base += getGeom(100, b('bank')) + getGeom(50, b('museum'));
 
         // ERA 4

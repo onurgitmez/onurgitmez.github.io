@@ -365,6 +365,7 @@ function updateBuffs() {
     }).join('')
         + (E.status.arcane > 0.01 ? `<span class="buff buff-good">🔮 Arcane Study +${Math.round((C.ARCANE_BOOST - 1) * E.status.arcane * 100)}% Science</span>` : '')
         + (E.status.feast > 0.01 ? `<span class="buff buff-good">🍺 Feasting +${Math.round((C.FEAST_BOOST - 1) * E.status.feast * 100)}% Chivalry</span>` : '')
+        + (E.getSpiceBonus() > 0 ? `<span class="buff buff-good">🌶️ Spices +${Math.round(E.getSpiceBonus() * 100)}% Food</span>` : '')
         + (E.getInfluenceBonus() > 0 ? `<span class="buff buff-good">🏛️ Influence +${Math.round(E.getInfluenceBonus() * 100)}% Gold & Art</span>` : '')
         + (E.getChivalryBonus() > 0 ? `<span class="buff buff-good">⚜️ Chivalry +${Math.round(E.getChivalryBonus() * 100)}% all production</span>` : '');
     if (el.dataset.html !== html) { el.dataset.html = html; el.innerHTML = html; }

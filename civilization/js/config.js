@@ -68,6 +68,10 @@ export const C = {
     // and drink FEAST_ALE Ale per Knight per second
     FEAST_ALE: 0.2,
     FEAST_BOOST: 1.5,
+    // Spices: every SPICE_STEP stored gives +SPICE_BONUS to Food production (up to the max)
+    SPICE_STEP: 10,
+    SPICE_BONUS: 0.01,
+    SPICE_BONUS_MAX: 0.25,
     // Influence: every INFLUENCE_STEP stored gives +INFLUENCE_BONUS to Gold and Art production (up to the max)
     INFLUENCE_STEP: 25,
     INFLUENCE_BONUS: 0.01,
