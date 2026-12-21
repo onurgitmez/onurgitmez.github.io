@@ -137,9 +137,18 @@ export function resetUIState() {
 }
 
 // ===== MAIN UPDATE =====
+// Displayed rates are smoothed over ~2 seconds so a resource hovering near zero
+// (production about equal to use) doesn't flash green / red / grey every tick.
+const smoothedRate = {};
+let lastRateTime = performance.now();
+
 export function updateUI() {
     applyLocks();
     document.body.dataset.era = G.era;
+
+    const nowT = performance.now();
+    const rateAlpha = 1 - Math.exp(-Math.min(5000, nowT - lastRateTime) / 2000);
+    lastRateTime = nowT;
 
     // Resources
     for (const r in G.res) {
@@ -152,7 +161,10 @@ export function updateUI() {
         if (barEl) barEl.style.width = Math.min(100, res.max > 0 ? (res.cur / res.max) * 100 : 0) + "%";
         $(`box-${r}`)?.classList.toggle('full', res.max > 0 && res.cur >= res.max);
         if (rateEl) {
-            const rate = E.getNetRate(r);
+            const rawRate = E.getNetRate(r);
+            // Food stays unsmoothed: you want to see starvation the moment it starts
+            smoothedRate[r] = (smoothedRate[r] === undefined || r === 'food') ? rawRate : smoothedRate[r] + (rawRate - smoothedRate[r]) * rateAlpha;
+            const rate = smoothedRate[r];
             const buffed = r === 'food' && G.buffs.length > 0 && Math.abs(E.baseline.food - rate) > 0.05;
             setText(rateEl, buffed ? `${formatRate(rate)} (base ${formatRate(E.baseline.food)})` : formatRate(rate));
             rateEl.style.color = rate > 0.001 ? "var(--accent-food)" : rate < -0.001 ? "var(--accent-danger)" : "#555";
