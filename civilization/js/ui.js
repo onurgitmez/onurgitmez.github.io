@@ -357,6 +357,7 @@ function updateBuffs() {
         return `<span class="buff ${cls}">${b.mult >= 1 ? '✨' : '⚠️'} ${b.name} ${multText(b.mult).replace('+-', '-')} · ${formatDuration(left)}</span>`;
     }).join('')
         + (E.status.arcane > 0.01 ? `<span class="buff buff-good">🔮 Arcane Study +${Math.round((C.ARCANE_BOOST - 1) * E.status.arcane * 100)}% Science</span>` : '')
+        + (E.status.feast > 0.01 ? `<span class="buff buff-good">🍺 Feasting +${Math.round((C.FEAST_BOOST - 1) * E.status.feast * 100)}% Chivalry</span>` : '')
         + (E.getChivalryBonus() > 0 ? `<span class="buff buff-good">⚜️ Chivalry +${Math.round(E.getChivalryBonus() * 100)}% all production</span>` : '');
     if (el.dataset.html !== html) { el.dataset.html = html; el.innerHTML = html; }
 }
@@ -610,7 +611,7 @@ function tipContent(key) {
         const parts = Object.entries(E.breakdown[id] || {}).sort((a, b) => b[1] - a[1]);
         if (parts.length === 0) lines.push('Nothing makes or uses this yet.');
         for (const [job, v] of parts) {
-            const who = job === 'eating' ? '🍽️ Villagers eating' : job === 'arcane' ? '🔮 Scholars studying (Arcane Study)' : `${JOB_INFO[job].title} ×${G.pop[job]}`;
+            const who = job === 'eating' ? '🍽️ Villagers eating' : job === 'arcane' ? '🔮 Scholars studying (Arcane Study)' : job === 'feast' ? '🍺 Knights feasting' : `${JOB_INFO[job].title} ×${G.pop[job]}`;
             lines.push(`${who}: ${formatRate(v)}`);
         }
         const rate = E.getNetRate(id);

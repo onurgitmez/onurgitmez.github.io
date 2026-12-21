@@ -31,7 +31,7 @@ export const rates = {};
 // UI use this so a buff that is about to end can't trick the town into over-growing.
 export const baseline = { food: 0 };
 // 0..1: how much of the Scholars' Arcane Study (Mana boost) ran last tick
-export const status = { arcane: 0 };
+export const status = { arcane: 0, feast: 0 };
 // How well each job ran last tick (0 = idle/no inputs, 1 = full speed)
 export const jobEff = {};
 // Why a job is slowed down: 'inputs' (short on materials) or 'full' (no room for its output)
@@ -332,9 +332,17 @@ export function processProductionTick(dt, offline = false) {
     const arcaneNeed = G.pop.scholar * C.ARCANE_MANA * dt;
     const arcaneFrac = (arcaneNeed > 0 && G.res.mana.unlocked) ? Math.min(1, G.res.mana.cur / arcaneNeed) : 0;
     status.arcane = arcaneFrac;
-    const mods = arcaneFrac > 0
-        ? { ...baseMods, job: { ...baseMods.job, scholar: (baseMods.job.scholar || 1) * (1 + (C.ARCANE_BOOST - 1) * arcaneFrac) } }
-        : baseMods;
+    // Feasting: stocked Ale makes Knights produce more Chivalry (and uses Ale up)
+    const feastNeed = G.pop.knight * C.FEAST_ALE * dt;
+    const feastFrac = (feastNeed > 0 && G.res.ale.unlocked) ? Math.min(1, G.res.ale.cur / feastNeed) : 0;
+    status.feast = feastFrac;
+    let mods = baseMods;
+    if (arcaneFrac > 0 || feastFrac > 0) {
+        const jobMods = { ...baseMods.job };
+        if (arcaneFrac > 0) jobMods.scholar = (jobMods.scholar || 1) * (1 + (C.ARCANE_BOOST - 1) * arcaneFrac);
+        if (feastFrac > 0) jobMods.knight = (jobMods.knight || 1) * (1 + (C.FEAST_BOOST - 1) * feastFrac);
+        mods = { ...baseMods, job: jobMods };
+    }
 
     // Jobs that use up resources go first, then pure producers fill whatever
     // space is left. That way a full resource stays steady at the top instead of
@@ -416,6 +424,15 @@ export function processProductionTick(dt, offline = false) {
         G.res.mana.cur = Math.max(0, G.res.mana.cur - used);
         potential.mana = (potential.mana || 0) - used / dt;
         (breakdown.mana ||= {}).arcane = -used / dt;
+    }
+
+    // Knights drink Ale while they feast
+    if (feastFrac > 0) {
+        const eff = jobEff.knight === undefined ? 1 : jobEff.knight;
+        const used = feastNeed * feastFrac * eff;
+        G.res.ale.cur = Math.max(0, G.res.ale.cur - used);
+        potential.ale = (potential.ale || 0) - used / dt;
+        (breakdown.ale ||= {}).feast = -used / dt;
     }
 
     // Otherwise feed the population after this tick's harvest is in

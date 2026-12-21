@@ -80,7 +80,7 @@ export const G = {
         bank: { count: 0, base: { brick: 1000, gold: 500, spices: 100 }, mult: 1.15 }, 
         museum: { count: 0, base: { brick: 800, art: 200 }, mult: 1.15 }, 
         shipyard: { count: 0, base: { lumber: 2000, canvas: 500 }, mult: 1.15 }, 
-        observatory: { count: 0, base: { glass: 500, brass: 200 }, mult: 1.15 }, 
+        observatory: { count: 0, base: { glass: 500, brass: 200, parchment: 150 }, mult: 1.15 }, 
         printingpress: { count: 0, base: { lumber: 400, parchment: 300 }, mult: 1.15 }, 
         globetheatre: { count: 0, base: { lumber: 3200, art: 1200, influence: 800 }, mult: 1.0 },
         oilrig: { count: 0, base: { steel: 2000, engines: 500 }, mult: 1.15 }, 

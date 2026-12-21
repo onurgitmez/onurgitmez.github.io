@@ -19,11 +19,11 @@ export const JOB_INFO = {
         alchemist: { title: "⚗️ Alchemist", desc: "Turns Iron and Mana into Gold (late-game Gold engine)" },
         metalworker: { title: "🔔 Metalworker", desc: "Creates brass" },
         // Era 2
-        scribe: { title: "📜 Scribe", desc: "Writes parchment" },
-        brewer: { title: "🍺 Brewer", desc: "Brews ale" },
+        scribe: { title: "📜 Scribe", desc: "Writes parchment (needed for Printing Press and Observatories)" },
+        brewer: { title: "🍺 Brewer", desc: "Brews ale (Knights drink it for +50% Chivalry)" },
         armorsmith: { title: "🛡️ Armorsmith", desc: "Crafts armor" },
         weaponsmith: { title: "⚔️ Weaponsmith", desc: "Forges weapons" },
-        knight: { title: "🐴 Knight", desc: "Upholds chivalry (+1% all production per 40 stored)" },
+        knight: { title: "🐴 Knight", desc: "Upholds chivalry (+50% while Ale is in stock; +1% all production per 40 stored)" },
         inquisitor: { title: "⚖️ Inquisitor", desc: "Enforces faith" },
         // Era 3
         chemist: { title: "🧪 Chemist", desc: "Makes gunpowder" },
@@ -72,14 +72,14 @@ export const BUILDING_INFO = {
         castle: { title: "🏰 Castle", desc: "+50 max population" },
         cathedral: { title: "⛪ Cathedral", desc: "+100 faith storage" },
         barracks: { title: "⚔️ Barracks", desc: "+50 weapons storage" },
-        scriptorium: { title: "📜 Scriptorium", desc: "+30 parchment storage" },
+        scriptorium: { title: "📜 Scriptorium", desc: "+30 parchment storage, +2% science" },
         grandcathedral: { title: "⛪ Grand Cathedral", desc: "Monument (Era 3)" },
         // Era 3
         bank: { title: "🏦 Bank", desc: "+50 gold storage" },
         museum: { title: "🖼️ Museum", desc: "+50 art storage" },
         shipyard: { title: "⛵ Shipyard", desc: "+50 spices storage" },
-        observatory: { title: "🔭 Observatory", desc: "+13,000 science storage, +5% science" },
-        printingpress: { title: "📰 Printing Press", desc: "+50 parchment storage" },
+        observatory: { title: "🔭 Observatory", desc: "+13,000 science storage, +5% science (costs parchment)" },
+        printingpress: { title: "📰 Printing Press", desc: "+50 parchment storage, +4% science" },
         globetheatre: { title: "🎭 Globe Theatre", desc: "Monument (Era 4)" },
         // Era 4
         oilrig: { title: "🛢️ Oil Rig", desc: "+100 oil storage" },

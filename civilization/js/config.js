@@ -27,7 +27,7 @@ export const C = {
         metalworker: { copper: -1, coal: -0.5, brass: 0.3 }, 
         // ERA 2
         scribe: { wood: -1, parchment: 0.5 },
-        brewer: { food: -2, ale: 1 },
+        brewer: { food: -1, ale: 1 },
         armorsmith: { steel: -1, skins: -2, armor: 0.5 },
         knight: { weapons: -0.5, armor: -0.3, chivalry: 1 },
         inquisitor: { faith: -2, chivalry: 0.3 },
@@ -59,11 +59,15 @@ export const C = {
 
     // --- Balance: Science, Mana and Chivalry now do more ---
     // Buildings add a % bonus to Science output (per building), on top of their storage
-    SCIENCE_BLDG: { library: 0.01, academy: 0.03, observatory: 0.05 },
+    SCIENCE_BLDG: { library: 0.01, academy: 0.03, observatory: 0.05, scriptorium: 0.02, printingpress: 0.04 },
     // Arcane Study: while Mana is in stock, Scholars work ARCANE_BOOST times faster
     // and use up ARCANE_MANA Mana per Scholar per second
     ARCANE_MANA: 0.05,
     ARCANE_BOOST: 1.5,
+    // Feasting: while Ale is in stock, Knights produce FEAST_BOOST times more Chivalry
+    // and drink FEAST_ALE Ale per Knight per second
+    FEAST_ALE: 0.2,
+    FEAST_BOOST: 1.5,
     // Chivalry: every CHIVALRY_STEP stored gives +CHIVALRY_BONUS to ALL production (up to the max)
     CHIVALRY_STEP: 40,
     CHIVALRY_BONUS: 0.01,
