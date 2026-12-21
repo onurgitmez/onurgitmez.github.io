@@ -3,7 +3,7 @@ export const JOB_INFO = {
     // Era 0
         farmer: { title: "🌾 Farmer", desc: "Produces food" },
         woodcutter: { title: "🪓 Woodcutter", desc: "Chops wood" },
-        scholar: { title: "📚 Scholar", desc: "Generates science" },
+        scholar: { title: "📚 Scholar", desc: "Generates science (+50% while Mana is in stock)" },
         mason: { title: "🔨 Mason", desc: "Gathers stone" },
         digger: { title: "⛏️ Digger", desc: "Digs clay" },
         hunter: { title: "🏹 Hunter", desc: "Food & skins" },
@@ -15,7 +15,7 @@ export const JOB_INFO = {
         carpenter: { title: "🪚 Carpenter", desc: "Produces lumber" },
         brickmaker: { title: "🧱 Brickmaker", desc: "Makes bricks" },
         glassblower: { title: "🏺 Glassblower", desc: "Blows glass" },
-        wizard: { title: "🧙 Wizard", desc: "Channels mana" },
+        wizard: { title: "🧙 Wizard", desc: "Channels mana that powers your Scholars" },
         alchemist: { title: "⚗️ Alchemist", desc: "Transmutes gold" },
         metalworker: { title: "🔔 Metalworker", desc: "Creates brass" },
         // Era 2
@@ -23,7 +23,7 @@ export const JOB_INFO = {
         brewer: { title: "🍺 Brewer", desc: "Brews ale" },
         armorsmith: { title: "🛡️ Armorsmith", desc: "Crafts armor" },
         weaponsmith: { title: "⚔️ Weaponsmith", desc: "Forges weapons" },
-        knight: { title: "🐴 Knight", desc: "Upholds chivalry" },
+        knight: { title: "🐴 Knight", desc: "Upholds chivalry (+1% all production per 40 stored)" },
         inquisitor: { title: "⚖️ Inquisitor", desc: "Enforces faith" },
         // Era 3
         chemist: { title: "🧪 Chemist", desc: "Makes gunpowder" },
@@ -58,13 +58,13 @@ export const BUILDING_INFO = {
         warehouse: { title: "🏭 Warehouse", desc: "+100 storage for every resource except food & science" },
         vault: { title: "🏦 Vault", desc: "+20 gold storage" },
         house: { title: "🏠 House", desc: "+10 max population" },
-        library: { title: "📚 Library", desc: "+100 science storage" },
+        library: { title: "📚 Library", desc: "+100 science storage, +1% science" },
         temple: { title: "⛪ Temple", desc: "+50 faith storage" },
         pyramid: { title: "🔺 Great Pyramid", desc: "Monument (Era 1)" },
         // Era 1
         sawmill: { title: "🪚 Sawmill", desc: "+50 lumber storage" },
         glassworks: { title: "🏺 Glassworks", desc: "+50 glass storage" },
-        academy: { title: "🎓 Academy", desc: "+2,500 science storage" },
+        academy: { title: "🎓 Academy", desc: "+2,500 science storage, +3% science" },
         magetower: { title: "🗼 Mage Tower", desc: "+50 mana storage" },
         colosseum: { title: "🏟️ Colosseum", desc: "+30 max pop" },
         parthenon: { title: "🏛️ Parthenon", desc: "Monument (Era 2)" },
@@ -78,7 +78,7 @@ export const BUILDING_INFO = {
         bank: { title: "🏦 Bank", desc: "+50 gold storage" },
         museum: { title: "🖼️ Museum", desc: "+50 art storage" },
         shipyard: { title: "⛵ Shipyard", desc: "+50 spices storage" },
-        observatory: { title: "🔭 Observatory", desc: "+13,000 science storage" },
+        observatory: { title: "🔭 Observatory", desc: "+13,000 science storage, +5% science" },
         printingpress: { title: "📰 Printing Press", desc: "+50 parchment storage" },
         globetheatre: { title: "🎭 Globe Theatre", desc: "Monument (Era 4)" },
         // Era 4

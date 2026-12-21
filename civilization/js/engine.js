@@ -30,6 +30,8 @@ export const rates = {};
 // Net food rate WITHOUT temporary buffs (Golden Age, Festival...). Auto-recruit and the
 // UI use this so a buff that is about to end can't trick the town into over-growing.
 export const baseline = { food: 0 };
+// 0..1: how much of the Scholars' Arcane Study (Mana boost) ran last tick
+export const status = { arcane: 0 };
 // How well each job ran last tick (0 = idle/no inputs, 1 = full speed)
 export const jobEff = {};
 // Why a job is slowed down: 'inputs' (short on materials) or 'full' (no room for its output)
@@ -91,7 +93,17 @@ function buildModifiers() {
         if (b.cost) m.cost *= b.cost;
         if (b.popMult) m.popMult *= b.popMult;
     }
+    // Libraries, Academies and Observatories also speed up Science itself
+    let sciBonus = 0;
+    for (const bn in C.SCIENCE_BLDG) sciBonus += C.SCIENCE_BLDG[bn] * (G.bld[bn] ? G.bld[bn].count : 0);
+    if (sciBonus > 0) m.res.science = (m.res.science || 1) * (1 + sciBonus);
     return m;
+}
+
+// Chivalry in stock boosts every job (+1% per 40, max +25%)
+export function getChivalryBonus() {
+    const have = G.res.chivalry ? G.res.chivalry.cur : 0;
+    return Math.min(C.CHIVALRY_BONUS_MAX, Math.floor(have / C.CHIVALRY_STEP) * C.CHIVALRY_BONUS);
 }
 
 export function getBuffMult() {
@@ -100,7 +112,7 @@ export function getBuffMult() {
 
 export function getModifiers(includeBuffs = true) {
     if (!modsCache) modsCache = buildModifiers();
-    const buff = includeBuffs ? getBuffMult() : 1;
+    const buff = (includeBuffs ? getBuffMult() : 1) * (includeBuffs ? 1 + getChivalryBonus() : 1);
     return buff === 1 ? modsCache : { ...modsCache, all: modsCache.all * buff };
 }
 
@@ -161,6 +173,7 @@ export function recalcCaps() {
         // ERA 2
         if(r === 'parchment') base += getGeom(30, b('scriptorium')) + getGeom(50, b('printingpress'));
         if(r === 'weapons' || r === 'armor') base += getGeom(50, b('barracks'));
+        if(r === 'chivalry') base += getGeom(100, b('castle')) + getGeom(100, b('barracks'));
 
         // ERA 3
         if(r === 'art') base += getGeom(50, b('museum'));
@@ -312,8 +325,16 @@ const potential = {};
 
 export function processProductionTick(dt, offline = false) {
     const produced = {};
-    const mods = getModifiers(!offline);
+    const baseMods = getModifiers(!offline);
     for (const r in breakdown) delete breakdown[r];
+
+    // Arcane Study: stocked Mana makes Scholars work faster (scaled down smoothly when Mana is short)
+    const arcaneNeed = G.pop.scholar * C.ARCANE_MANA * dt;
+    const arcaneFrac = (arcaneNeed > 0 && G.res.mana.unlocked) ? Math.min(1, G.res.mana.cur / arcaneNeed) : 0;
+    status.arcane = arcaneFrac;
+    const mods = arcaneFrac > 0
+        ? { ...baseMods, job: { ...baseMods.job, scholar: (baseMods.job.scholar || 1) * (1 + (C.ARCANE_BOOST - 1) * arcaneFrac) } }
+        : baseMods;
 
     // Jobs that use up resources go first, then pure producers fill whatever
     // space is left. That way a full resource stays steady at the top instead of
@@ -386,6 +407,15 @@ export function processProductionTick(dt, offline = false) {
         // Food the villagers still have to eat this tick isn't capped by storage yet
         if (res === 'food' && !ateFirst) G.res.food.cur += produced.food;
         else addRes(res, produced[res]);
+    }
+
+    // Scholars use up Mana while they study
+    if (arcaneFrac > 0) {
+        const eff = jobEff.scholar === undefined ? 1 : jobEff.scholar;
+        const used = arcaneNeed * arcaneFrac * eff;
+        G.res.mana.cur = Math.max(0, G.res.mana.cur - used);
+        potential.mana = (potential.mana || 0) - used / dt;
+        (breakdown.mana ||= {}).arcane = -used / dt;
     }
 
     // Otherwise feed the population after this tick's harvest is in
@@ -642,7 +672,7 @@ function buildOne(type) {
 
 function afterBuilding(type, built) {
     const name = BUILDING_INFO[type]?.title || type;
-    if (isWonder(type)) invalidate();
+    invalidate();   // Libraries/Academies/Observatories change Science output
     recalcCaps();
     log(built > 1 ? `Built ${built}x ${name}` : `${name} built!`, "good");
     hooks.sound('build');

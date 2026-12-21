@@ -57,6 +57,18 @@ export const C = {
         physicist: { power: -20, uranium: -2, antimatter: 0.1 }
     },
 
+    // --- Balance: Science, Mana and Chivalry now do more ---
+    // Buildings add a % bonus to Science output (per building), on top of their storage
+    SCIENCE_BLDG: { library: 0.01, academy: 0.03, observatory: 0.05 },
+    // Arcane Study: while Mana is in stock, Scholars work ARCANE_BOOST times faster
+    // and use up ARCANE_MANA Mana per Scholar per second
+    ARCANE_MANA: 0.05,
+    ARCANE_BOOST: 1.5,
+    // Chivalry: every CHIVALRY_STEP stored gives +CHIVALRY_BONUS to ALL production (up to the max)
+    CHIVALRY_STEP: 40,
+    CHIVALRY_BONUS: 0.01,
+    CHIVALRY_BONUS_MAX: 0.25,
+
     // BASE CAPS
     BASE_CAP: {
         pop: 5, food: 100, wood: 50, science: 200,
