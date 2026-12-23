@@ -1,0 +1,485 @@
+/* Drawing and input. All game rules live in engine.js. */
+(function () {
+'use strict';
+const E = window.Engine;
+const D = E.D;
+const SAVE = 'farm_v9';
+const $ = s => document.querySelector(s);
+const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
+
+let S;
+let digging = false;
+let resetting = false;
+const view = {};   // last HTML written per element, so unchanged parts are left alone
+
+function fmt(n) {
+    n = Math.floor(n);
+    if (n < 10000) return n.toLocaleString('en-US');
+    for (const [size, unit] of [[1e9, 'B'], [1e6, 'M'], [1e3, 'K']]) {
+        if (n >= size) return (Math.floor(n / size * 10) / 10) + unit;
+    }
+}
+const clock = ms => {
+    const s = Math.max(0, Math.ceil(ms / 1000));
+    if (s < 60) return s + 's';
+    if (s < 3600) return `${Math.floor(s / 60)}m ${s % 60}s`;
+    return `${Math.floor(s / 3600)}h ${Math.floor(s % 3600 / 60)}m`;
+};
+function html(el, markup) {
+    if (view[el.id] !== markup) {
+        view[el.id] = markup;
+        el.innerHTML = markup;
+    }
+}
+const emojiFor = key => (D.crops[key] || D.trees[key] ||
+    Object.values(D.animals).find(a => a.output === key) && { emoji: ({ quail_egg: '🥚', egg: '🥚', feather: '🪶', rabbit_wool: '🧶', pork_trimmings: '🥓', wool: '🧶', goat_milk: '🥛', milk: '🥛', honeycomb: '🍯', raw_silk: '🎗️', civet_coffee_beans: '🫘', alpaca_fleece: '🧶', truffle: '🍄' })[key] } ||
+    Object.values(D.machines).find(m => m.output === key) && { emoji: ({ mayo: '🥫', flour: '🌾', sugar: '🧂', thread: '🧵', cloth: '👕', jam: '🫙', cheese: '🧀', roasted_coffee: '☕', honey: '🍯', pistachio_praline: '🍬', premium_whisky: '🥃', fresh_cologne: '🧴', beer: '🍺', olive_oil: '🫒', wine: '🍷' })[key] } ||
+    { emoji: '📦' }).emoji;
+
+/* ---------- sound ---------- */
+let audio;
+let muted = false;
+try { muted = localStorage.getItem('farm_muted') === '1'; } catch { /* private mode */ }
+function beep(...notes) {
+    if (muted) return;
+    try {
+        audio = audio || new AudioContext();
+        audio.resume();
+        notes.forEach((freq, i) => {
+            const o = audio.createOscillator(), g = audio.createGain();
+            const at = audio.currentTime + i * 0.07;
+            o.type = 'triangle';
+            o.frequency.value = freq;
+            g.gain.setValueAtTime(0.08, at);
+            g.gain.exponentialRampToValueAtTime(0.001, at + 0.14);
+            o.connect(g).connect(audio.destination);
+            o.start(at);
+            o.stop(at + 0.15);
+        });
+    } catch { /* no sound available */ }
+}
+
+/* ---------- feedback ---------- */
+function floatText(el, text) {
+    if (!el || !el.offsetParent) return;
+    const r = el.getBoundingClientRect();
+    const f = document.createElement('div');
+    f.className = 'float';
+    f.textContent = text;
+    f.style.left = r.left + r.width / 2 + 'px';
+    f.style.top = r.top + 'px';
+    document.body.append(f);
+    setTimeout(() => f.remove(), 900);
+}
+let toastTimer;
+function toast(message) {
+    const t = $('#toast');
+    t.textContent = message;
+    t.classList.add('on');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => t.classList.remove('on'), 2600);
+}
+function unlockedAt(level) {
+    const names = [];
+    for (const group of ['crops', 'trees', 'animals', 'machines', 'upgrades', 'managers']) {
+        for (const x of Object.values(D[group])) if (x.reqLevel === level) names.push(x.name);
+    }
+    return names;
+}
+function handle(events) {
+    const levels = events.filter(e => e.type === 'level');
+    if (levels.length) {
+        const level = levels[levels.length - 1].level;
+        const fresh = levels.flatMap(e => unlockedAt(e.level));
+        toast(`🎉 Level ${level}!${fresh.length ? ' New: ' + fresh.slice(0, 4).join(', ') : ''}`);
+        beep(523, 659, 784, 1047);
+    }
+    const seen = new Set();
+    for (const e of events) {
+        if (e.type !== 'produce' || seen.has(e.kind + e.index)) continue;
+        seen.add(e.kind + e.index);
+        floatText($(`#${e.kind}`).children[e.index], '+' + emojiFor(e.item));
+    }
+}
+
+/* ---------- tiles ---------- */
+function tile(kind, i) {
+    const slot = S[kind][i];
+    if (!slot) {
+        const label = kind === 'plots' ? '' : kind === 'pens' ? '+ Add animal' : '+ Add machine';
+        return { cls: 'empty', icon: '', note: label, p: 0, title: kind === 'plots' ? 'Empty field' : label };
+    }
+    const c = E.config(slot.type);
+    const left = (1 - slot.p) * E.duration(S, slot.type) / (kind === 'plots' ? E.speedAt(slot.type, S.t) : 1);
+    const boosted = kind === 'plots' && E.speedAt(slot.type, S.t) > 1;
+    const cared = slot.care ? ' cared' : '';
+    if (kind === 'plots' && c.type === 'crop') {
+        if (!slot.on) return { cls: 'waiting', icon: c.emoji, note: `Need ${fmt(c.seedCost)}`, p: 0, title: `${c.name}: waiting for gold` };
+        if (slot.p >= 1) return { cls: 'ready', icon: c.emoji, note: 'Ready!', p: 1, title: `${c.name}: ready to harvest` };
+        const stage = slot.p < 0.34 ? '🌱' : slot.p < 0.7 ? '🌿' : c.emoji;
+        return { cls: `growing${cared}${boosted ? ' boosted' : ''}${slot.p < 0.7 ? '' : ' young'}`, icon: stage, note: clock(left), p: slot.p, title: `${c.name}: tap to water` };
+    }
+    if (kind === 'machines') {
+        if (slot.on) return { cls: 'working', icon: c.emoji, note: clock(left), p: slot.p, title: `${c.name}: making ${E.itemName(c.output)}` };
+        const have = S.inv[c.input] > 0;
+        return { cls: have ? 'ready' : 'waiting', icon: c.emoji, note: have ? `Load ${E.itemName(c.input)}` : `Needs ${E.itemName(c.input)}`, p: 0, title: c.name };
+    }
+    const product = emojiFor(c.output || slot.type);
+    return { cls: `${kind === 'plots' ? 'tree' : 'working'}${cared}${boosted ? ' boosted' : ''}`, icon: c.emoji, note: `${product} ${clock(left)}`, p: slot.p, title: `${c.name}: tap to ${kind === 'plots' ? 'water' : 'feed'}` };
+}
+
+function drawTiles(kind) {
+    const grid = $('#' + kind);
+    while (grid.children.length < S[kind].length) {
+        const b = document.createElement('button');
+        b.className = 'tile';
+        b.dataset.i = grid.children.length;
+        b.innerHTML = '<span class="icon"></span><span class="note"></span><span class="bar"><i></i></span>';
+        if (kind !== 'plots') b.insertAdjacentHTML('beforeend', '<span class="remove" title="Remove">✕</span>');
+        grid.append(b);
+    }
+    while (grid.children.length > S[kind].length) grid.lastChild.remove();
+    S[kind].forEach((slot, i) => {
+        const el = grid.children[i];
+        const t = tile(kind, i);
+        const cls = `tile ${t.cls}`;
+        if (el.className !== cls) el.className = cls;
+        const [icon, note, bar, remove] = el.children;
+        if (icon.textContent !== t.icon) icon.textContent = t.icon;
+        if (note.textContent !== t.note) note.textContent = t.note;
+        bar.firstChild.style.width = `${Math.round(t.p * 100)}%`;
+        if (remove) remove.hidden = !slot;
+        if (el.title !== t.title) { el.title = t.title; el.setAttribute('aria-label', t.title); }
+    });
+}
+
+/* ---------- panels ---------- */
+function drawSeeds() {
+    const all = [...Object.values(D.crops), ...Object.values(D.trees)].sort((a, b) => a.reqLevel - b.reqLevel || a.seedCost - b.seedCost);
+    const open = all.filter(c => c.reqLevel <= S.level);
+    const next = all.filter(c => c.reqLevel > S.level).slice(0, 2);
+    const boost = E.seasonAt(S.t).boost;
+    html($('#seeds'), [...open, ...next].map(c => {
+        const locked = c.reqLevel > S.level;
+        const info = c.type === 'tree' ? `🌳 ${fmt(c.seedCost)}` : `${fmt(c.seedCost)} → ${fmt(E.price(S, c.id))}`;
+        return `<button class="seed${S.seed === c.id ? ' on' : ''}" data-seed="${c.id}" ${locked ? 'disabled' : ''}>
+            <span>${c.emoji}${boost.includes(c.id) ? '<em>▲</em>' : ''}</span><b>${esc(c.name)}</b>
+            <small>${locked ? `🔒 Level ${c.reqLevel}` : info}</small><small>${clock(E.duration(S, c.id))}</small></button>`;
+    }).join(''));
+}
+
+function drawPanels() {
+    let ready = 0;
+    html($('#orders'), S.orders.map((o, i) => {
+        if (!o) return `<div class="card empty-card">Next customer in ${clock(S.orderWait[i] - S.t)}</div>`;
+        const ok = E.canFill(S, o);
+        ready += ok;
+        return `<div class="card${ok ? ' can' : ''}">
+            <b>${o.who}</b>
+            <div class="wants">${o.items.map(([k, n]) => `<span class="${(S.inv[k] || 0) >= n ? 'have' : ''}">${emojiFor(k)} ${esc(E.itemName(k))} ${Math.min(S.inv[k] || 0, n)}/${n}</span>`).join('')}</div>
+            <div class="row"><span>🪙 ${fmt(o.gold)} · ${o.xp} XP</span>
+                <button class="btn" data-skip="${i}">Skip</button>
+                <button class="btn buy" data-fill="${i}" ${ok ? '' : 'disabled'}>Deliver</button></div></div>`;
+    }).join(''));
+    $('#ordersDot').textContent = ready || '';
+
+    const items = Object.entries(S.inv).sort((a, b) => E.price(S, b[0]) - E.price(S, a[0]));
+    html($('#inventory'), items.length ? items.map(([k, n]) => `<div class="row item">
+        <span>${emojiFor(k)} ${esc(E.itemName(k))} <b>×${fmt(n)}</b></span>
+        <button class="btn" data-sell="${k}" data-qty="1">Sell 1 · ${fmt(E.price(S, k))}</button>
+        <button class="btn" data-sell="${k}" data-qty="all">All</button></div>`).join('')
+        : '<p class="hint">Harvest something and it lands here.</p>');
+
+    const shop = Object.entries({ ...D.managers, ...D.upgrades }).sort((a, b) => a[1].reqLevel - b[1].reqLevel);
+    html($('#upgrades'), shop.map(([key, u]) => {
+        const owned = S.managers[key] || S.upgrades[key];
+        const locked = S.level < u.reqLevel;
+        return `<div class="row item${owned ? ' owned' : ''}">
+            <span><b>${esc(u.name)}</b><small>${esc(u.desc)}</small></span>
+            <button class="btn buy" data-buy="${key}" ${owned || locked || S.gold < u.cost ? 'disabled' : ''}>
+                ${owned ? '✓ Owned' : locked ? `Level ${u.reqLevel}` : '🪙 ' + fmt(u.cost)}</button></div>`;
+    }).join(''));
+}
+
+function draw() {
+    $('#gold').textContent = fmt(S.gold);
+    $('#level').textContent = S.level;
+    $('#xpBar').style.width = `${Math.min(100, S.xp / E.xpNeeded(S.level) * 100)}%`;
+    $('#xpText').textContent = `${fmt(S.xp)} / ${fmt(E.xpNeeded(S.level))} XP`;
+    const season = E.seasonAt(S.t);
+    const rain = E.rainingAt(S.t);
+    html($('#season'), `${rain ? '🌧️' : season.icon} <b>${season.name}</b><small>${clock(E.seasonLeft(S.t))}</small>`);
+    document.body.dataset.season = season.name;
+    $('#field').classList.toggle('raining', rain);
+
+    const g = E.GOALS[S.goal];
+    const goal = $('#goal');
+    goal.hidden = !g;
+    if (g) {
+        const done = g.at(S) >= g.need;
+        goal.classList.toggle('done', done);
+        html(goal, done ? `🎁 <b>${g.text}</b> — tap to collect 🪙 ${fmt(g.gold)}`
+            : `🎯 <b>${g.text}</b> <span>${fmt(Math.min(g.at(S), g.need))}/${fmt(g.need)} · reward 🪙 ${fmt(g.gold)}</span>`);
+    }
+
+    for (const kind of ['plots', 'pens', 'machines']) {
+        drawTiles(kind);
+        const button = $('#expand' + kind[0].toUpperCase() + kind.slice(1));
+        const max = S[kind].length >= E.MAX[kind];
+        button.disabled = max || S.gold < E.expandCost(S, kind);
+        button.textContent = max ? 'Full' : `+ ${kind === 'plots' ? 'Field' : 'Space'} 🪙 ${fmt(E.expandCost(S, kind))}`;
+    }
+    drawSeeds();
+    drawPanels();
+}
+
+/* ---------- field input: tap, or drag across tiles ---------- */
+let stroke = null;   // the action a drag keeps repeating
+
+function actionFor(i) {
+    const slot = S.plots[i];
+    if (digging) return 'dig';
+    if (!slot || !slot.on) return 'plant';
+    if (D.crops[slot.type] && slot.p >= 1) return 'harvest';
+    return 'water';
+}
+function act(action, i) {
+    const el = $('#plots').children[i];
+    const events = [];
+    if (action === 'harvest') {
+        const item = E.harvest(S, i, events);
+        if (item) { floatText(el, '+' + emojiFor(item)); beep(660, 880); }
+    } else if (action === 'plant') {
+        const slot = S.plots[i];
+        if (slot && slot.on) return;
+        const why = E.plant(S, i, S.seed);
+        if (why === 'gold') toast('Not enough gold for that seed.');
+        else if (!why) beep(330);
+    } else if (action === 'water') {
+        if (E.boost(S, 'plots', i)) { floatText(el, '💧'); beep(500, 620); }
+    } else if (action === 'dig' && S.plots[i]) {
+        if (D.trees[S.plots[i].type] && !confirm('Remove this tree? You will not get its cost back.')) return;
+        E.clear(S, 'plots', i);
+        beep(200);
+    }
+    handle(events);
+    draw();
+}
+function tileUnder(e) {
+    const el = document.elementFromPoint(e.clientX, e.clientY)?.closest('#plots .tile');
+    return el ? +el.dataset.i : null;
+}
+$('#plots').addEventListener('pointerdown', e => {
+    const i = tileUnder(e);
+    if (i === null || e.button !== 0) return;
+    stroke = { action: actionFor(i), done: new Set([i]), id: e.pointerId };
+    act(stroke.action, i);
+});
+addEventListener('pointermove', e => {
+    if (!stroke || e.pointerId !== stroke.id) return;
+    const i = tileUnder(e);
+    // A drag never removes things; that takes a tap on each.
+    if (i === null || stroke.done.has(i) || stroke.action === 'dig' || actionFor(i) !== stroke.action) return;
+    stroke.done.add(i);
+    act(stroke.action, i);
+});
+for (const type of ['pointerup', 'pointercancel']) addEventListener(type, () => { stroke = null; });
+// Keyboard users get a click event with no pointer.
+$('#plots').addEventListener('click', e => {
+    const el = e.target.closest('.tile');
+    if (el && e.detail === 0) act(actionFor(+el.dataset.i), +el.dataset.i);
+});
+
+/* ---------- pens and machines ---------- */
+function openBuild(kind, i) {
+    const group = kind === 'pens' ? D.animals : D.machines;
+    const dialog = $('#dialog');
+    const all = Object.entries(group).sort((a, b) => a[1].reqLevel - b[1].reqLevel);
+    const locked = all.filter(([, c]) => c.reqLevel > S.level).slice(0, 3);
+    dialog.innerHTML = `<h2>${kind === 'pens' ? 'Add an animal' : 'Add a machine'}</h2>
+        ${[...all.filter(([, c]) => c.reqLevel <= S.level), ...locked].map(([key, c]) => {
+            const shut = c.reqLevel > S.level;
+            const what = kind === 'pens' ? `${emojiFor(c.output)} ${E.itemName(c.output)} every ${clock(c.time)} · 🪙 ${fmt(E.price(S, c.output))}`
+                : `${E.itemName(c.input)} → ${emojiFor(c.output)} ${E.itemName(c.output)} · 🪙 ${fmt(E.price(S, c.output))}`;
+            return `<button class="choice" data-build="${key}" ${shut || S.gold < c.seedCost ? 'disabled' : ''}>
+                <span>${c.emoji}</span><span><b>${esc(c.name)}</b><small>${esc(what)}</small></span>
+                <em>${shut ? `🔒 Lv ${c.reqLevel}` : '🪙 ' + fmt(c.seedCost)}</em></button>`;
+        }).join('')}
+        ${all.every(([, c]) => c.reqLevel > S.level) ? '<p class="hint">Level up to unlock your first one.</p>' : ''}
+        <button class="btn" data-close>Close</button>`;
+    dialog.onclick = e => {
+        const b = e.target.closest('[data-build]');
+        if (b && !E.build(S, kind, i, b.dataset.build)) { beep(392, 523); dialog.close(); save(); draw(); }
+        else if (e.target.closest('[data-close]') || e.target === dialog) dialog.close();
+    };
+    dialog.showModal();
+}
+for (const kind of ['pens', 'machines']) {
+    $('#' + kind).addEventListener('click', e => {
+        const el = e.target.closest('.tile');
+        if (!el) return;
+        const i = +el.dataset.i;
+        const slot = S[kind][i];
+        if (!slot) return openBuild(kind, i);
+        if (e.target.closest('.remove')) {
+            if (confirm(`Remove ${E.config(slot.type).name}? You will not get its cost back.`)) { E.clear(S, kind, i); draw(); }
+            return;
+        }
+        if (kind === 'pens') { if (E.boost(S, kind, i)) { floatText(el, '🥣'); beep(500, 620); } }
+        else if (E.load(S, i)) beep(440, 550);
+        draw();
+    });
+}
+
+/* ---------- buttons ---------- */
+$('#harvestAll').addEventListener('click', () => {
+    const events = [];
+    let n = 0;
+    S.plots.forEach((_, i) => { if (E.harvest(S, i, events)) n++; });
+    handle(events);
+    if (n) { toast(`Harvested ${n}.`); beep(660, 880, 990); }
+    else toast('Nothing is ready yet.');
+    draw();
+});
+$('#plantAll').addEventListener('click', () => {
+    if (!D.crops[S.seed]) return toast('Trees are planted one at a time.');
+    // With Field Hands the fields never empty, so this is also how to switch crops.
+    const swap = slot => S.managers.auto_replant && slot && D.crops[slot.type] && slot.type !== S.seed;
+    let n = 0;
+    S.plots.forEach((slot, i) => {
+        if (swap(slot) && S.gold >= D.crops[S.seed].seedCost) E.clear(S, 'plots', i);
+        const now = S.plots[i];
+        if ((!now || !now.on) && !E.plant(S, i, S.seed)) n++;
+    });
+    if (n) beep(330, 392);
+    toast(n ? `Planted ${n}.` : 'No empty field, or not enough gold.');
+    draw();
+});
+$('#digBtn').addEventListener('click', e => {
+    digging = !digging;
+    e.currentTarget.setAttribute('aria-pressed', digging);
+    $('#field').classList.toggle('digging', digging);
+});
+for (const kind of ['plots', 'pens', 'machines']) {
+    $('#expand' + kind[0].toUpperCase() + kind.slice(1)).addEventListener('click', () => {
+        if (!E.expand(S, kind)) { beep(523, 659); save(); draw(); }
+    });
+}
+$('#seeds').addEventListener('click', e => {
+    const b = e.target.closest('[data-seed]');
+    if (!b || b.disabled) return;
+    S.seed = b.dataset.seed;
+    if (digging) $('#digBtn').click();
+    draw();
+});
+$('#orders').addEventListener('click', e => {
+    const b = e.target.closest('button');
+    if (!b) return;
+    if (b.dataset.skip) E.skip(S, +b.dataset.skip);
+    if (b.dataset.fill) {
+        const events = [];
+        const o = E.fill(S, +b.dataset.fill, events);
+        if (o) { toast(`Delivered! +${fmt(o.gold)} gold`); beep(784, 988, 1175); }
+        handle(events);
+    }
+    draw();
+});
+$('#inventory').addEventListener('click', e => {
+    const b = e.target.closest('[data-sell]');
+    if (!b) return;
+    const key = b.dataset.sell;
+    const gold = E.sell(S, key, b.dataset.qty === 'all' ? S.inv[key] : 1);
+    if (gold) { floatText(b, `+${fmt(gold)}`); beep(880, 1047); }
+    draw();
+});
+$('#sellAll').addEventListener('click', () => {
+    let gold = 0;
+    for (const key of Object.keys(S.inv)) gold += E.sell(S, key, S.inv[key]);
+    if (gold) { toast(`Sold everything for ${fmt(gold)} gold.`); beep(880, 1047, 1319); }
+    draw();
+});
+$('#upgrades').addEventListener('click', e => {
+    const b = e.target.closest('[data-buy]');
+    if (b && !E.buy(S, b.dataset.buy)) { beep(523, 659, 784); save(); draw(); }
+});
+$('#goal').addEventListener('click', () => {
+    const g = E.claimGoal(S);
+    if (g) { toast(`+${fmt(g.gold)} gold`); beep(523, 784, 1047); save(); draw(); }
+});
+$('#tabs').addEventListener('click', e => {
+    const b = e.target.closest('[data-view]');
+    if (!b) return;
+    $('#layout').dataset.view = b.dataset.view;
+    for (const x of $('#tabs').children) x.classList.toggle('on', x === b);
+    scrollTo(0, 0);
+});
+$('#soundBtn').textContent = muted ? '🔇' : '🔊';
+$('#soundBtn').addEventListener('click', () => {
+    muted = !muted;
+    $('#soundBtn').textContent = muted ? '🔇' : '🔊';
+    try { localStorage.setItem('farm_muted', muted ? '1' : '0'); } catch { /* private mode */ }
+});
+$('#resetBtn').addEventListener('click', () => {
+    if (!confirm('Start a new farm? Your current farm will be erased.')) return;
+    resetting = true;
+    try { localStorage.removeItem(SAVE); localStorage.removeItem('farm_v8'); } catch { /* private mode */ }
+    location.reload();
+});
+
+/* ---------- saving and the clock ---------- */
+function save() {
+    if (resetting) return;
+    try { localStorage.setItem(SAVE, JSON.stringify(S)); } catch { /* private mode */ }
+}
+function loadGame() {
+    const now = Date.now();
+    try {
+        const current = localStorage.getItem(SAVE);
+        if (current) return { ...E.newState(now), ...JSON.parse(current) };
+        const old = localStorage.getItem('farm_v8');
+        if (old) return E.migrate(JSON.parse(old), now);
+    } catch (error) {
+        console.error('Could not read the save', error);
+    }
+    return E.newState(now);
+}
+
+function welcomeBack(before, away) {
+    const rows = Object.entries(S.inv).filter(([k, n]) => n > (before.inv[k] || 0))
+        .map(([k, n]) => `<div>${emojiFor(k)} +${fmt(n - (before.inv[k] || 0))} ${esc(E.itemName(k))}</div>`);
+    const gold = S.gold - before.gold;
+    const ready = S.plots.filter((p, i) => tile('plots', i).cls === 'ready').length;
+    if (!rows.length && !gold && !ready) return;
+    const dialog = $('#dialog');
+    dialog.innerHTML = `<h2>🌙 Welcome back</h2><p>You were away for ${clock(away)}.</p>
+        ${rows.join('')}${gold > 0 ? `<div>🪙 +${fmt(gold)} from sales</div>` : ''}
+        ${ready ? `<div>🧺 ${ready} crops are ready to harvest</div>` : ''}
+        <button class="btn buy" data-close>Back to work</button>`;
+    dialog.onclick = e => { if (e.target.closest('[data-close]')) dialog.close(); };
+    dialog.showModal();
+}
+
+function step() {
+    const now = Date.now();
+    const away = now - S.t;
+    if (away > 60000) {
+        const before = { inv: { ...S.inv }, gold: S.gold };
+        const events = E.tick(S, now);
+        handle(events.filter(e => e.type === 'level'));
+        draw();
+        welcomeBack(before, away);
+    } else {
+        handle(E.tick(S, now));
+        draw();
+    }
+}
+
+S = loadGame();
+step();
+save();
+setInterval(step, 200);
+setInterval(save, 5000);
+addEventListener('pagehide', save);
+document.addEventListener('visibilitychange', () => { if (document.hidden) save(); });
+window.farm = { get state() { return S; }, draw };
+})();
