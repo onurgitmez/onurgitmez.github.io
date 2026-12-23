@@ -38,12 +38,13 @@ export const JOB_INFO = {
         engineer: { title: "⚙️ Engineer", desc: "Builds engines" },
         operator: { title: "⚡ Operator", desc: "Generates power" },
         capitalist: { title: "💼 Capitalist", desc: "Invests" },
+        labtech: { title: "🧪 Lab Technician", desc: "Turns Power into Science (needs Power)" },
         tapper: { title: "🌴 Tapper", desc: "Taps rubber" },
         // Era 5
         nucleartech: { title: "☢️ Nuclear Tech", desc: "Nuclear power" },
         synthesizer: { title: "🔬 Synthesizer", desc: "Superalloy" },
         geneticist: { title: "🧬 Geneticist", desc: "+5 max population each (uses science & power)" },
-        aiarchitect: { title: "🤖 AI Architect", desc: "AI science" },
+        aiarchitect: { title: "🤖 AI Architect", desc: "Big science from Power (needs Power)" },
         miner_uranium: { title: "☢️ Uranium Miner", desc: "Mines uranium" },
         refiner: { title: "🚀 Refiner", desc: "Rocket fuel" },
         nanobuilder: { title: "🤖 Nanobuilder", desc: "Nanobots" },
@@ -134,7 +135,7 @@ export const TECH_INFO = {
         // Era 4
         steelframe: { title: "🏢 Steel Frame", desc: "Skyscrapers" },
         petroleum: { title: "🛢️ Petroleum", desc: "Oil & Rubber" },
-        electricity: { title: "⚡ Electricity", desc: "Power Plants" },
+        electricity: { title: "⚡ Electricity", desc: "Power Plants, Lab Technicians" },
         assembly: { title: "🏭 Assembly Line", desc: "Factories" },
         combustion: { title: "⚙️ Combustion", desc: "Engineers" },
         capitalism: { title: "💼 Capitalism", desc: "Capitalists" },

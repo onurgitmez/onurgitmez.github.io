@@ -45,12 +45,13 @@ export const C = {
         engineer: { steel: -2, rubber: -1, engines: 0.5 },
         operator: { coal: -3, oil: -1, power: 5 },
         capitalist: { gold: -2, power: 2 },
+        labtech: { power: -2, science: 4 },   // Electricity: turns Power into research
         tapper: { rubber: 0.4 },
         // ERA 5
         nucleartech: { uranium: -0.5, power: 10 },
         synthesizer: { steel: -2, gold: -1, superalloy: 0.3 },
         geneticist: { science: -10, power: -2 }, // +5 max population each (see getMaxPop)
-        aiarchitect: { power: -5, science: 3 },
+        aiarchitect: { power: -5, science: 8 },
         miner_uranium: { uranium: 0.1 },
         refiner: { oil: -5, power: -2, rocketfuel: 1 },
         nanobuilder: { superalloy: -1, power: -5, nanobots: 0.2 },
@@ -200,7 +201,7 @@ export const UNLOCKS = {
     'tech:combustion': ['job-engineer', 'box-engines', 'tech-petroleum'],
     'tech:petroleum': ['job-driller', 'job-tapper', 'box-oil', 'box-rubber', 'build-oilrig', 'tech-assembly'],
     'tech:assembly': ['job-factoryworker', 'build-factory', 'box-concrete', 'tech-electricity'],
-    'tech:electricity': ['job-operator', 'build-powerplant', 'box-power', 'tech-capitalism'],
+    'tech:electricity': ['job-operator', 'job-labtech', 'build-powerplant', 'box-power', 'tech-capitalism'],
     'tech:capitalism': ['job-capitalist'],
     'tech:modernarch': ['build-eiffeltower'],
     // ERA 5

@@ -52,7 +52,7 @@ export const G = {
         carpenter: 0, brickmaker: 0, glassblower: 0, wizard: 0, alchemist: 0, metalworker: 0,
         scribe: 0, brewer: 0, armorsmith: 0, knight: 0, inquisitor: 0, weaponsmith: 0,
         chemist: 0, musketeer: 0, painter: 0, navigator: 0, banker: 0, weaver: 0,
-        driller: 0, factoryworker: 0, engineer: 0, operator: 0, capitalist: 0, tapper: 0,
+        driller: 0, factoryworker: 0, engineer: 0, operator: 0, capitalist: 0, labtech: 0, tapper: 0,
         nucleartech: 0, synthesizer: 0, geneticist: 0, aiarchitect: 0, miner_uranium: 0,
         refiner: 0, nanobuilder: 0, physicist: 0
     },

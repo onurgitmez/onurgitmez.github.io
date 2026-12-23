@@ -136,9 +136,12 @@ export function getFoodBuffMult() {
 
 export function getModifiers(includeBuffs = true) {
     if (!modsCache) modsCache = buildModifiers();
-    const buff = (includeBuffs ? getBuffMult() : 1) * (includeBuffs ? 1 + getChivalryBonus() : 1);
-    const infl = includeBuffs ? getInfluenceBonus() : 0;
-    const spice = includeBuffs ? getSpiceBonus() : 0;
+    // Timed buffs (Golden Age, Strike) are left out of catch-up, but the bonuses earned by
+    // stocked Chivalry, Influence and Spices are real and always count. Leaving them out used
+    // to make Food collapse whenever the tab had been in the background.
+    const buff = (includeBuffs ? getBuffMult() : 1) * (1 + getChivalryBonus());
+    const infl = getInfluenceBonus();
+    const spice = getSpiceBonus();
     // Food gives back whatever a food-safe penalty (Workers' Strike) took off everything else
     const foodFix = includeBuffs ? getFoodBuffMult() / getBuffMult() : 1;
     if (buff === 1 && infl === 0 && spice === 0 && foodFix === 1) return modsCache;
@@ -397,7 +400,7 @@ export function processProductionTick(dt, offline = false) {
     for (const r in potential) delete potential[r];
     let foodGross = 0, foodUse = 0;
     let arcaneDemand = 0, feastDemand = 0;
-    const roomEffOf = {}, inputEffOf = {};
+    const roomEffOf = {}, inputEffOf = {}, bindRes = {};
 
     for (const job of order) {
         const count = G.pop[job];
@@ -409,10 +412,11 @@ export function processProductionTick(dt, offline = false) {
 
         // Limited by inputs on hand
         let inputEff = 1.0;
+        delete bindRes[job];
         for (const res in recipe) {
             if (recipe[res] < 0) {
                 const needed = -recipe[res] * count * dt;
-                if (G.res[res].cur < needed) inputEff = Math.min(inputEff, G.res[res].cur / needed);
+                if (G.res[res].cur < needed && G.res[res].cur / needed < inputEff) { inputEff = G.res[res].cur / needed; bindRes[job] = res; }
             }
         }
         // Limited by free storage for its outputs (the most useful output counts)
@@ -519,6 +523,37 @@ export function processProductionTick(dt, offline = false) {
         potential[r] = others + shown - uses;
     }
 
+    // A resource that is running dry holds back the jobs that burn it, and which of them gets
+    // how much shifts with every tiny difference in tick length. The steady figure is simply
+    // "what is being made, shared out", so show that and the numbers stop flickering.
+    for (let pass = 0; pass < 2; pass++) {
+        const dry = {};
+        for (const job of order) {
+            const res = bindRes[job];
+            if (!res || res === 'food' || !(G.pop[job] > 0) || inputEffOf[job] >= 0.999 || roomEffOf[job] < inputEffOf[job]) continue;
+            (dry[res] ||= []).push(job);
+        }
+        for (const r in dry) {
+            const parts = breakdown[r] || {};
+            const limited = dry[r];
+            let supply = 0, others = 0;
+            for (const k in parts) {
+                if (parts[k] > 0) supply += parts[k];
+                else if (!limited.includes(k)) others -= parts[k];
+            }
+            const demand = limited.reduce((d, j) => d - C.PROD[j][r] * G.pop[j], 0);
+            const frac = demand > 0 ? Math.max(0, Math.min(1, (supply - others) / demand)) : 1;
+            for (const j of limited) {
+                for (const out of Object.keys(C.PROD[j])) {
+                    const v = C.PROD[j][out] * G.pop[j] * frac * (C.PROD[j][out] > 0 ? getOutputMult(j, out, mods) : 1);
+                    const bd = (breakdown[out] ||= {});
+                    potential[out] = (potential[out] || 0) + v - (bd[j] || 0);
+                    bd[j] = v;
+                }
+            }
+        }
+    }
+
     // Otherwise feed the population after this tick's harvest is in
     potential.food = (potential.food || 0) - G.pop.total * C.POP_EAT;
     // Same food rate with temporary buffs taken out (buffs scale all production)
@@ -555,7 +590,8 @@ export function simulate(seconds) {
     const before = {};
     for (let r in G.res) before[r] = G.res[r].cur;
 
-    const step = Math.max(1, seconds / 20000);
+    // Short absences (a background tab) run at the same small step as live play; only very long ones use bigger steps
+    const step = Math.max(0.25, seconds / 20000);
     let t = 0;
     while (t < seconds) {
         const dt = Math.min(step, seconds - t);
