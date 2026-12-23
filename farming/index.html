@@ -6,7 +6,7 @@
     <title>Harvest Manager</title>
     <meta name="description" content="Grow crops, raise animals, run a workshop and fill your neighbours' orders.">
     <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="style.css?v=2">
+    <link rel="stylesheet" href="style.css?v=3">
 </head>
 <body>
     <header>
@@ -18,6 +18,7 @@
             <small id="xpText"></small>
         </div>
         <div class="stat" id="season"></div>
+        <button class="round" id="bookBtn" aria-label="Almanac: everything you can unlock">📖</button>
         <button class="round" id="soundBtn" aria-label="Sound on or off">🔊</button>
         <button class="round" id="resetBtn" aria-label="Start over">↺</button>
     </header>
@@ -63,8 +64,9 @@
 
     <dialog id="dialog"></dialog>
     <div class="toast" id="toast" role="status"></div>
-    <script src="data.js?v=2"></script>
-    <script src="engine.js?v=2"></script>
-    <script src="ui.js?v=2"></script>
+    <script src="data.js?v=3"></script>
+    <script src="expansion.js?v=3"></script>
+    <script src="engine.js?v=3"></script>
+    <script src="ui.js?v=3"></script>
 </body>
 </html>

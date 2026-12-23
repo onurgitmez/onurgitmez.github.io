@@ -2,6 +2,7 @@
 (function (root) {
 'use strict';
 const D = typeof GAME_DATA !== 'undefined' ? GAME_DATA : require('./data.js');
+if (typeof module !== 'undefined') require('./expansion.js');
 
 const SEASONS = [
     { name: 'Spring', icon: '🌸', boost: ['turnip', 'radish', 'garlic', 'carrot', 'onion', 'strawberry', 'tea_leaf', 'cherry', 'apple'] },
@@ -12,7 +13,7 @@ const SEASONS = [
 const SEASON_MS = 4 * 60000;
 const SEASON_BOOST = 1.3;
 const CARE_BONUS = 0.25;              // watering or feeding, once per cycle
-const MAX = { plots: 36, pens: 12, machines: 12 };
+const MAX = { plots: 64, pens: 40, machines: 50 };
 const START = { plots: 6, pens: 2, machines: 2 };
 const EXPAND = { plots: [250, 1.4], pens: [1500, 1.8], machines: [3000, 1.8] };
 const ORDER_WAIT = 45000;
@@ -25,7 +26,8 @@ const outputs = group => new Set(Object.values(group).map(x => x.output));
 const ANIMAL_OUT = outputs(D.animals);
 const MACHINE_OUT = outputs(D.machines);
 const itemName = key => (D.crops[key] ? D.crops[key].name
-    : D.trees[key] ? D.trees[key].name.replace(/ (Tree|Grove|Tap)$/, '')
+    : D.trees[key] ? D.trees[key].fruit || D.trees[key].name.replace(/ (Tree|Grove|Tap)$/, '')
+    : D.products[key] && D.products[key].name ? D.products[key].name
     : key.split('_').map(w => w[0].toUpperCase() + w.slice(1)).join(' '));
 
 const xpNeeded = level => level * level * 50;
@@ -75,6 +77,7 @@ function price(s, key) {
     let p = (D.crops[key] || D.trees[key] || D.products[key] || {}).sell || 0;
     const u = s.upgrades;
     if (ANIMAL_OUT.has(key)) p *= u.selective_breeding ? 1.5 : u.premium_feed ? 1.25 : 1;
+    for (const [id, x] of Object.entries(D.upgrades)) if (x.all && u[id]) p *= x.all;
     if (MACHINE_OUT.has(key)) {
         p *= u.luxury_branding ? 2 : u.artisan_crafting ? 1.4 : 1;
         if ((key === 'premium_whisky' || key === 'wine') && u.master_distiller) p *= 1.5;
@@ -85,10 +88,15 @@ function price(s, key) {
 function duration(s, key) {
     const c = config(key);
     let t = c.time;
-    if (c.type === 'crop') t *= s.upgrades.tractor ? 0.65 : s.upgrades.irrigation ? 0.8 : s.upgrades.steel_tools ? 0.9 : 1;
+    if (c.type === 'crop') {
+        let factor = s.upgrades.tractor ? 0.65 : s.upgrades.irrigation ? 0.8 : s.upgrades.steel_tools ? 0.9 : 1;
+        for (const [id, x] of Object.entries(D.upgrades)) if (x.speed && s.upgrades[id]) factor = Math.min(factor, x.speed);
+        t *= factor;
+    }
     return t;
 }
-const speedAt = (key, t) => seasonAt(t).boost.includes(key) ? SEASON_BOOST : 1;
+const inSeason = (key, t) => seasonAt(t).boost.includes(key) || (config(key) || {}).season === seasonAt(t).name;
+const speedAt = (key, t) => inSeason(key, t) ? SEASON_BOOST : 1;
 
 /* ---------- basics ---------- */
 function addXp(s, amount, events) {
@@ -106,6 +114,13 @@ function take(s, key, qty) {
     if ((s.inv[key] || 0) < qty) return false;
     s.inv[key] -= qty;
     if (!s.inv[key]) delete s.inv[key];
+    return true;
+}
+const needs = c => Object.entries(c.inputs);
+const hasInputs = (s, c) => needs(c).every(([k, n]) => (s.inv[k] || 0) >= n);
+function takeInputs(s, c) {
+    if (!hasInputs(s, c)) return false;
+    needs(c).forEach(([k, n]) => take(s, k, n));
     return true;
 }
 function earn(s, gold) {
@@ -190,7 +205,7 @@ function advance(s, dt, now, events) {
         const c = config(slot.type);
         const auto = s.managers.auto_route;
         if (!slot.on) {
-            if (auto && take(s, c.input, 1)) { slot.on = true; slot.p = 0; }
+            if (auto && takeInputs(s, c)) { slot.on = true; slot.p = 0; }
             return;
         }
         slot.p += dt / duration(s, slot.type);
@@ -200,7 +215,7 @@ function advance(s, dt, now, events) {
             s.stats.crafted++;
             addXp(s, c.xp, events);
             events.push({ type: 'produce', kind: 'machines', index: i, item: c.output });
-            if (!(auto && take(s, c.input, 1))) { slot.on = false; slot.p = 0; }
+            if (!(auto && takeInputs(s, c))) { slot.on = false; slot.p = 0; }
         }
     });
 
@@ -210,7 +225,7 @@ function advance(s, dt, now, events) {
 /* Sells the surplus, keeping what machines and open orders need. */
 function autoSell(s) {
     const keep = {};
-    for (const m of s.machines) if (m) keep[config(m.type).input] = Infinity;
+    for (const m of s.machines) if (m) for (const [k] of needs(config(m.type))) keep[k] = Infinity;
     for (const o of s.orders) if (o) for (const [k, n] of o.items) keep[k] = (keep[k] || 0) + n;
     for (const key of Object.keys(s.inv)) {
         const spare = s.inv[key] - (keep[key] || 0);
@@ -265,7 +280,7 @@ function boost(s, kind, i) {
 }
 function load(s, i) {
     const slot = s.machines[i];
-    if (!slot || slot.on || !take(s, config(slot.type).input, 1)) return false;
+    if (!slot || slot.on || !takeInputs(s, config(slot.type))) return false;
     slot.on = true;
     slot.p = 0;
     return true;
@@ -282,12 +297,14 @@ function build(s, kind, i, key) {
 }
 function clear(s, kind, i) {
     const slot = s[kind][i];
-    if (slot && kind === 'machines' && slot.on) give(s, config(slot.type).input, 1);
+    if (slot && kind === 'machines' && slot.on) needs(config(slot.type)).forEach(([k, n]) => give(s, k, n));
     s[kind][i] = null;
 }
 function expandCost(s, kind) {
     const [base, growth] = EXPAND[kind];
-    return Math.floor(base * Math.pow(growth, s[kind].length - START[kind]));
+    const n = s[kind].length - START[kind];
+    // Steep at first, gentler for the very large farms.
+    return Math.floor(base * Math.pow(growth, Math.min(n, 10)) * Math.pow(1.3, Math.max(0, n - 10)));
 }
 function expand(s, kind) {
     if (s[kind].length >= MAX[kind]) return 'max';
@@ -316,13 +333,12 @@ function buy(s, key) {
 
 /* ---------- orders ---------- */
 function producible(s) {
-    const list = Object.values(D.crops).filter(c => c.reqLevel <= s.level).slice(-6).map(c => ({ key: c.id, time: c.time, max: 6 }));
+    const list = Object.values(D.crops).filter(c => c.reqLevel <= s.level).sort((a, b) => a.reqLevel - b.reqLevel).slice(-8).map(c => ({ key: c.id, time: c.time, max: 6 }));
     for (const t of s.plots) if (t && D.trees[t.type]) list.push({ key: t.type, time: D.trees[t.type].time, max: 5 });
     for (const a of s.pens) if (a) list.push({ key: config(a.type).output, time: config(a.type).time, max: 5 });
     for (const m of s.machines) if (m) {
         const c = config(m.type);
-        const source = list.find(x => x.key === c.input);
-        if (source) list.push({ key: c.output, time: c.time, max: 2 });
+        if (needs(c).every(([k]) => list.some(x => x.key === k))) list.push({ key: c.output, time: c.time, max: 2 });
     }
     return list;
 }
@@ -382,7 +398,15 @@ const GOALS = [
     { text: 'Reach level 10', need: 10, at: s => s.level, gold: 30000 },
     { text: 'Earn 1,000,000 gold', need: 1000000, at: s => s.stats.earned, gold: 100000 },
     { text: 'Set up Wholesale Contracts', need: 1, at: s => s.managers.auto_sell ? 1 : 0, gold: 1000000 },
-    { text: 'Reach level 36', need: 36, at: s => s.level, gold: 50000000 }
+    { text: 'Reach level 36', need: 36, at: s => s.level, gold: 50000000 },
+    { text: 'Own 36 fields', need: 36, at: s => s.plots.length, gold: 80000000 },
+    { text: 'Reach level 50', need: 50, at: s => s.level, gold: 500000000 },
+    { text: 'Run 25 workshop machines', need: 25, at: s => count(s.machines), gold: 1000000000 },
+    { text: 'Deliver 200 orders', need: 200, at: s => s.stats.orders, gold: 3000000000 },
+    { text: 'Reach level 70', need: 70, at: s => s.level, gold: 8000000000 },
+    { text: 'Keep 25 animal homes', need: 25, at: s => count(s.pens), gold: 15000000000 },
+    { text: 'Reach level 85', need: 85, at: s => s.level, gold: 40000000000 },
+    { text: 'Reach level 100', need: 100, at: s => s.level, gold: 500000000000 }
 ];
 function claimGoal(s) {
     const g = GOALS[s.goal];

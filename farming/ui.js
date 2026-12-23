@@ -15,7 +15,7 @@ const view = {};   // last HTML written per element, so unchanged parts are left
 function fmt(n) {
     n = Math.floor(n);
     if (n < 10000) return n.toLocaleString('en-US');
-    for (const [size, unit] of [[1e9, 'B'], [1e6, 'M'], [1e3, 'K']]) {
+    for (const [size, unit] of [[1e12, 'T'], [1e9, 'B'], [1e6, 'M'], [1e3, 'K']]) {
         if (n >= size) return (Math.floor(n / size * 10) / 10) + unit;
     }
 }
@@ -31,7 +31,7 @@ function html(el, markup) {
         el.innerHTML = markup;
     }
 }
-const emojiFor = key => (D.crops[key] || D.trees[key] ||
+const emojiFor = key => (D.crops[key] || D.trees[key] || D.products[key] && D.products[key].emoji && D.products[key] ||
     Object.values(D.animals).find(a => a.output === key) && { emoji: ({ quail_egg: '🥚', egg: '🥚', feather: '🪶', rabbit_wool: '🧶', pork_trimmings: '🥓', wool: '🧶', goat_milk: '🥛', milk: '🥛', honeycomb: '🍯', raw_silk: '🎗️', civet_coffee_beans: '🫘', alpaca_fleece: '🧶', truffle: '🍄' })[key] } ||
     Object.values(D.machines).find(m => m.output === key) && { emoji: ({ mayo: '🥫', flour: '🌾', sugar: '🧂', thread: '🧵', cloth: '👕', jam: '🫙', cheese: '🧀', roasted_coffee: '☕', honey: '🍯', pistachio_praline: '🍬', premium_whisky: '🥃', fresh_cologne: '🧴', beer: '🍺', olive_oil: '🫒', wine: '🍷' })[key] } ||
     { emoji: '📦' }).emoji;
@@ -102,6 +102,8 @@ function handle(events) {
     }
 }
 
+const recipe = c => Object.entries(c.inputs).map(([k, n]) => `${n}× ${E.itemName(k)}`).join(' + ');
+
 /* ---------- tiles ---------- */
 function tile(kind, i) {
     const slot = S[kind][i];
@@ -121,8 +123,9 @@ function tile(kind, i) {
     }
     if (kind === 'machines') {
         if (slot.on) return { cls: 'working', icon: c.emoji, note: clock(left), p: slot.p, title: `${c.name}: making ${E.itemName(c.output)}` };
-        const have = S.inv[c.input] > 0;
-        return { cls: have ? 'ready' : 'waiting', icon: c.emoji, note: have ? `Load ${E.itemName(c.input)}` : `Needs ${E.itemName(c.input)}`, p: 0, title: c.name };
+        const missing = Object.entries(c.inputs).find(([k, n]) => (S.inv[k] || 0) < n);
+        const note = missing ? `Needs ${missing[1] > 1 ? missing[1] + ' ' : ''}${E.itemName(missing[0])}` : `Make ${E.itemName(c.output)}`;
+        return { cls: missing ? 'waiting' : 'ready', icon: c.emoji, note, p: 0, title: `${c.name}: ${recipe(c)}` };
     }
     const product = emojiFor(c.output || slot.type);
     return { cls: `${kind === 'plots' ? 'tree' : 'working'}${cared}${boosted ? ' boosted' : ''}`, icon: c.emoji, note: `${product} ${clock(left)}`, p: slot.p, title: `${c.name}: tap to ${kind === 'plots' ? 'water' : 'feed'}` };
@@ -156,14 +159,16 @@ function drawTiles(kind) {
 /* ---------- panels ---------- */
 function drawSeeds() {
     const all = [...Object.values(D.crops), ...Object.values(D.trees)].sort((a, b) => a.reqLevel - b.reqLevel || a.seedCost - b.seedCost);
-    const open = all.filter(c => c.reqLevel <= S.level);
+    const unlocked = all.filter(c => c.reqLevel <= S.level);
+    const open = unlocked.slice(-10).reverse();
+    const chosen = unlocked.find(c => c.id === S.seed);
+    if (chosen && !open.includes(chosen)) open.unshift(chosen);
     const next = all.filter(c => c.reqLevel > S.level).slice(0, 2);
-    const boost = E.seasonAt(S.t).boost;
-    html($('#seeds'), [...open, ...next].map(c => {
+    html($('#seeds'), `<button class="seed all" data-almanac="seeds"><span>📖</span><b>All seeds</b><small>${unlocked.length} of ${all.length}</small></button>` + [...open, ...next].map(c => {
         const locked = c.reqLevel > S.level;
         const info = c.type === 'tree' ? `🌳 ${fmt(c.seedCost)}` : `${fmt(c.seedCost)} → ${fmt(E.price(S, c.id))}`;
         return `<button class="seed${S.seed === c.id ? ' on' : ''}" data-seed="${c.id}" ${locked ? 'disabled' : ''}>
-            <span>${c.emoji}${boost.includes(c.id) ? '<em>▲</em>' : ''}</span><b>${esc(c.name)}</b>
+            <span>${c.emoji}${E.speedAt(c.id, S.t) > 1 ? '<em>▲</em>' : ''}</span><b>${esc(c.name)}</b>
             <small>${locked ? `🔒 Level ${c.reqLevel}` : info}</small><small>${clock(E.duration(S, c.id))}</small></button>`;
     }).join(''));
 }
@@ -296,11 +301,12 @@ function openBuild(kind, i) {
     const dialog = $('#dialog');
     const all = Object.entries(group).sort((a, b) => a[1].reqLevel - b[1].reqLevel);
     const locked = all.filter(([, c]) => c.reqLevel > S.level).slice(0, 3);
+    const unlocked = all.filter(([, c]) => c.reqLevel <= S.level).reverse();
     dialog.innerHTML = `<h2>${kind === 'pens' ? 'Add an animal' : 'Add a machine'}</h2>
-        ${[...all.filter(([, c]) => c.reqLevel <= S.level), ...locked].map(([key, c]) => {
+        ${[...unlocked, ...locked].map(([key, c]) => {
             const shut = c.reqLevel > S.level;
             const what = kind === 'pens' ? `${emojiFor(c.output)} ${E.itemName(c.output)} every ${clock(c.time)} · 🪙 ${fmt(E.price(S, c.output))}`
-                : `${E.itemName(c.input)} → ${emojiFor(c.output)} ${E.itemName(c.output)} · 🪙 ${fmt(E.price(S, c.output))}`;
+                : `${recipe(c)} → ${emojiFor(c.output)} ${E.itemName(c.output)} · 🪙 ${fmt(E.price(S, c.output))}`;
             return `<button class="choice" data-build="${key}" ${shut || S.gold < c.seedCost ? 'disabled' : ''}>
                 <span>${c.emoji}</span><span><b>${esc(c.name)}</b><small>${esc(what)}</small></span>
                 <em>${shut ? `🔒 Lv ${c.reqLevel}` : '🪙 ' + fmt(c.seedCost)}</em></button>`;
@@ -365,7 +371,48 @@ for (const kind of ['plots', 'pens', 'machines']) {
         if (!E.expand(S, kind)) { beep(523, 659); save(); draw(); }
     });
 }
+/* ---------- almanac: everything in the game, by level ---------- */
+const BOOK = { seeds: 'Seeds and trees', animals: 'Animals', recipes: 'Recipes', upgrades: 'Upgrades' };
+function openAlmanac(tab) {
+    const dialog = $('#dialog');
+    const list = {
+        seeds: () => [...Object.values(D.crops), ...Object.values(D.trees)],
+        animals: () => Object.values(D.animals),
+        recipes: () => Object.values(D.machines),
+        upgrades: () => [...Object.values(D.upgrades), ...Object.values(D.managers)]
+    }[tab]().sort((a, b) => a.reqLevel - b.reqLevel);
+    const describe = x => tab === 'seeds' ? `${x.type === 'tree' ? 'Tree' : 'Crop'} · ${clock(x.time)} · sells ${fmt(E.price(S, x.id))} · costs ${fmt(x.seedCost)}`
+        : tab === 'animals' ? `${E.itemName(x.output)} every ${clock(x.time)} · sells ${fmt(E.price(S, x.output))}`
+        : tab === 'recipes' ? `${recipe(x)} → ${E.itemName(x.output)} · sells ${fmt(E.price(S, x.output))}`
+        : x.desc;
+    dialog.innerHTML = `<h2>📖 Almanac <button class="btn" data-close>Close</button></h2>
+        <div class="tabs">${Object.entries(BOOK).map(([k, label]) => `<button class="btn${k === tab ? ' buy' : ''}" data-book="${k}">${label}</button>`).join('')}</div>
+        <input class="search" type="search" placeholder="Search ${list.length} entries…" aria-label="Search the almanac">
+        <div class="entries">${list.map(x => {
+            const shut = x.reqLevel > S.level;
+            const pick = tab === 'seeds' && !shut;
+            const text = describe(x);
+            return `<button class="choice${shut ? ' shut' : ''}" ${pick ? `data-pick="${x.id}"` : 'aria-disabled="true"'} data-find="${esc(`${x.name} ${text}`.toLowerCase())}">
+                <span>${x.emoji || '⬆️'}</span><span><b>${esc(x.name)}</b><small>${esc(text)}</small></span>
+                <em>${shut ? '🔒 ' : ''}Lv ${x.reqLevel}</em></button>`;
+        }).join('')}</div>`;
+    dialog.querySelector('.search').addEventListener('input', e => {
+        const q = e.target.value.trim().toLowerCase();
+        for (const row of dialog.querySelectorAll('[data-find]')) row.hidden = !row.dataset.find.includes(q);
+    });
+    dialog.onclick = e => {
+        const book = e.target.closest('[data-book]');
+        const pick = e.target.closest('[data-pick]');
+        if (book) return openAlmanac(book.dataset.book);
+        if (pick) { S.seed = pick.dataset.pick; dialog.close(); draw(); }
+        else if (e.target.closest('[data-close]') || e.target === dialog) dialog.close();
+    };
+    if (!dialog.open) dialog.showModal();
+}
+$('#bookBtn').addEventListener('click', () => openAlmanac('seeds'));
+
 $('#seeds').addEventListener('click', e => {
+    if (e.target.closest('[data-almanac]')) return openAlmanac('seeds');
     const b = e.target.closest('[data-seed]');
     if (!b || b.disabled) return;
     S.seed = b.dataset.seed;
