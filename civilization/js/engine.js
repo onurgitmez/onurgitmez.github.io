@@ -386,6 +386,7 @@ export function processProductionTick(dt, offline = false) {
     const order = Object.keys(C.PROD).sort((a, b) => rank(b) - rank(a));
     for (const r in potential) delete potential[r];
     let foodGross = 0, foodUse = 0;
+    let arcaneDemand = 0, feastDemand = 0;
 
     for (const job of order) {
         const count = G.pop[job];
@@ -444,16 +445,12 @@ export function processProductionTick(dt, offline = false) {
         // Done right here (before Wizards and Brewers run) so the stock refills in the
         // same tick and a full Mana or Ale bar stays steady instead of flickering.
         if (job === 'scholar' && arcaneFrac > 0) {
-            const used = arcaneNeed * arcaneFrac * efficiency;
-            G.res.mana.cur = Math.max(0, G.res.mana.cur - used);
-            potential.mana = (potential.mana || 0) - used / dt;
-            (breakdown.mana ||= {}).arcane = -used / dt;
+            G.res.mana.cur = Math.max(0, G.res.mana.cur - arcaneNeed * arcaneFrac * efficiency);
+            arcaneDemand = arcaneNeed * efficiency / dt;
         }
         if (job === 'knight' && feastFrac > 0) {
-            const used = feastNeed * feastFrac * efficiency;
-            G.res.ale.cur = Math.max(0, G.res.ale.cur - used);
-            potential.ale = (potential.ale || 0) - used / dt;
-            (breakdown.ale ||= {}).feast = -used / dt;
+            G.res.ale.cur = Math.max(0, G.res.ale.cur - feastNeed * feastFrac * efficiency);
+            feastDemand = feastNeed * efficiency / dt;
         }
     }
 
@@ -461,6 +458,24 @@ export function processProductionTick(dt, offline = false) {
         // Food the villagers still have to eat this tick isn't capped by storage yet
         if (res === 'food' && !ateFirst) G.res.food.cur += produced.food;
         else addRes(res, produced[res]);
+    }
+
+    // What Arcane Study and Feasting cost per second, for the display. When the stock is
+    // nearly empty it is the bottleneck, so the true steady rate is "whatever is being made";
+    // show that instead of the tick-to-tick wobble that timing jitter causes, which made the
+    // number flicker between red, grey and green.
+    const steadyUse = (demand, made, left) => (made >= demand || left >= demand) ? demand : Math.max(0, made);
+    if (arcaneFrac > 0) {
+        const use = steadyUse(arcaneDemand, potential.mana || 0, G.res.mana.cur);
+        potential.mana = (potential.mana || 0) - use;
+        (breakdown.mana ||= {}).arcane = -use;
+        status.arcane = use > 0 && arcaneDemand > 0 ? Math.min(1, use / arcaneDemand) : arcaneFrac;
+    }
+    if (feastFrac > 0) {
+        const use = steadyUse(feastDemand, potential.ale || 0, G.res.ale.cur);
+        potential.ale = (potential.ale || 0) - use;
+        (breakdown.ale ||= {}).feast = -use;
+        status.feast = use > 0 && feastDemand > 0 ? Math.min(1, use / feastDemand) : feastFrac;
     }
 
     // Otherwise feed the population after this tick's harvest is in
