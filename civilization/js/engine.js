@@ -380,7 +380,10 @@ export function processProductionTick(dt, offline = false) {
     const ateFirst = G.res.food.cur >= foodNeeded;
     if (ateFirst) G.res.food.cur -= foodNeeded;
 
-    const order = Object.keys(C.PROD).sort((a, b) => hasInputs(b) - hasInputs(a));
+    // Consumers go first (Scholars and Knights first of all, because they also drain Mana
+    // and Ale), then pure producers fill whatever room is left, so a full stock stays steady.
+    const rank = (j) => (j === 'scholar' && arcaneFrac > 0) || (j === 'knight' && feastFrac > 0) ? 2 : (hasInputs(j) ? 1 : 0);
+    const order = Object.keys(C.PROD).sort((a, b) => rank(b) - rank(a));
     for (const r in potential) delete potential[r];
     let foodGross = 0, foodUse = 0;
 
@@ -436,30 +439,28 @@ export function processProductionTick(dt, offline = false) {
                 produced[res] = (produced[res] || 0) + amount;
             }
         }
+
+        // Scholars use up Mana while they study; Knights drink Ale while they feast.
+        // Done right here (before Wizards and Brewers run) so the stock refills in the
+        // same tick and a full Mana or Ale bar stays steady instead of flickering.
+        if (job === 'scholar' && arcaneFrac > 0) {
+            const used = arcaneNeed * arcaneFrac * efficiency;
+            G.res.mana.cur = Math.max(0, G.res.mana.cur - used);
+            potential.mana = (potential.mana || 0) - used / dt;
+            (breakdown.mana ||= {}).arcane = -used / dt;
+        }
+        if (job === 'knight' && feastFrac > 0) {
+            const used = feastNeed * feastFrac * efficiency;
+            G.res.ale.cur = Math.max(0, G.res.ale.cur - used);
+            potential.ale = (potential.ale || 0) - used / dt;
+            (breakdown.ale ||= {}).feast = -used / dt;
+        }
     }
 
     for (let res in produced) {
         // Food the villagers still have to eat this tick isn't capped by storage yet
         if (res === 'food' && !ateFirst) G.res.food.cur += produced.food;
         else addRes(res, produced[res]);
-    }
-
-    // Scholars use up Mana while they study
-    if (arcaneFrac > 0) {
-        const eff = jobEff.scholar === undefined ? 1 : jobEff.scholar;
-        const used = arcaneNeed * arcaneFrac * eff;
-        G.res.mana.cur = Math.max(0, G.res.mana.cur - used);
-        potential.mana = (potential.mana || 0) - used / dt;
-        (breakdown.mana ||= {}).arcane = -used / dt;
-    }
-
-    // Knights drink Ale while they feast
-    if (feastFrac > 0) {
-        const eff = jobEff.knight === undefined ? 1 : jobEff.knight;
-        const used = feastNeed * feastFrac * eff;
-        G.res.ale.cur = Math.max(0, G.res.ale.cur - used);
-        potential.ale = (potential.ale || 0) - used / dt;
-        (breakdown.ale ||= {}).feast = -used / dt;
     }
 
     // Otherwise feed the population after this tick's harvest is in
