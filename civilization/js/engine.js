@@ -127,17 +127,27 @@ export function getBuffMult() {
     return G.buffs.reduce((mult, b) => mult * b.mult, 1);
 }
 
+// Some penalties never touch Food, so a bad event can't starve the village
+const foodSafeBuff = (b) => b.name === 'Strike';
+// Buff multiplier as Food sees it (food-safe penalties left out)
+export function getFoodBuffMult() {
+    return G.buffs.reduce((mult, b) => foodSafeBuff(b) ? mult : mult * b.mult, 1);
+}
+
 export function getModifiers(includeBuffs = true) {
     if (!modsCache) modsCache = buildModifiers();
     const buff = (includeBuffs ? getBuffMult() : 1) * (includeBuffs ? 1 + getChivalryBonus() : 1);
     const infl = includeBuffs ? getInfluenceBonus() : 0;
     const spice = includeBuffs ? getSpiceBonus() : 0;
-    if (buff === 1 && infl === 0 && spice === 0) return modsCache;
+    // Food gives back whatever a food-safe penalty (Workers' Strike) took off everything else
+    const foodFix = includeBuffs ? getFoodBuffMult() / getBuffMult() : 1;
+    if (buff === 1 && infl === 0 && spice === 0 && foodFix === 1) return modsCache;
     const out = { ...modsCache, all: modsCache.all * buff };
-    if (infl > 0 || spice > 0) {
+    if (infl > 0 || spice > 0 || foodFix !== 1) {
         out.res = { ...modsCache.res };
         if (infl > 0) { out.res.gold = (out.res.gold || 1) * (1 + infl); out.res.art = (out.res.art || 1) * (1 + infl); }
         if (spice > 0) out.res.food = (out.res.food || 1) * (1 + spice);
+        if (foodFix !== 1) out.res.food = (out.res.food || 1) * foodFix;
     }
     return out;
 }
@@ -512,7 +522,7 @@ export function processProductionTick(dt, offline = false) {
     // Otherwise feed the population after this tick's harvest is in
     potential.food = (potential.food || 0) - G.pop.total * C.POP_EAT;
     // Same food rate with temporary buffs taken out (buffs scale all production)
-    baseline.food = foodGross / (offline ? 1 : getBuffMult()) + foodUse - G.pop.total * C.POP_EAT;
+    baseline.food = foodGross / (offline ? 1 : getFoodBuffMult()) + foodUse - G.pop.total * C.POP_EAT;
     if (G.pop.total > 0) (breakdown.food ||= {}).eating = -G.pop.total * C.POP_EAT;
     let starving = false;
 

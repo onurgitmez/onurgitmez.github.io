@@ -366,7 +366,7 @@ export const CHOICE_EVENTS = [
     },
     {
         id: 'strike', name: "✊ Workers' Strike", type: 'bad', minEra: 4,
-        desc: (G) => `Workers demand ${pct(G, 'gold', 0.3)} gold. Refuse and production drops 50% for 2 minutes.`,
+        desc: (G) => `Workers demand ${pct(G, 'gold', 0.3)} gold. Refuse and production (except Food) drops 50% for 2 minutes.`,
         choices: [
             { label: "Raise wages", can: (G) => G.res.gold.cur >= pct(G, 'gold', 0.3), effect: (G) => { G.res.gold.cur -= pct(G, 'gold', 0.3); } },
             { label: "Refuse", def: true, effect: (G, api) => api.addBuff('Strike', 0.5, 120) }
