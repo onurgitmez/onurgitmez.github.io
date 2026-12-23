@@ -156,6 +156,84 @@ function drawTiles(kind) {
     });
 }
 
+/* ---------- pond and meadow ---------- */
+function drawWild() {
+    const pond = $('#traps');
+    while (pond.children.length < S.traps.length) {
+        const b = document.createElement('button');
+        b.className = 'tile';
+        b.dataset.i = pond.children.length;
+        b.innerHTML = '<span class="icon"></span><span class="note"></span><span class="bar"><i></i></span><span class="remove" title="Remove">✕</span>';
+        pond.append(b);
+    }
+    S.traps.forEach((slot, i) => {
+        const el = pond.children[i];
+        const c = slot && D.wild.traps[slot.type];
+        const full = slot && slot.p >= 1;
+        const cls = `tile ${!slot ? 'empty' : full ? 'ready' : 'working'}`;
+        const icon = slot ? c.emoji : '';
+        const note = !slot ? '+ Set a trap' : full ? 'Collect!' : clock((1 - slot.p) * c.time);
+        const title = slot ? c.name : 'Set a trap';
+        if (el.className !== cls) el.className = cls;
+        if (el.children[0].textContent !== icon) el.children[0].textContent = icon;
+        if (el.children[1].textContent !== note) el.children[1].textContent = note;
+        el.children[2].firstChild.style.width = `${slot ? Math.round(slot.p * 100) : 0}%`;
+        el.children[3].hidden = !slot;
+        if (el.title !== title) { el.title = title; el.setAttribute('aria-label', title); }
+    });
+    html($('#meadow'), S.forage.map(x => {
+        const f = D.wild.forage[x.key];
+        const col = x.spot % 4, row = Math.floor(x.spot / 4);
+        return `<button class="find${x.until - S.t < 20000 ? ' fading' : ''}" data-spot="${x.spot}" aria-label="Pick ${esc(f.name)}" title="${esc(f.name)}"
+            style="left:${col * 25 + 4 + (x.spot * 7) % 9}%;top:${row * 33 + 4 + (x.spot * 5) % 8}%">${f.emoji}</button>`;
+    }).join('') || '<p class="hint">Nothing here yet. Things pop up as you play.</p>');
+    $('#wildDot').textContent = (S.forage.length + S.traps.filter(t => t && t.p >= 1).length) || '';
+}
+const caughtText = caught => Object.entries(caught).map(([k, n]) => `${emojiFor(k)} ${n > 1 ? n + '× ' : ''}${E.itemName(k)}`).join(', ');
+
+function openTraps(i) {
+    const dialog = $('#dialog');
+    dialog.innerHTML = `<h2>Set a trap</h2>
+        ${Object.values(D.wild.traps).map(c => {
+            const shut = c.reqLevel > S.level;
+            return `<button class="choice${shut ? ' shut' : ''}" data-trap="${c.id}" ${shut || S.gold < c.seedCost ? 'disabled' : ''}>
+                <span>${c.emoji}</span><span><b>${esc(c.name)}</b><small>Every ${clock(c.time)}: ${esc(c.fish.map(f => E.itemName(f.key)).join(', '))}</small></span>
+                <em>${shut ? `🔒 Lv ${c.reqLevel}` : '🪙 ' + fmt(c.seedCost)}</em></button>`;
+        }).join('')}
+        <button class="btn" data-close>Close</button>`;
+    dialog.onclick = e => {
+        const b = e.target.closest('[data-trap]');
+        if (b && !E.setTrap(S, i, b.dataset.trap)) { beep(330, 440); dialog.close(); save(); draw(); }
+        else if (e.target.closest('[data-close]') || e.target === dialog) dialog.close();
+    };
+    dialog.showModal();
+}
+$('#traps').addEventListener('click', e => {
+    const el = e.target.closest('.tile');
+    if (!el) return;
+    const i = +el.dataset.i;
+    const slot = S.traps[i];
+    if (!slot) return openTraps(i);
+    if (e.target.closest('.remove')) {
+        if (confirm(`Remove ${D.wild.traps[slot.type].name}? You will not get its cost back.`)) { S.traps[i] = null; draw(); }
+        return;
+    }
+    const events = [];
+    const caught = E.haul(S, i, events);
+    if (caught) { toast(caughtText(caught)); beep(587, 784); save(); }
+    handle(events);
+    draw();
+});
+$('#meadow').addEventListener('click', e => {
+    const b = e.target.closest('[data-spot]');
+    if (!b) return;
+    const events = [];
+    const key = E.pick(S, +b.dataset.spot, events);
+    if (key) { floatText(b, '+' + emojiFor(key)); beep(698, 932); }
+    handle(events);
+    draw();
+});
+
 /* ---------- panels ---------- */
 function drawSeeds() {
     const all = [...Object.values(D.crops), ...Object.values(D.trees)].sort((a, b) => a.reqLevel - b.reqLevel || a.seedCost - b.seedCost);
@@ -234,7 +312,12 @@ function draw() {
         button.disabled = max || S.gold < E.expandCost(S, kind);
         button.textContent = max ? 'Full' : `+ ${kind === 'plots' ? 'Field' : 'Space'} 🪙 ${fmt(E.expandCost(S, kind))}`;
     }
+    const trapButton = $('#expandTraps');
+    const trapMax = S.traps.length >= E.MAX.traps;
+    trapButton.disabled = trapMax || S.gold < E.expandCost(S, 'traps');
+    trapButton.textContent = trapMax ? 'Full' : `+ Space 🪙 ${fmt(E.expandCost(S, 'traps'))}`;
     drawSeeds();
+    drawWild();
     drawPanels();
 }
 
@@ -366,14 +449,37 @@ $('#digBtn').addEventListener('click', e => {
     e.currentTarget.setAttribute('aria-pressed', digging);
     $('#field').classList.toggle('digging', digging);
 });
-for (const kind of ['plots', 'pens', 'machines']) {
+for (const kind of ['plots', 'pens', 'machines', 'traps']) {
     $('#expand' + kind[0].toUpperCase() + kind.slice(1)).addEventListener('click', () => {
         if (!E.expand(S, kind)) { beep(523, 659); save(); draw(); }
     });
 }
 /* ---------- almanac: everything in the game, by level ---------- */
-const BOOK = { seeds: 'Seeds and trees', animals: 'Animals', recipes: 'Recipes', upgrades: 'Upgrades' };
+const BOOK = { seeds: 'Seeds and trees', animals: 'Animals', recipes: 'Recipes', upgrades: 'Upgrades', collection: 'Collection' };
+const tabButtons = tab => `<div class="tabs">${Object.entries(BOOK).map(([k, label]) => `<button class="btn${k === tab ? ' buy' : ''}" data-book="${k}">${label}</button>`).join('')}</div>`;
+function openCollection() {
+    const dialog = $('#dialog');
+    const found = key => S.found[key];
+    dialog.innerHTML = `<h2>📖 Almanac <button class="btn" data-close>Close</button></h2>${tabButtons('collection')}
+        <div class="entries">${E.collections().map(g => {
+            const done = g.keys.filter(found).length;
+            return `<div class="card"><div class="row"><span><b>${esc(g.name)}</b> ${done}/${g.keys.length}</span>
+                <button class="btn buy" data-claim="${g.id}" ${S.rewards[g.id] || done < g.keys.length ? 'disabled' : ''}>${S.rewards[g.id] ? '✓ Claimed' : '🪙 ' + fmt(g.gold)}</button></div>
+                <div class="wants">${g.keys.map(k => found(k) ? `<span class="have">${emojiFor(k)} ${esc(E.itemName(k))}</span>` : '<span>❔ ???</span>').join('')}</div></div>`;
+        }).join('')}</div>`;
+    dialog.onclick = e => {
+        const book = e.target.closest('[data-book]');
+        const claim = e.target.closest('[data-claim]');
+        if (book) return openAlmanac(book.dataset.book);
+        if (claim) {
+            const g = E.claimCollection(S, claim.dataset.claim);
+            if (g) { toast(`+${fmt(g.gold)} gold`); beep(523, 784, 1047); save(); draw(); openCollection(); }
+        } else if (e.target.closest('[data-close]') || e.target === dialog) dialog.close();
+    };
+    if (!dialog.open) dialog.showModal();
+}
 function openAlmanac(tab) {
+    if (tab === 'collection') return openCollection();
     const dialog = $('#dialog');
     const list = {
         seeds: () => [...Object.values(D.crops), ...Object.values(D.trees)],
@@ -386,7 +492,7 @@ function openAlmanac(tab) {
         : tab === 'recipes' ? `${recipe(x)} → ${E.itemName(x.output)} · sells ${fmt(E.price(S, x.output))}`
         : x.desc;
     dialog.innerHTML = `<h2>📖 Almanac <button class="btn" data-close>Close</button></h2>
-        <div class="tabs">${Object.entries(BOOK).map(([k, label]) => `<button class="btn${k === tab ? ' buy' : ''}" data-book="${k}">${label}</button>`).join('')}</div>
+        ${tabButtons(tab)}
         <input class="search" type="search" placeholder="Search ${list.length} entries…" aria-label="Search the almanac">
         <div class="entries">${list.map(x => {
             const shut = x.reqLevel > S.level;

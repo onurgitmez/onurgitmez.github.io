@@ -6,7 +6,7 @@
     <title>Harvest Manager</title>
     <meta name="description" content="Grow crops, raise animals, run a workshop and fill your neighbours' orders.">
     <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="style.css?v=3">
+    <link rel="stylesheet" href="style.css?v=4">
 </head>
 <body>
     <header>
@@ -47,6 +47,17 @@
             <div class="grid" id="machines"></div>
         </section>
 
+        <section class="wild" data-pane="wild">
+            <div>
+                <h2>Pond <button class="btn buy" id="expandTraps"></button></h2>
+                <div class="water"><div class="grid" id="traps"></div></div>
+            </div>
+            <div>
+                <h2>Meadow <small>tap to pick</small></h2>
+                <div class="meadow" id="meadow"></div>
+            </div>
+        </section>
+
         <aside>
             <section data-pane="orders"><h2>Orders</h2><div id="orders"></div></section>
             <section data-pane="store"><h2>Storehouse <button class="btn buy" id="sellAll">Sell all</button></h2><div id="inventory"></div></section>
@@ -57,6 +68,7 @@
     <nav id="tabs">
         <button data-view="farm" class="on">🌾<span>Farm</span></button>
         <button data-view="yard">🐔<span>Barns</span></button>
+        <button data-view="wild">🌲<span>Wild</span><b id="wildDot"></b></button>
         <button data-view="orders">📋<span>Orders</span><b id="ordersDot"></b></button>
         <button data-view="store">📦<span>Store</span></button>
         <button data-view="upgrades">⬆️<span>Upgrades</span></button>
@@ -64,9 +76,10 @@
 
     <dialog id="dialog"></dialog>
     <div class="toast" id="toast" role="status"></div>
-    <script src="data.js?v=3"></script>
-    <script src="expansion.js?v=3"></script>
-    <script src="engine.js?v=3"></script>
-    <script src="ui.js?v=3"></script>
+    <script src="data.js?v=4"></script>
+    <script src="expansion.js?v=4"></script>
+    <script src="wild.js?v=4"></script>
+    <script src="engine.js?v=4"></script>
+    <script src="ui.js?v=4"></script>
 </body>
 </html>

@@ -2,7 +2,7 @@
 (function (root) {
 'use strict';
 const D = typeof GAME_DATA !== 'undefined' ? GAME_DATA : require('./data.js');
-if (typeof module !== 'undefined') require('./expansion.js');
+if (typeof module !== 'undefined') { require('./expansion.js'); require('./wild.js'); }
 
 const SEASONS = [
     { name: 'Spring', icon: '🌸', boost: ['turnip', 'radish', 'garlic', 'carrot', 'onion', 'strawberry', 'tea_leaf', 'cherry', 'apple'] },
@@ -13,9 +13,10 @@ const SEASONS = [
 const SEASON_MS = 4 * 60000;
 const SEASON_BOOST = 1.3;
 const CARE_BONUS = 0.25;              // watering or feeding, once per cycle
-const MAX = { plots: 64, pens: 40, machines: 50 };
-const START = { plots: 6, pens: 2, machines: 2 };
-const EXPAND = { plots: [250, 1.4], pens: [1500, 1.8], machines: [3000, 1.8] };
+const MAX = { plots: 64, pens: 40, machines: 50, traps: 9 };
+const START = { plots: 6, pens: 2, machines: 2, traps: 3 };
+const FORAGE = { every: 12000, lasts: 150000, max: 8, spots: 12 };
+const EXPAND = { plots: [250, 1.4], pens: [1500, 1.8], machines: [3000, 1.8], traps: [500, 2.5] };
 const ORDER_WAIT = 45000;
 const OFFLINE_LIMIT = 24 * 3600000;
 const CUSTOMERS = ['🧑‍🍳 Baker', '👵 Grandma', '🏨 Hotel', '🧑‍🌾 Neighbour', '🛒 Grocer', '🍽️ Bistro', '🎪 Fair', '🚢 Harbour'];
@@ -40,6 +41,7 @@ function newState(now) {
     return {
         v: 2, gold: 100, level: 1, xp: 0, inv: {},
         plots: Array(START.plots).fill(null), pens: Array(START.pens).fill(null), machines: Array(START.machines).fill(null),
+        traps: Array(START.traps).fill(null), forage: [], forageWait: 0, found: {}, rewards: {},
         upgrades: {}, managers: {}, orders: [null, null, null], orderWait: [0, 0, 0],
         stats: { planted: 0, harvested: 0, crafted: 0, orders: 0, earned: 0 }, goal: 0, seed: 'turnip', t: now
     };
@@ -141,6 +143,7 @@ function tick(s, now) {
         advance(s, step, time, events);
     }
     s.t = now;
+    spawnForage(s, now, dt);
     refreshOrders(s, now);
     return events;
 }
@@ -219,7 +222,94 @@ function advance(s, dt, now, events) {
         }
     });
 
+    s.traps.forEach(slot => {
+        if (slot) slot.p = Math.min(1, slot.p + dt / D.wild.traps[slot.type].time);
+    });
+
     if (s.managers.auto_sell) autoSell(s);
+}
+
+/* ---------- fish traps ---------- */
+function weighted(list, rng) {
+    let roll = rng() * list.reduce((sum, x) => sum + x.weight, 0);
+    return list.find(x => (roll -= x.weight) < 0) || list[list.length - 1];
+}
+function record(s, key, n) {
+    give(s, key, n);
+    s.found[key] = (s.found[key] || 0) + n;
+}
+function setTrap(s, i, key) {
+    const c = D.wild.traps[key];
+    if (!c || !has(D.wild.traps, key) || s.level < c.reqLevel) return 'locked';
+    if (s.traps[i]) return 'busy';
+    if (s.gold < c.seedCost) return 'gold';
+    s.gold -= c.seedCost;
+    s.traps[i] = { type: key, p: 0 };
+    return null;
+}
+/* Empties a full trap, which goes straight back into the water. */
+function haul(s, i, events, rng = Math.random) {
+    const slot = s.traps[i];
+    if (!slot || slot.p < 1) return null;
+    const c = D.wild.traps[slot.type];
+    const season = seasonAt(s.t).name;
+    const pool = c.fish.filter(f => !f.season || f.season === season);
+    const caught = {};
+    const n = 1 + Math.floor(rng() * 3) + (rainingAt(s.t) ? 1 : 0);
+    for (let k = 0; k < n; k++) {
+        const f = weighted(pool, rng);
+        caught[f.key] = (caught[f.key] || 0) + 1;
+    }
+    for (const [key, qty] of Object.entries(caught)) record(s, key, qty);
+    slot.p = 0;
+    addXp(s, c.xp, events);
+    return caught;
+}
+
+/* ---------- foraging ---------- */
+const forageable = (s, t) => Object.values(D.wild.forage)
+    .filter(f => f.reqLevel <= s.level && (!f.season || f.season === seasonAt(t).name));
+function sprout(s, now, rng) {
+    const all = forageable(s, now).sort((a, b) => b.reqLevel - a.reqLevel);
+    // The newest finds, the seasonal ones and the lucky clover; old ones fade out.
+    const pool = all.filter((f, i) => i < 9 || f.season || f.id === 'four_leaf_clover').map(f => ({
+        key: f.id, weight: f.weight * (rainingAt(now) && D.wild.mushrooms.includes(f.id) ? 3 : 1) }));
+    const taken = new Set(s.forage.map(x => x.spot));
+    const free = Array.from({ length: FORAGE.spots }, (_, i) => i).filter(i => !taken.has(i));
+    s.forage.push({ key: weighted(pool, rng).key, spot: free[Math.floor(rng() * free.length)], until: now + FORAGE.lasts });
+}
+function spawnForage(s, now, away, rng = Math.random) {
+    s.forage = s.forage.filter(x => x.until > now);
+    // After a break the meadow has had time to fill up again.
+    if (away > 60000) while (s.forage.length < 5) sprout(s, now, rng);
+    if (now < s.forageWait) return;
+    if (s.forage.length < FORAGE.max) sprout(s, now, rng);
+    s.forageWait = now + FORAGE.every;
+}
+function pick(s, spot, events) {
+    const i = s.forage.findIndex(x => x.spot === spot);
+    if (i < 0) return null;
+    const [item] = s.forage.splice(i, 1);
+    record(s, item.key, 1);
+    addXp(s, D.wild.forage[item.key].xp, events);
+    return item.key;
+}
+
+/* ---------- collection ---------- */
+function collections() {
+    const list = Object.values(D.wild.forage);
+    const groups = [{ id: 'meadow', name: 'Meadow, all year', keys: list.filter(f => !f.season).map(f => f.id) }];
+    for (const x of SEASONS) groups.push({ id: x.name, name: `${x.name} finds`, keys: list.filter(f => f.season === x.name).map(f => f.id) });
+    for (const t of Object.values(D.wild.traps)) groups.push({ id: t.id, name: `${t.name} catch`, keys: t.fish.map(f => f.key) });
+    for (const g of groups) g.gold = g.keys.reduce((sum, k) => sum + D.products[k].sell, 0) * 10;
+    return groups;
+}
+function claimCollection(s, id) {
+    const g = collections().find(x => x.id === id);
+    if (!g || s.rewards[id] || !g.keys.every(k => s.found[k])) return null;
+    s.rewards[id] = true;
+    s.gold += g.gold;
+    return g;
 }
 
 /* Sells the surplus, keeping what machines and open orders need. */
@@ -340,6 +430,12 @@ function producible(s) {
         const c = config(m.type);
         if (needs(c).every(([k]) => list.some(x => x.key === k))) list.push({ key: c.output, time: c.time, max: 2 });
     }
+    // Only all-year finds and fish, so an order never waits for a season.
+    for (const f of Object.values(D.wild.forage)) if (!f.season && f.weight > 2 && f.reqLevel <= s.level && f.reqLevel > s.level - 20) list.push({ key: f.id, time: 30000, max: 3 });
+    for (const t of s.traps) if (t) {
+        const c = D.wild.traps[t.type];
+        for (const f of c.fish) if (!f.season && f.weight > 2) list.push({ key: f.key, time: c.time, max: 3 });
+    }
     return list;
 }
 function makeOrder(s, rng) {
@@ -418,7 +514,7 @@ function claimGoal(s) {
 
 const Engine = {
     D, SEASONS, MAX, GOALS, config, itemName, xpNeeded, seasonAt, seasonLeft, rainingAt, speedAt,
-    newState, migrate, price, duration, tick, plant, harvest, boost, load, build, clear,
+    newState, migrate, setTrap, haul, pick, collections, claimCollection, forageable, spawnForage, price, duration, tick, plant, harvest, boost, load, build, clear,
     expandCost, expand, sell, buy, canFill, fill, skip, claimGoal, refreshOrders
 };
 if (typeof module !== 'undefined') module.exports = Engine;
