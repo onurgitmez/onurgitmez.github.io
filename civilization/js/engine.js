@@ -387,6 +387,7 @@ export function processProductionTick(dt, offline = false) {
     for (const r in potential) delete potential[r];
     let foodGross = 0, foodUse = 0;
     let arcaneDemand = 0, feastDemand = 0;
+    const roomEffOf = {}, inputEffOf = {};
 
     for (const job of order) {
         const count = G.pop[job];
@@ -415,6 +416,7 @@ export function processProductionTick(dt, offline = false) {
 
         const efficiency = Math.max(0, Math.min(inputEff, roomEff));
         jobEff[job] = efficiency;
+        roomEffOf[job] = roomEff; inputEffOf[job] = inputEff;
         if (efficiency < 0.99) jobLimit[job] = inputEff <= roomEff ? 'inputs' : 'full';
 
         // What this job contributes to the displayed rate. Producers without
@@ -476,6 +478,35 @@ export function processProductionTick(dt, offline = false) {
         potential.ale = (potential.ale || 0) - use;
         (breakdown.ale ||= {}).feast = -use;
         status.feast = use > 0 && feastDemand > 0 ? Math.min(1, use / feastDemand) : feastFrac;
+    }
+
+    // A producer held back by a full store really only makes what the other jobs use up.
+    // Show that steady figure instead of this tick's leftover room, which changes with every
+    // tiny difference in tick length and made full bars flicker between red, grey and green.
+    const heldBack = {};
+    for (const job of order) {
+        if (!hasInputs(job) || !(G.pop[job] > 0) || roomEffOf[job] === undefined) continue;
+        if (roomEffOf[job] > inputEffOf[job] + 1e-9) continue;          // inputs, not room, are the limit
+        for (const r in C.PROD[job]) {
+            if (!(C.PROD[job][r] > 0) || r === 'food') continue;
+            const perTick = C.PROD[job][r] * G.pop[job] * dt * getOutputMult(job, r, mods);
+            // Held back by a full store, or so close to full that it flips in and out of it
+            if (roomEffOf[job] < 0.999 || G.res[r].max - G.res[r].cur <= 3 * perTick) (heldBack[r] ||= []).push(job);
+        }
+    }
+    for (const r in heldBack) {
+        const parts = breakdown[r] || (breakdown[r] = {});
+        let uses = 0, others = 0;
+        for (const k in parts) {
+            if (parts[k] < 0) uses -= parts[k];
+            else if (!heldBack[r].includes(k)) others += parts[k];
+        }
+        const makes = heldBack[r].map(j => C.PROD[j][r] * G.pop[j] * getOutputMult(j, r, mods));
+        const canMake = makes.reduce((x, y) => x + y, 0);
+        const want = Math.min(canMake, Math.max(0, uses - others));
+        let shown = 0;
+        heldBack[r].forEach((j, i) => { const v = canMake > 0 ? want * makes[i] / canMake : 0; parts[j] = v; shown += v; });
+        potential[r] = others + shown - uses;
     }
 
     // Otherwise feed the population after this tick's harvest is in
