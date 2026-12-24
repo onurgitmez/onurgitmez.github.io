@@ -210,6 +210,16 @@ function handle(notes) {
   E.checkAchievements(S).forEach(a => toast(`🏅 ${a[1]}`));
 }
 
+// run the weeks up to the next season at once; anything that happens is shown afterwards
+function skipSeason() {
+  const from = E.season(S);
+  speed = 0;
+  while (E.season(S) === from) handle(E.tick(S));
+  const now = E.season(S), waiting = S.films.filter(f => f.stage === 'ready' && GENRES[f.genre].season === now);
+  toast(waiting.length ? `${SEASONS[now]} is here: a good time for ${waiting.map(f => f.title).join(', ')}` : `${SEASONS[now]} is here`);
+  save(); draw(); nextDialog();
+}
+
 function act(str) {
   const [a, x, y] = str.split(':');
   const id = +x;
@@ -246,7 +256,8 @@ function act(str) {
 document.addEventListener('click', e => {
   const t = e.target.closest('button');
   if (!t || t.disabled) return;
-  if (t.dataset.tab) { tab = t.dataset.tab; draw(); }
+  if (t.id === 'skip') skipSeason();
+  else if (t.dataset.tab) { tab = t.dataset.tab; draw(); }
   else if (t.dataset.speed != null) { speed = +t.dataset.speed; draw(); }
   else if (t.dataset.act) act(t.dataset.act);
 });
@@ -255,8 +266,6 @@ dlg.addEventListener('close', () => setTimeout(() => { draw(); nextDialog(); }, 
 let acc = 0;
 setInterval(() => {
   if (!speed || dlg.open || document.hidden) return;
-  // nothing to wait for: stop the clock so years do not slip by
-  if (!S.films.some(f => f.stage !== 'ready')) { speed = 0; draw(); return; }
   acc += speed;
   if (acc < 6) return;
   acc = 0;

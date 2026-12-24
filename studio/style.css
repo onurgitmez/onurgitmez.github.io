@@ -14,7 +14,7 @@ button { font: inherit; font-weight: 600; font-size: 13px; border: 1px solid tra
 button:disabled { opacity: .35; cursor: default; }
 button.ghost { background: transparent; border-color: var(--line); color: var(--text); }
 #clock { display: flex; gap: 6px; align-items: center; padding-top: 10px; }
-#clock button { background: var(--panel); color: var(--text); padding: 6px 12px; }
+#clock button { background: var(--panel); color: var(--text); padding: 6px 12px; white-space: nowrap; }
 #clock button.on { background: var(--accent); color: #241803; }
 #trend { font-size: 12px; color: var(--mute); margin-left: auto; text-align: right; }
 #tabs { display: flex; gap: 6px; position: sticky; top: 0; background: var(--bg); z-index: 5; padding-top: 10px; padding-bottom: 10px; overflow-x: auto; }
