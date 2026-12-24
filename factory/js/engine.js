@@ -33,9 +33,11 @@
 
   // Lines leave a building reserve in storage (and save up what the next goal asks for),
   // but always get most of the fresh production, so nothing starves and nothing gets eaten.
+  // Only things that are actually spent on building keep a reserve; by-products like waste flow straight through.
+  const buildable = new Set(Object.values(B).flatMap(d => Object.keys(d.cost)));
   function usable(s, id, stock, fresh, goal) {
     const want = goal[id] || 0;
-    const floor = Math.max(want, cap(s, id) * RESERVE);
+    const floor = Math.max(want, buildable.has(id) ? cap(s, id) * RESERVE : 0);
     return Math.max(stock - floor, Math.min(stock, fresh * (stock < want ? 0.5 : 0.75)));
   }
 
