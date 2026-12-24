@@ -1,1727 +1,345 @@
-const { createApp } = Vue;
+(function () {
+'use strict';
+const ACC = { // label, colour, text colour
+  citrus:['Citrus','#FFCF33'], aquatic:['Aquatic','#2D6BFF','#fff'], green:['Green','#5BE3A8'], aromatic:['Aromatic','#A9C7A0'],
+  fruity:['Fruity','#FF8A3D'], floral:['Floral','#FF9BC2'], spicy:['Spicy','#FF4A3D','#fff'], sweet:['Sweet','#C9833B'],
+  woody:['Woody','#8A5A36','#fff'], amber:['Amber & musk','#F2B66D'], smoky:['Smoke & tobacco','#6E6A75','#fff'],
+  leather:['Leather','#5A2E2A','#fff'], oud:['Oud','#3B2355','#fff'] };
+const SEASONS = { spring:'Spring', summer:'Summer', autumn:'Autumn', winter:'Winter' };
+const OCC = { daily:'Everyday', office:'Office', date:'Date', night:'Night out', sport:'Sport' };
+const MOODS = { fresh:['Fresh',['citrus','aquatic','green','aromatic']], sweet:['Sweet',['sweet','fruity','amber']],
+  floral:['Floral',['floral']], woody:['Woods & spice',['woody','spicy','aromatic']], dark:['Dark',['oud','smoky','leather','amber']] };
+const POWER = { quiet:['Close to skin',[1,2]], medium:['Noticeable',[3]], loud:['Fills the room',[4,5]] };
+const SEASON_W = {
+  spring:{floral:1,green:1,citrus:.8,fruity:.8,aromatic:.8,aquatic:.5,woody:.3},
+  summer:{citrus:1,aquatic:1,green:.9,fruity:.6,aromatic:.6,floral:.4},
+  autumn:{woody:1,spicy:.9,leather:.8,smoky:.8,amber:.6,sweet:.4,aromatic:.5},
+  winter:{sweet:1,amber:.8,oud:1,leather:.9,smoky:1,spicy:.9,woody:.5} };
+const OCC_W = { // accords that suit it, ideal projection
+  daily:[{citrus:1,aromatic:1,woody:.8,fruity:.8,aquatic:.9,floral:.6,green:.8,amber:.4},3],
+  office:[{citrus:1,aromatic:1,woody:.8,floral:.8,aquatic:.8,green:.7,amber:.3,fruity:.4},2],
+  date:[{sweet:1,amber:.9,spicy:.8,leather:.6,floral:.6,woody:.5,oud:.5,fruity:.3},3.5],
+  night:[{sweet:1,oud:.8,smoky:.8,leather:.7,spicy:.7,amber:.8,fruity:.5},4.5],
+  sport:[{citrus:1,aquatic:1,green:1,aromatic:.6},2] };
 
-createApp({
-    data() {
-        return {
-            step: 0,
-            isLoading: false,
-            showResults: false,
-            showBrowse: false,
-            showHelpModal: false,
-            selectedPerfume: null,
-            resultFilter: 'all',
-            searchQuery: '',
-            browseSeasonFilter: '',
-            browseVibeFilter: '',
-            browsePerfumes: [],
-            favorites: [],
-            toasts: [],
-            toastId: 0,
-            currentLoadingMessage: 0,
-            loadingMessages: [
-                'Analyzing your preferences...',
-                'Matching fragrance notes...',
-                'Calculating compatibility...',
-                'Finding perfect matches...'
-            ],
-            userAnswers: {
-                season: '',
-                vibe: '',
-                occasion: ''
-            },
-            questions: [
-                {
-                    text: "What's your season?",
-                    subtitle: "Choose the weather you'll be wearing this fragrance in",
-                    emoji: "🌤️",
-                    options: [
-                        { text: "Summer", value: "summer", icon: "☀️", desc: "Hot & Sunny" },
-                        { text: "Winter", value: "winter", icon: "❄️", desc: "Cold & Cozy" },
-                        { text: "Spring", value: "spring", icon: "🌸", desc: "Fresh & Mild" },
-                        { text: "Autumn", value: "autumn", icon: "🍂", desc: "Cool & Crisp" }
-                    ]
-                },
-                {
-                    text: "What's your vibe?",
-                    subtitle: "The energy and personality you want to project",
-                    emoji: "✨",
-                    options: [
-                        { text: "Fresh & Clean", value: "fresh", icon: "🧼", desc: "Bright & Airy" },
-                        { text: "Sweet & Alluring", value: "sweet", icon: "🍭", desc: "Warm & Inviting" },
-                        { text: "Dark & Mysterious", value: "dark", icon: "🌚", desc: "Bold & Complex" },
-                        { text: "Professional", value: "woody", icon: "💼", desc: "Refined & Mature" }
-                    ]
-                },
-                {
-                    text: "What's the occasion?",
-                    subtitle: "Where will you be wearing this fragrance?",
-                    emoji: "📍",
-                    options: [
-                        { text: "Date Night", value: "date", icon: "🍷", desc: "Romance" },
-                        { text: "Office", value: "office", icon: "💻", desc: "Work" },
-                        { text: "Gym / Sport", value: "sport", icon: "💪", desc: "Active" },
-                        { text: "Everyday", value: "daily", icon: "👕", desc: "Casual" }
-                    ]
-                }
-            ],
-            // THE DATABASE (Complete Collection)
-            database: [
-                // --- ACQUA DI PARMA ---
-                {
-                    name: "Acqua di Parma Arancia di Capri",
-                    brand: "Acqua di Parma",
-                    image: "",
-                    tags: ["summer", "fresh", "daily", "spring"],
-                    type: "Citrus Aromatic",
-                    description: "Relaxing orange, mandarin, and caramel. Italian sunshine."
-                },
-                {
-                    name: "Acqua di Parma Bergamotto di Calabria",
-                    brand: "Acqua di Parma",
-                    image: "",
-                    tags: ["summer", "fresh", "daily", "office"],
-                    type: "Woody Aromatic",
-                    description: "Authentic, sharp bergamot and ginger. Crisp and dry."
-                },
-                {
-                    name: "Acqua di Parma Colonia Essenza",
-                    brand: "Acqua di Parma",
-                    image: "",
-                    tags: ["summer", "spring", "office", "fresh"],
-                    type: "Citrus",
-                    description: "Sophisticated neroli and citrus. The tuxedo of fresh scents."
-                },
-                {
-                    name: "Acqua di Parma Fico di Amalfi",
-                    brand: "Acqua di Parma",
-                    image: "",
-                    tags: ["summer", "fresh", "daily", "spring"],
-                    type: "Fruity Floral",
-                    description: "Fig nectar, pink pepper, and jasmine. Creamy and sunny."
-                },
-                {
-                    name: "Acqua di Parma Mandarino di Sicilia",
-                    brand: "Acqua di Parma",
-                    image: "",
-                    tags: ["summer", "fresh", "daily"],
-                    type: "Citrus Aromatic",
-                    description: "Green, raw mandarin peel. Very photorealistic and zesty."
-                },
+const $ = (s, el) => (el || document).querySelector(s);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fold = s => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+const slug = s => fold(s).replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+const avg = a => a.reduce((x, y) => x + y, 0) / a.length;
+const clamp = x => Math.max(0, Math.min(1, x));
 
-                // --- AMOUAGE ---
-                {
-                    name: "Amouage Beach Hut Man",
-                    brand: "Amouage",
-                    image: "",
-                    tags: ["summer", "spring", "fresh", "daily"],
-                    type: "Woody Aromatic",
-                    description: "Mint, ivy, and vetiver. Green, dry, and extremely potent."
-                },
-                {
-                    name: "Amouage Epic Man",
-                    brand: "Amouage",
-                    image: "",
-                    tags: ["winter", "autumn", "dark", "woody"],
-                    type: "Oriental Woody",
-                    description: "Incense, oud, and spices. A journey along the Silk Road."
-                },
-                {
-                    name: "Amouage Interlude Man",
-                    brand: "Amouage",
-                    image: "",
-                    tags: ["winter", "dark", "woody"],
-                    type: "Smoky Amber",
-                    description: "The 'Blue Beast'. Oregano, incense, and leather. Nuclear power."
-                },
-                {
-                    name: "Amouage Lyric Man",
-                    brand: "Amouage",
-                    image: "",
-                    tags: ["winter", "date", "dark", "spring"],
-                    type: "Oriental Floral",
-                    description: "A dark, soapy rose with lime and pine. Poetic and unique."
-                },
-                {
-                    name: "Amouage Reflection Man",
-                    brand: "Amouage",
-                    image: "",
-                    tags: ["spring", "office", "date", "fresh"],
-                    type: "Woody Floral",
-                    description: "Jasmine, neroli, and sandalwood. Clean, powdery, and elegant."
-                },
+/* ---------- model ---------- */
+const df = {};
+window.PERFUMES.forEach(r => r[2].split(',').forEach(n => df[n] = (df[n] || 0) + 1));
 
-                // --- ARMANI ---
-                {
-                    name: "Acqua di Giò EDT",
-                    brand: "Giorgio Armani",
-                    image: "",
-                    tags: ["summer", "fresh", "office", "daily"],
-                    type: "Aquatic",
-                    description: "The 90s classic. Marine notes, lime, and jasmine."
-                },
-                {
-                    name: "Acqua di Giò Profondo",
-                    brand: "Giorgio Armani",
-                    image: "",
-                    tags: ["summer", "fresh", "office", "daily", "sport"],
-                    type: "Marine Aromatic",
-                    description: "Modern marine notes with green mandarin. Deep and blue."
-                },
-                {
-                    name: "Acqua di Giò Profumo",
-                    brand: "Giorgio Armani",
-                    image: "",
-                    tags: ["summer", "office", "date", "woody"],
-                    type: "Aquatic Aromatic",
-                    description: "Sea notes mixed with incense and patchouli. Mature masterpiece."
-                },
-                {
-                    name: "Armani Code",
-                    brand: "Giorgio Armani",
-                    image: "",
-                    tags: ["winter", "date", "office"],
-                    type: "Spicy Oriental",
-                    description: "Tonka bean, leather, and olive blossom. Smooth and spicy."
-                },
+const DB = window.PERFUMES.map(([name, brand, ns, power, tags, blurb]) => {
+  const notes = ns.split(','), t = tags.split(','), mix = {}, vec = {};
+  notes.forEach((n, i) => {
+    const w = 1 / (1 + i * .3), a = window.NOTE_ACCORD[n];
+    mix[a] = (mix[a] || 0) + w;
+    vec[n] = w * Math.log(1 + window.PERFUMES.length / df[n]);
+  });
+  const total = Object.values(mix).reduce((a, b) => a + b, 0);
+  for (const k in mix) mix[k] /= total;
+  const p = { name, brand, notes, power, blurb, mix, vec, id: slug(name), season: {}, occ: {},
+    hay: fold([name, brand, ns, blurb, Object.keys(mix).join(' ')].join(' ')) };
+  const dot = w => Object.keys(mix).reduce((s, k) => s + mix[k] * (w[k] || 0), 0);
+  for (const s in SEASONS) p.season[s] = clamp(.55 * (t.includes(s) ? 1 : 0) + .6 * dot(SEASON_W[s]));
+  for (const o in OCC) {
+    const [w, ideal] = OCC_W[o];
+    const tag = o === 'night' ? t.includes('club') || t.includes('party') : o === 'sport' ? t.includes('sport') || t.includes('gym') : t.includes(o);
+    p.occ[o] = clamp(.4 * (tag ? 1 : 0) + .65 * dot(w) + .15 - .1 * Math.abs(power - ideal));
+  }
+  return p;
+});
+const BY = new Map(DB.map(p => [p.name, p])), BYID = new Map(DB.map(p => [p.id, p]));
+const BRANDS = [...new Set(DB.map(p => p.brand))].sort((a, b) => a.localeCompare(b));
 
-                // --- BDK ---
-                {
-                    name: "Gris Charnel Extrait",
-                    brand: "BDK Parfums",
-                    image: "",
-                    tags: ["winter", "autumn", "date", "woody"],
-                    type: "Woody Spicy",
-                    description: "Cardamom, black tea, and sandalwood. Creamy, dark, and rich."
-                },
+function cosine(a, b) {
+  let d = 0, x = 0, y = 0;
+  for (const k in a) { x += a[k] * a[k]; if (b[k]) d += a[k] * b[k]; }
+  for (const k in b) y += b[k] * b[k];
+  return d / Math.sqrt(x * y);
+}
+const similar = (a, b) => .55 * cosine(a.mix, b.mix) + .45 * cosine(a.vec, b.vec);
+const shared = (a, b) => a.notes.filter(n => b.notes.includes(n));
+const top = p => Object.entries(p.mix).sort((a, b) => b[1] - a[1]);
 
-                // --- BURBERRY ---
-                {
-                    name: "Burberry London for Men",
-                    brand: "Burberry",
-                    image: "",
-                    tags: ["winter", "autumn", "date"],
-                    type: "Spicy Oriental",
-                    description: "Cinnamon, tobacco, and leather. Christmas in a bottle."
-                },
+/* ---------- storage ---------- */
+const store = {
+  get(k) { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } },
+  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { toast('Could not save in this browser'); } }
+};
+let shelf = store.get('scentAlgoShelf');
+if (!shelf) { // carry over favourites from the previous version
+  const old = store.get('scentAlgoFavorites') || [];
+  shelf = { own: [], want: old.map(f => f.name).filter(n => BY.has(n)) };
+}
+shelf.own = shelf.own.filter(n => BY.has(n)); shelf.want = shelf.want.filter(n => BY.has(n));
 
-                // --- BVLGARI ---
-                {
-                    name: "Bvlgari Aqva Pour Homme",
-                    brand: "Bvlgari",
-                    image: "",
-                    tags: ["summer", "fresh", "daily"],
-                    type: "Aquatic",
-                    description: "Seaweed and ocean notes. Deep, dark, and salty water."
-                },
-                {
-                    name: "Bvlgari Man In Black",
-                    brand: "Bvlgari",
-                    image: "",
-                    tags: ["winter", "date", "sweet"],
-                    type: "Floral Oriental",
-                    description: "Rum, spices, and leather. Warm and boozy."
-                },
-                {
-                    name: "Bvlgari Le Gemme Tygar",
-                    brand: "Bvlgari",
-                    image: "",
-                    tags: ["summer", "spring", "fresh", "daily", "office"],
-                    type: "Citrus Amber",
-                    description: "Sparkling grapefruit and ambroxan. Simple but luxurious."
-                },
+/* ---------- state ---------- */
+const find = { season: currentSeason(), occ: 'daily', mood: '', power: '', avoid: [] };
+let likes = [], likeOtherHouse = false, shown = 12, tab = 'find', picked = '';
+const browse = { q: '', accord: '', brand: '', season: '', sort: 'brand' };
+function currentSeason() { const m = new Date().getMonth(); return m < 2 || m === 11 ? 'winter' : m < 5 ? 'spring' : m < 8 ? 'summer' : 'autumn'; }
 
-                // --- BYREDO ---
-                {
-                    name: "Bal d'Afrique",
-                    brand: "Byredo",
-                    image: "",
-                    tags: ["spring", "summer", "fresh", "office"],
-                    type: "Woody Floral",
-                    description: "Vetiver, tagetes, and lemon. Creamy, clean, and artistic."
-                },
+/* ---------- pieces ---------- */
+const style = a => `--c:${ACC[a][1]};--on:${ACC[a][2] || '#141414'}`;
+const mixBar = p => `<div class="mix" role="img" aria-label="${top(p).map(([a, v]) => ACC[a][0] + ' ' + Math.round(v * 100) + '%').join(', ')}">${top(p).map(([a, v]) => `<i style="${style(a)};width:${v * 100}%" title="${ACC[a][0]} ${Math.round(v * 100)}%"></i>`).join('')}</div>`;
+const shelfBtns = p => ['own', 'want'].map(k => {
+  const on = shelf[k].includes(p.name);
+  return `<button class="btn ${k} ${on ? 'on' : ''}" data-shelf="${k}" data-id="${p.id}" aria-pressed="${on}">${k === 'own' ? (on ? 'Owned' : 'I own it') : (on ? 'Wanted' : 'Want')}</button>`;
+}).join('');
 
-                // --- CHANEL ---
-                {
-                    name: "Allure Homme Edition Blanche",
-                    brand: "Chanel",
-                    image: "",
-                    tags: ["summer", "spring", "date", "fresh"],
-                    type: "Oriental Citrus",
-                    description: "Lemon and creamy vanilla. Like a high-end lemon meringue pie."
-                },
-                {
-                    name: "Allure Homme Sport",
-                    brand: "Chanel",
-                    image: "",
-                    tags: ["summer", "sport", "gym", "fresh"],
-                    type: "Woody Spicy",
-                    description: "Orange, sea notes, and aldehydes. Sharp and energetic."
-                },
-                {
-                    name: "Allure Homme Sport Eau Extrême",
-                    brand: "Chanel",
-                    image: "",
-                    tags: ["spring", "summer", "gym", "daily"],
-                    type: "Aromatic Musk",
-                    description: "Mint, tonka bean, and musk. Creamy freshness."
-                },
-                {
-                    name: "Bleu de Chanel EDT",
-                    brand: "Chanel",
-                    image: "",
-                    tags: ["summer", "office", "daily", "fresh"],
-                    type: "Woody Aromatic",
-                    description: "Grapefruit, ginger, and incense. Sharp, professional, and clean."
-                },
-                {
-                    name: "Bleu de Chanel EDP",
-                    brand: "Chanel",
-                    image: "",
-                    tags: ["autumn", "office", "date", "daily"],
-                    type: "Woody Aromatic",
-                    description: "Amber, citrus, and woods. Richer and smoother than the EDT."
-                },
-                {
-                    name: "Platinum Égoïste",
-                    brand: "Chanel",
-                    image: "",
-                    tags: ["spring", "office", "fresh", "daily"],
-                    type: "Woody Floral",
-                    description: "Lavender, rosemary, and geranium. The ultimate barbershop scent."
-                },
+function card(p, badge, why) {
+  const a = top(p)[0][0];
+  return `<article class="card" style="${style(a)}">
+    <div class="top"><span>${ACC[a][0]}</span><span>${badge || ''}</span></div>
+    <div class="body">
+      <div><div class="brand">${esc(p.brand)}</div><h3><button data-open="${p.id}">${esc(p.name)}</button></h3></div>
+      ${mixBar(p)}
+      <div class="small">${p.notes.slice(0, 4).map(esc).join(' · ')}</div>
+      ${why ? `<div class="why">${esc(why)}</div>` : ''}
+      <div class="acts">${shelfBtns(p)}</div>
+    </div></article>`;
+}
+const grid = items => items.length ? `<div class="grid">${items.join('')}</div>` : '';
+const moreBtn = n => n > shown ? `<button class="btn more" data-more>Show more (${n - shown} left)</button>` : '';
+const chips = (group, opts, value) => `<div class="chips">${Object.entries(opts).map(([k, v]) => `<button class="chip ${value === k ? 'on' : ''}" data-set="${group}" data-v="${k}" aria-pressed="${value === k}">${Array.isArray(v) ? v[0] : v}</button>`).join('')}</div>`;
 
-                // --- CREED ---
-                {
-                    name: "Creed Aventus",
-                    brand: "Creed",
-                    image: "",
-                    tags: ["spring", "summer", "office", "date", "daily"],
-                    type: "Chypre Fruity",
-                    description: "Pineapple, birch tar, and musk. The King of men's fragrance."
-                },
-                {
-                    name: "Creed Aventus Cologne",
-                    brand: "Creed",
-                    image: "",
-                    tags: ["summer", "fresh", "sport", "daily"],
-                    type: "Fruity Aromatic",
-                    description: "Mandarin, ginger, and pink pepper. A fresher, lighter Aventus."
-                },
-                {
-                    name: "Creed Erolfa",
-                    brand: "Creed",
-                    image: "",
-                    tags: ["summer", "fresh", "daily"],
-                    type: "Chypre",
-                    description: "Melon, lime, and sea salt. Like sailing on a yacht."
-                },
-                {
-                    name: "Creed Green Irish Tweed",
-                    brand: "Creed",
-                    image: "",
-                    tags: ["spring", "office", "daily", "fresh"],
-                    type: "Woody Floral",
-                    description: "Lemon verbena, violet leaf, and iris. A walk through the Irish countryside."
-                },
-                {
-                    name: "Creed Millésime Impérial",
-                    brand: "Creed",
-                    image: "",
-                    tags: ["summer", "fresh", "office", "daily"],
-                    type: "Woody Floral",
-                    description: "Sea salt and fruit notes. Gold standard aquatic."
-                },
-                {
-                    name: "Creed Silver Mountain Water",
-                    brand: "Creed",
-                    image: "",
-                    tags: ["spring", "summer", "fresh", "daily"],
-                    type: "Aromatic",
-                    description: "Tea, black currant, and musk. Icy mountain air."
-                },
-                {
-                    name: "Creed Viking",
-                    brand: "Creed",
-                    image: "",
-                    tags: ["autumn", "winter", "office", "daily"],
-                    type: "Woody Aromatic",
-                    description: "Peppermint, pink pepper, and sandalwood. Fiery and masculine."
-                },
-                {
-                    name: "Creed Virgin Island Water",
-                    brand: "Creed",
-                    image: "",
-                    tags: ["summer", "sweet", "daily"],
-                    type: "Citrus Gourmand",
-                    description: "Lime, coconut, and white rum. Tropical cocktail in a bottle."
-                },
+/* ---------- find ---------- */
+function score(p) {
+  const parts = [];
+  if (find.season) parts.push([.35, p.season[find.season]]);
+  if (find.occ) parts.push([.35, p.occ[find.occ]]);
+  if (find.mood) parts.push([.45, clamp(MOODS[find.mood][1].reduce((s, a) => s + (p.mix[a] || 0), 0) / .65)]);
+  if (find.power) parts.push([.2, clamp(1 - .5 * Math.min(...POWER[find.power][1].map(v => Math.abs(v - p.power))))]);
+  if (!parts.length) return 0;
+  return parts.reduce((s, [w, v]) => s + w * v, 0) / parts.reduce((s, [w]) => s + w, 0);
+}
+function reason(p) {
+  const r = [];
+  if (find.season && p.season[find.season] > .75) r.push('made for ' + find.season);
+  if (find.occ && p.occ[find.occ] > .7) r.push('suits ' + OCC[find.occ].toLowerCase());
+  if (find.mood) { const hit = p.notes.filter(n => MOODS[find.mood][1].includes(window.NOTE_ACCORD[n])).slice(0, 2); if (hit.length) r.push(MOODS[find.mood][0].toLowerCase() + ' from ' + hit.join(' and ')); }
+  if (find.power && POWER[find.power][1].includes(p.power)) r.push(POWER[find.power][0].toLowerCase());
+  const s = r.join(', ');
+  return s ? s[0].toUpperCase() + s.slice(1) + '.' : p.blurb;
+}
+function viewFind() {
+  const list = DB.filter(p => !find.avoid.some(a => (p.mix[a] || 0) > .15))
+    .map(p => [score(p), p]).sort((a, b) => b[0] - a[0]);
+  const any = find.season || find.occ || find.mood || find.power;
+  return `<div class="panel">
+    <div class="q"><span>SEASON</span>${chips('season', SEASONS, find.season)}</div>
+    <div class="q"><span>OCCASION</span>${chips('occ', OCC, find.occ)}</div>
+    <div class="q"><span>MOOD</span>${chips('mood', MOODS, find.mood)}</div>
+    <div class="q"><span>STRENGTH</span>${chips('power', POWER, find.power)}</div>
+    <div class="q"><span>NEVER</span><div class="chips">${['sweet','oud','smoky','leather','floral','aquatic','spicy','fruity'].map(a => `<button class="chip no ${find.avoid.includes(a) ? 'on' : ''}" data-avoid="${a}" aria-pressed="${find.avoid.includes(a)}">${ACC[a][0]}</button>`).join('')}</div></div>
+  </div>
+  <h2>${any ? 'Wear these' : 'Pick something above'}</h2>
+  <div class="row" style="margin-bottom:20px"><button class="btn" data-copy="find">Copy link to this search</button></div>
+  ${any ? grid(list.slice(0, shown).map(([s, p], i) => card(p, Math.round(s * 100) + '% fit', i < 6 || s > .7 ? reason(p) : p.blurb))) + moreBtn(list.length) : ''}
+  ${any && !list.length ? '<div class="empty">Everything is excluded. Remove one of the NEVER filters.</div>' : ''}`;
+}
 
-                // --- DIOR ---
-                {
-                    name: "Bois d'Argent",
-                    brand: "Dior",
-                    image: "",
-                    tags: ["autumn", "office", "date", "woody"],
-                    type: "Woody Chypre",
-                    description: "Iris, myrrh, and honey. Mysterious and ethereal."
-                },
-                {
-                    name: "Dior Homme (2020)",
-                    brand: "Dior",
-                    image: "",
-                    tags: ["office", "daily", "woody"],
-                    type: "Woody",
-                    description: "Iso E Super, cedar, and bergamot. Modern and woody."
-                },
-                {
-                    name: "Dior Homme Original",
-                    brand: "Dior",
-                    image: "",
-                    tags: ["date", "office", "winter", "sweet"],
-                    type: "Woody Floral",
-                    description: "Iris, cardamom, and cocoa. Powdery and romantic."
-                },
-                {
-                    name: "Dior Homme Cologne",
-                    brand: "Dior",
-                    image: "",
-                    tags: ["summer", "fresh", "gym", "daily"],
-                    type: "Citrus Aromatic",
-                    description: "Bergamot blossom and musk. Like a crisp white shirt."
-                },
-                {
-                    name: "Dior Homme Intense",
-                    brand: "Dior",
-                    image: "",
-                    tags: ["winter", "date", "sweet"],
-                    type: "Woody Floral",
-                    description: "Iris, pear, and ambrette. Lipsticky, chocolatey, and sexy."
-                },
-                {
-                    name: "Dior Homme Sport",
-                    brand: "Dior",
-                    image: "",
-                    tags: ["summer", "sport", "gym", "fresh"],
-                    type: "Woody Aromatic",
-                    description: "Lemon, pink pepper, and woods. Sharp and energetic."
-                },
-                {
-                    name: "Fève Délicieuse",
-                    brand: "Dior",
-                    image: "",
-                    tags: ["winter", "sweet", "date"],
-                    type: "Oriental Vanilla",
-                    description: "Tonka bean, caramel, and cherry. Pure gourmand luxury."
-                },
-                {
-                    name: "Gris Dior",
-                    brand: "Dior",
-                    image: "",
-                    tags: ["spring", "autumn", "office", "date"],
-                    type: "Floral Chypre",
-                    description: "Rose, oakmoss, and patchouli. Grey, melancholy, and beautiful."
-                },
-                {
-                    name: "Oud Ispahan",
-                    brand: "Dior",
-                    image: "",
-                    tags: ["winter", "date", "dark"],
-                    type: "Oriental Floral",
-                    description: "Oud, rose, and labdanum. Barnyard funk and classy rose."
-                },
-                {
-                    name: "Sauvage EDT",
-                    brand: "Dior",
-                    image: "",
-                    tags: ["summer", "spring", "daily", "party"],
-                    type: "Aromatic Fougere",
-                    description: "Bergamot, pepper, and ambroxan. Loud and mass appealing."
-                },
-                {
-                    name: "Tobacolor",
-                    brand: "Dior",
-                    image: "",
-                    tags: ["winter", "sweet", "dark"],
-                    type: "Oriental",
-                    description: "Honey, tobacco, and plum. Sticky sweet hookah tobacco."
-                },
-                {
-                    name: "Vanilla Diorama",
-                    brand: "Dior",
-                    image: "",
-                    tags: ["winter", "sweet", "date"],
-                    type: "Oriental Vanilla",
-                    description: "Rum, orange, and vanilla. Boozy and warm."
-                },
+/* ---------- pickers ---------- */
+function picker(id, placeholder) {
+  return `<input class="field" id="${id}" data-picker type="search" placeholder="${placeholder}" autocomplete="off" aria-label="${placeholder}"><div class="hits" id="${id}-hits"></div>`;
+}
+function hits(q, exclude) {
+  const words = fold(q).split(/\s+/).filter(Boolean);
+  if (!words.length) return '';
+  const found = DB.filter(p => !exclude.includes(p.name) && words.every(w => fold(p.name + ' ' + p.brand).includes(w))).slice(0, 8);
+  return found.map(p => `<button data-pick="${p.id}">${esc(p.name)} <span class="small">· ${esc(p.brand)}</span></button>`).join('') || '<button disabled>Not in the collection yet</button>';
+}
 
-                // --- DOLCE & GABBANA ---
-                {
-                    name: "Light Blue Eau Intense",
-                    brand: "Dolce & Gabbana",
-                    image: "",
-                    tags: ["summer", "fresh", "sport", "daily"],
-                    type: "Aquatic",
-                    description: "Grapefruit, sea water, and musk. Salty and extremely long-lasting."
-                },
-                {
-                    name: "The One for Men EDP",
-                    brand: "Dolce & Gabbana",
-                    image: "",
-                    tags: ["autumn", "winter", "date", "daily"],
-                    type: "Amber Spicy",
-                    description: "Amber, ginger, and tobacco. Cozy, romantic, and masculine."
-                },
+/* ---------- more like this ---------- */
+function viewLike() {
+  const base = likes.map(n => BY.get(n));
+  const houses = base.map(p => p.brand);
+  const list = base.length ? DB.filter(p => !likes.includes(p.name) && !shelf.own.includes(p.name) && !(likeOtherHouse && houses.includes(p.brand)))
+    .map(p => { const s = base.map(b => similar(b, p)); const best = Math.max(...s); return [.5 * avg(s) + .5 * best, p, base[s.indexOf(best)]]; })
+    .sort((a, b) => b[0] - a[0]) : [];
+  return `<div class="panel">
+    ${picker('like-q', 'Type a bottle you love (up to 5)')}
+    <div class="picked">${base.map(p => `<button class="chip on" data-unlike="${p.id}" aria-label="Remove ${esc(p.name)}">${esc(p.name)} ✕</button>`).join('')}</div>
+    <div class="row" style="margin-top:14px">
+      ${shelf.own.length ? '<button class="btn" data-fromshelf>Use my shelf</button>' : ''}
+      <label class="small"><input type="checkbox" id="other" ${likeOtherHouse ? 'checked' : ''}> Only other brands</label>
+    </div>
+  </div>
+  ${base.length ? '<h2>Try next</h2>' + grid(list.slice(0, shown).map(([s, p, from]) => {
+      const n = shared(from, p).slice(0, 3);
+      return card(p, Math.round(s * 100) + '% close', n.length ? `Shares ${n.join(', ')} with ${from.name}.` : `Same character as ${from.name}, built from different notes.`);
+    })) + moreBtn(list.length) : '<h2>Or start from one of these</h2><div class="chips">' + ['Creed Aventus','Sauvage EDT','Bleu de Chanel EDP','Baccarat Rouge 540 EDP','Tobacco Vanille','Terre d\'Hermès EDT','Layton','Oud Wood'].filter(n => BY.has(n)).map(n => `<button class="chip" data-pick="${BY.get(n).id}">${esc(n)}</button>`).join('') + '</div>'}`;
+}
 
-                // --- EX NIHILO ---
-                {
-                    name: "Blue Talisman",
-                    brand: "Ex Nihilo",
-                    image: "",
-                    tags: ["summer", "fresh", "daily"],
-                    type: "Woody Fruity",
-                    description: "Pear, ginger, and musk. A modern, geometric blue scent."
-                },
-                {
-                    name: "Fleur Narcotique",
-                    brand: "Ex Nihilo",
-                    image: "",
-                    tags: ["spring", "fresh", "daily"],
-                    type: "Floral Fruity",
-                    description: "Lychee, peony, and orange blossom. Airy and addictive."
-                },
-                {
-                    name: "The Hedonist",
-                    brand: "Ex Nihilo",
-                    image: "",
-                    tags: ["spring", "summer", "office"],
-                    type: "Woody Aromatic",
-                    description: "Ginger, akigalawood, and cedar. Sharp and vibrating."
-                },
+/* ---------- shelf ---------- */
+const fit = (p, s, o) => (p.season[s] + p.occ[o]) / 2;
+function viewShelf() {
+  const own = shelf.own.map(n => BY.get(n)), want = shelf.want.map(n => BY.get(n));
+  let html = `<div class="panel">${picker('shelf-q', 'Add a bottle you own')}</div>`;
+  if (!own.length) html += '<h2>Your shelf is empty</h2><div class="empty">Add the bottles you own. You will see which season and occasion you are covered for, and which one bottle would fill the biggest gap.</div>';
+  else {
+    const best = {};
+    for (const s in SEASONS) for (const o in OCC) best[s + o] = own.map(p => [fit(p, s, o), p]).sort((a, b) => b[0] - a[0])[0];
+    const colour = v => v >= .68 ? '#5BE3A8' : v >= .52 ? '#FFCF33' : '#FF9A90';
+    html += `<h2>Coverage</h2><div class="scroll"><table><tr><th></th>${Object.values(OCC).map(v => `<th>${v}</th>`).join('')}</tr>
+      ${Object.entries(SEASONS).map(([s, sn]) => `<tr><th>${sn}</th>${Object.keys(OCC).map(o => { const [v, p] = best[s + o]; return `<td><button style="--c:${colour(v)}" data-open="${p.id}">${v >= .52 ? esc(p.name) : 'Gap'}</button></td>`; }).join('')}</tr>`).join('')}</table></div>
+      <div class="key"><span><i style="--c:#5BE3A8"></i>Covered</span><span><i style="--c:#FFCF33"></i>Passable</span><span><i style="--c:#FF9A90"></i>Gap</span></div>`;
+    const next = DB.filter(p => !shelf.own.includes(p.name)).map(p => {
+      let gain = 0; const fills = [];
+      for (const s in SEASONS) for (const o in OCC) { const d = fit(p, s, o) - best[s + o][0]; if (d > 0) { gain += d; fills.push([d, SEASONS[s].toLowerCase() + ' ' + OCC[o].toLowerCase()]); } }
+      const close = Math.max(...own.map(b => similar(b, p)));
+      const wanted = shelf.want.includes(p.name);
+      return { p, gain: gain * (1.3 - close) * (wanted ? 1.15 : 1), fills: fills.sort((a, b) => b[0] - a[0]).slice(0, 3).map(f => f[1]) };
+    }).filter(x => x.fills.length).sort((a, b) => b.gain - a.gain).slice(0, 3);
+    if (next.length) html += '<h2>Buy next</h2>' + grid(next.map((x, i) => card(x.p, '#' + (i + 1), 'Improves ' + x.fills.join(', ') + '.')));
+    let twin = null;
+    own.forEach((a, i) => own.slice(i + 1).forEach(b => { const s = similar(a, b); if (s > .7 && (!twin || s > twin[0])) twin = [s, a, b]; }));
+    if (twin) html += `<p class="why" style="margin-top:24px">${esc(twin[1].name)} and ${esc(twin[2].name)} are ${Math.round(twin[0] * 100)}% alike, so they cover much the same ground.</p>`;
+    html += `<h2>Owned (${own.length})</h2>` + grid(own.map(p => card(p)));
+  }
+  if (want.length) html += `<h2>Wanted (${want.length})</h2>` + grid(want.map(p => card(p)));
+  return html;
+}
 
-                // --- FREDERIC MALLE ---
-                {
-                    name: "French Lover",
-                    brand: "Frederic Malle",
-                    image: "",
-                    tags: ["autumn", "office", "green"],
-                    type: "Woody Aromatic",
-                    description: "Angelica, cedar, and vetiver. Dry, green, and sophisticated."
-                },
-                {
-                    name: "Portrait of a Lady",
-                    brand: "Frederic Malle",
-                    image: "",
-                    tags: ["winter", "date", "dark", "floral"],
-                    type: "Oriental Floral",
-                    description: "Massive dose of rose and patchouli. Dark, gothic masterpiece."
-                },
+/* ---------- browse ---------- */
+function browseList() {
+  const words = fold(browse.q).split(/\s+/).filter(Boolean);
+  const list = DB.filter(p => words.every(w => p.hay.includes(w)) && (!browse.brand || p.brand === browse.brand) &&
+    (!browse.accord || (p.mix[browse.accord] || 0) > .15) && (!browse.season || p.season[browse.season] >= .65));
+  const by = { brand: (a, b) => a.brand.localeCompare(b.brand) || a.name.localeCompare(b.name), name: (a, b) => a.name.localeCompare(b.name),
+    loud: (a, b) => b.power - a.power, quiet: (a, b) => a.power - b.power };
+  return list.sort(by[browse.sort]);
+}
+function browseResults() {
+  const list = browseList();
+  return `<p class="small" style="margin:18px 0">${list.length} fragrances</p>` + (grid(list.slice(0, shown).map(p => card(p))) || '<div class="empty">Nothing matches. Try one note, like “vetiver”.</div>') + moreBtn(list.length);
+}
+function viewBrowse() {
+  const sel = (k, label, opts) => `<select class="field" data-browse="${k}" aria-label="${label}">${opts.map(([v, t]) => `<option value="${esc(v)}" ${browse[k] === v ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select>`;
+  return `<div class="row">
+    <input class="field" id="q" type="search" placeholder="Name, brand or note" aria-label="Search" value="${esc(browse.q)}">
+    ${sel('accord', 'Accord', [['', 'Any accord'], ...Object.entries(ACC).map(([k, v]) => [k, v[0]])])}
+    ${sel('season', 'Season', [['', 'Any season'], ...Object.entries(SEASONS)])}
+    ${sel('brand', 'Brand', [['', 'Any brand'], ...BRANDS.map(b => [b, b])])}
+    ${sel('sort', 'Sort', [['brand', 'By brand'], ['name', 'By name'], ['loud', 'Strongest first'], ['quiet', 'Lightest first']])}
+  </div><div id="results">${browseResults()}</div>`;
+}
 
-                // --- GIVENCHY ---
-                {
-                    name: "Play Intense",
-                    brand: "Givenchy",
-                    image: "",
-                    tags: ["winter", "sweet", "club"],
-                    type: "Oriental Fougere",
-                    description: "Coffee, amyris wood, and pink pepper. Sweet and playful."
-                },
+/* ---------- detail and compare ---------- */
+const dlg = $('#dlg');
+const meters = (labels, vals) => Object.entries(labels).map(([k, v]) => `<div class="meter"><span>${v}</span><b style="--v:${Math.round(vals[k] * 100)}%" role="img" aria-label="${Math.round(vals[k] * 100)}%"></b></div>`).join('');
+const dTop = t => `<div class="d-top"><span>${t}</span><button class="btn" data-close>Close</button></div>`;
+const legend = p => `<div class="legend">${top(p).map(([a, v]) => `<span><i style="${style(a)}"></i>${ACC[a][0]} ${Math.round(v * 100)}%</span>`).join('')}</div>`;
 
-                // --- GUCCI ---
-                {
-                    name: "Gucci by Gucci Pour Homme",
-                    brand: "Gucci",
-                    image: "",
-                    tags: ["autumn", "office", "date"],
-                    type: "Chypre Woody",
-                    description: "Cypress, violet, and tobacco. Elegant and understated."
-                },
-                {
-                    name: "Gucci Pour Homme II",
-                    brand: "Gucci",
-                    image: "",
-                    tags: ["spring", "office", "daily"],
-                    type: "Woody Spicy",
-                    description: "Tea, cinnamon, and violet leaf. The ultimate calming tea scent."
-                },
+function openDetail(id) {
+  const p = BYID.get(id); if (!p) return;
+  picked = id;
+  const sim = DB.filter(x => x !== p).map(x => [similar(p, x), x]).sort((a, b) => b[0] - a[0]).slice(0, 5);
+  dlg.innerHTML = dTop('BOTTLE') + `<div class="d-body">
+    <div><div class="brand">${esc(p.brand)}</div><h2>${esc(p.name)}</h2><p>${esc(p.blurb)}</p></div>
+    <div>${mixBar(p)}${legend(p)}</div>
+    <div><h4>NOTES, STRONGEST FIRST</h4><div class="chips">${p.notes.map(n => `<button class="chip" data-note="${esc(n)}">${esc(n)}</button>`).join('')}</div></div>
+    <div class="two"><div><h4>SEASON</h4>${meters(SEASONS, p.season)}</div><div><h4>OCCASION</h4>${meters(OCC, p.occ)}</div></div>
+    <div class="small"><b>Projection:</b> ${'■'.repeat(p.power)}${'□'.repeat(5 - p.power)}</div>
+    <div class="acts">${shelfBtns(p)}<button class="btn primary" data-likethis="${p.id}">More like this</button><button class="btn" data-copy="p">Copy link</button></div>
+    <div><h4>CLOSEST IN THE COLLECTION</h4>${sim.map(([s, x]) => `<div class="sim"><button data-open="${x.id}"><b>${esc(x.name)}</b><br><span class="small">${esc(x.brand)} · ${Math.round(s * 100)}% close</span></button><button class="btn" data-compare="${x.id}">Compare</button></div>`).join('')}</div>
+  </div>`;
+  if (!dlg.open) dlg.showModal();
+  dlg.scrollTop = 0;
+}
+function openCompare(a, b) {
+  const col = (p, other) => `<div><div class="brand">${esc(p.brand)}</div><h3><button class="btn" data-open="${p.id}">${esc(p.name)}</button></h3>
+    <div style="margin:12px 0">${mixBar(p)}${legend(p)}</div>
+    <div class="chips" style="margin-bottom:14px">${p.notes.map(n => `<span class="chip ${other.notes.includes(n) ? 'shared' : ''}">${esc(n)}</span>`).join('')}</div>
+    <h4>SEASON</h4>${meters(SEASONS, p.season)}<h4 style="margin-top:12px">OCCASION</h4>${meters(OCC, p.occ)}
+    <p class="small" style="margin:10px 0"><b>Projection:</b> ${'■'.repeat(p.power)}${'□'.repeat(5 - p.power)}</p>
+    <div class="acts">${shelfBtns(p)}</div></div>`;
+  picked = a.id;
+  dlg.innerHTML = dTop('COMPARE') + `<div class="d-body"><p><b>${Math.round(similar(a, b) * 100)}% close.</b> Notes in green are in both.</p><div class="two">${col(a, b)}${col(b, a)}</div></div>`;
+  dlg.scrollTop = 0;
+}
 
-                // --- GUERLAIN ---
-                {
-                    name: "Ambre Narguilé",
-                    brand: "Hermès", // Technically Hermessence line
-                    image: "",
-                    tags: ["winter", "sweet", "gourmand"],
-                    type: "Oriental Spicy",
-                    description: "Honey, cinnamon, and caramel. Warm apple pie."
-                },
-                {
-                    name: "Cherry Oud",
-                    brand: "Guerlain",
-                    image: "",
-                    tags: ["winter", "date", "dark"],
-                    type: "Fruity Oud",
-                    description: "Dark cherry and leather oud. Mysterious and fruity."
-                },
-                {
-                    name: "Cuir Béluga",
-                    brand: "Guerlain",
-                    image: "",
-                    tags: ["winter", "date", "sweet"],
-                    type: "Leather",
-                    description: "White suede and vanilla. Extremely smooth and luxurious."
-                },
-                {
-                    name: "Fève Gourmande",
-                    brand: "Guerlain",
-                    image: "",
-                    tags: ["winter", "sweet", "gourmand"],
-                    type: "Gourmand",
-                    description: "Cocoa, rose, and smoke. Like a chocolate dessert."
-                },
-                {
-                    name: "L'Homme Idéal EDT",
-                    brand: "Guerlain",
-                    image: "",
-                    tags: ["autumn", "office", "sweet"],
-                    type: "Woody Aromatic",
-                    description: "Almond and amaretto. Nutty and masculine."
-                },
-                {
-                    name: "L'Instant de Guerlain",
-                    brand: "Guerlain",
-                    image: "",
-                    tags: ["autumn", "date", "office"],
-                    type: "Woody Spicy",
-                    description: "Cocoa, patchouli, and star anise. Classy gentlemen's scent."
-                },
-                {
-                    name: "Spiritueuse Double Vanille",
-                    brand: "Guerlain",
-                    image: "",
-                    tags: ["winter", "sweet", "date"],
-                    type: "Oriental Vanilla",
-                    description: "Boozy vanilla and incense. The gold standard of vanilla."
-                },
-                {
-                    name: "Tobacco Honey",
-                    brand: "Guerlain",
-                    image: "",
-                    tags: ["winter", "sweet", "dark"],
-                    type: "Woody Oriental",
-                    description: "Raw honey and dry tobacco. Very powerful."
-                },
-                {
-                    name: "Tonka Impériale",
-                    brand: "Guerlain",
-                    image: "",
-                    tags: ["winter", "sweet", "date"],
-                    type: "Oriental Woody",
-                    description: "Almond, tonka, and tobacco. Rich and nutty."
-                },
+/* ---------- render and events ---------- */
+const VIEWS = { find: viewFind, like: viewLike, shelf: viewShelf, browse: viewBrowse };
+function render() {
+  $('#view').innerHTML = VIEWS[tab]();
+  $('#shelfN').textContent = shelf.own.length || '';
+  document.querySelectorAll('#tabs a').forEach(a => a.dataset.tab === tab ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'));
+}
+let toastT;
+function toast(msg) { const t = $('#toast'); t.textContent = msg; t.className = 'show'; clearTimeout(toastT); toastT = setTimeout(() => t.className = '', 1800); }
 
-                // --- HERMES ---
-                {
-                    name: "Eau des Merveilles",
-                    brand: "Hermès",
-                    image: "",
-                    tags: ["autumn", "daily", "fresh"],
-                    type: "Woody Oriental",
-                    description: "Orange, amber, and woods. Sparkly and unique."
-                },
-                {
-                    name: "Eau des Merveilles Bleue",
-                    brand: "Hermès",
-                    image: "",
-                    tags: ["summer", "fresh", "daily"],
-                    type: "Aquatic",
-                    description: "Sea notes and patchouli. Mineral and oceanic."
-                },
-                {
-                    name: "Terre d'Hermès EDT",
-                    brand: "Hermès",
-                    image: "",
-                    tags: ["autumn", "office", "daily", "spring"],
-                    type: "Woody Chypre",
-                    description: "Orange, flint, and vetiver. Earthy and professional."
-                },
-                {
-                    name: "Terre d'Hermès Parfum",
-                    brand: "Hermès",
-                    image: "",
-                    tags: ["autumn", "office", "daily"],
-                    type: "Woody Chypre",
-                    description: "Smoother, richer version of the original. More oakmoss."
-                },
-                {
-                    name: "Terre d'Hermès Eau Givrée",
-                    brand: "Hermès",
-                    image: "",
-                    tags: ["summer", "fresh", "gym"],
-                    type: "Citrus Aromatic",
-                    description: "Citron, juniper berry, and pepper. Icy cold earth."
-                },
-                {
-                    name: "Un Jardin Sur Le Nil",
-                    brand: "Hermès",
-                    image: "",
-                    tags: ["summer", "fresh", "daily"],
-                    type: "Floral Fruity",
-                    description: "Green mango, lotus, and tomato leaf. A garden by the river."
-                },
-                {
-                    name: "Voyage d'Hermès EDT",
-                    brand: "Hermès",
-                    image: "",
-                    tags: ["spring", "office", "fresh"],
-                    type: "Woody Floral",
-                    description: "Cardamom, lemon, and spices. Airy and gin-like."
-                },
-                {
-                    name: "Voyage d'Hermès Parfum",
-                    brand: "Hermès",
-                    image: "",
-                    tags: ["autumn", "office", "date"],
-                    type: "Woody Floral",
-                    description: "More amber and woods than the EDT. Warmer and denser."
-                },
+function route() {
+  const [name, arg] = location.hash.slice(1).split('/');
+  if (name === 'p' && BYID.has(arg)) { render(); openDetail(arg); return; }
+  tab = VIEWS[name] ? name : 'find';
+  if (tab === 'find' && arg) {
+    const [s, o, m, pw, av] = arg.split('.');
+    Object.assign(find, { season: SEASONS[s] ? s : '', occ: OCC[o] ? o : '', mood: MOODS[m] ? m : '', power: POWER[pw] ? pw : '', avoid: (av || '').split('-').filter(a => ACC[a]) });
+  }
+  shown = 12;
+  if (dlg.open) dlg.close();
+  render();
+}
+function pick(p) {
+  if (tab === 'shelf') { if (!shelf.own.includes(p.name)) toggle('own', p); $('#shelf-q').focus(); return; }
+  if (likes.includes(p.name)) return;
+  if (likes.length >= 5) return toast('Five is the limit. Remove one first.');
+  likes.push(p.name); shown = 12; render();
+}
+function toggle(kind, p) {
+  const list = shelf[kind], i = list.indexOf(p.name);
+  if (i >= 0) list.splice(i, 1);
+  else { list.push(p.name); if (kind === 'own') shelf.want = shelf.want.filter(n => n !== p.name); }
+  store.set('scentAlgoShelf', shelf);
+  toast(i >= 0 ? 'Removed' : kind === 'own' ? 'Added to your shelf' : 'Added to wanted');
+  // redraw without losing the place in an open dialog
+  const y = dlg.scrollTop;
+  dlg.querySelectorAll(`[data-shelf][data-id="${p.id}"]`).forEach(b => { const box = document.createElement('div'); box.innerHTML = shelfBtns(p); b.replaceWith(box.querySelector(`[data-shelf="${b.dataset.shelf}"]`)); });
+  dlg.scrollTop = y;
+  render();
+}
+function copy(text) {
+  (navigator.clipboard ? navigator.clipboard.writeText(text) : Promise.reject()).then(() => toast('Link copied'), () => prompt('Copy this link', text));
+}
 
-                // --- INITIO ---
-                {
-                    name: "Absolute Aphrodisiac",
-                    brand: "Initio",
-                    image: "",
-                    tags: ["winter", "date", "sweet", "sexy"],
-                    type: "Oriental Spicy",
-                    description: "Vanilla, amber, and musk. Animalic and seductive."
-                },
-                {
-                    name: "Musk Therapy",
-                    brand: "Initio",
-                    image: "",
-                    tags: ["spring", "fresh", "daily", "clean"],
-                    type: "Woody Floral",
-                    description: "Blackcurrant, white sandalwood, and musk. Pure therapy."
-                },
-                {
-                    name: "Narcotic Delight",
-                    brand: "Initio",
-                    image: "",
-                    tags: ["winter", "date", "sweet", "club"],
-                    type: "Oriental Vanilla",
-                    description: "Cherry, cognac, and vanilla. Intoxicating and sweet."
-                },
-                {
-                    name: "Oud for Greatness",
-                    brand: "Initio",
-                    image: "",
-                    tags: ["winter", "dark", "date", "woody"],
-                    type: "Woody Spicy",
-                    description: "Natural oud, saffron, and nutmeg. Bold and spiritual."
-                },
-                {
-                    name: "Paragon",
-                    brand: "Initio",
-                    image: "",
-                    tags: ["autumn", "daily", "office", "woody"],
-                    type: "Woody Spicy",
-                    description: "Palo santo, sage, and lavender. Calming and meditative."
-                },
-                {
-                    name: "Rehab",
-                    brand: "Initio",
-                    image: "",
-                    tags: ["spring", "daily", "office", "sweet"],
-                    type: "Woody Aromatic",
-                    description: "Lavender, tobacco, and vanilla. Creamy and smooth."
-                },
-                {
-                    name: "Side Effect",
-                    brand: "Initio",
-                    image: "",
-                    tags: ["winter", "date", "sweet", "club"],
-                    type: "Oriental",
-                    description: "Rum, tobacco, and cinnamon. Boozy and addictive."
-                },
-
-                // --- JEAN PAUL GAULTIER ---
-                {
-                    name: "Le Male Le Parfum",
-                    brand: "JPG",
-                    image: "",
-                    tags: ["winter", "date", "sweet"],
-                    type: "Oriental",
-                    description: "Cardamom, lavender, and vanilla. The Captain's scent."
-                },
-                {
-                    name: "Le Beau Le Parfum",
-                    brand: "JPG",
-                    image: "",
-                    tags: ["summer", "sweet", "club"],
-                    type: "Woody Amber",
-                    description: "Coconut, pineapple, and tonka. Intense tropical vibes."
-                },
-                {
-                    name: "Le Beau Paradise Garden",
-                    brand: "JPG",
-                    image: "",
-                    tags: ["summer", "fresh", "green"],
-                    type: "Aquatic Green",
-                    description: "Coconut water, fig, and salt. Green and watery."
-                },
-
-                // --- JO MALONE ---
-                {
-                    name: "Myrrh & Tonka",
-                    brand: "Jo Malone",
-                    image: "",
-                    tags: ["winter", "autumn", "sweet"],
-                    type: "Oriental",
-                    description: "Lavender, myrrh, and almond. Warm and resinous."
-                },
-                {
-                    name: "Oud & Bergamot",
-                    brand: "Jo Malone",
-                    image: "",
-                    tags: ["autumn", "office", "woody"],
-                    type: "Oriental",
-                    description: "Crisp bergamot and dry oud. Clean and mysterious."
-                },
-                {
-                    name: "Wood Sage & Sea Salt",
-                    brand: "Jo Malone",
-                    image: "",
-                    tags: ["summer", "spring", "daily", "fresh"],
-                    type: "Aromatic",
-                    description: "Sea salt, sage, and grapefruit. breezy coastal air."
-                },
-
-                // --- KILIAN ---
-                {
-                    name: "Angels' Share",
-                    brand: "Kilian",
-                    image: "",
-                    tags: ["winter", "date", "sweet", "gourmand"],
-                    type: "Oriental Vanilla",
-                    description: "Cognac, cinnamon, and praline. Boozy apple pie."
-                },
-                {
-                    name: "Angels' Share on the Rocks",
-                    brand: "Kilian",
-                    image: "",
-                    tags: ["winter", "date", "fresh"],
-                    type: "Oriental",
-                    description: "A fresher, lighter take on the original boozy DNA."
-                },
-                {
-                    name: "Back to Black",
-                    brand: "Kilian",
-                    image: "",
-                    tags: ["winter", "date", "sweet", "dark"],
-                    type: "Oriental Woody",
-                    description: "Honey, tobacco, and cherry. Powdery aphrodisiac."
-                },
-                {
-                    name: "Black Phantom",
-                    brand: "Kilian",
-                    image: "",
-                    tags: ["winter", "gourmand", "dark"],
-                    type: "Oriental Vanilla",
-                    description: "Coffee, rum, and chocolate. A pirate ship dessert."
-                },
-                {
-                    name: "Moonlight in Heaven",
-                    brand: "Kilian",
-                    image: "",
-                    tags: ["summer", "date", "sweet"],
-                    type: "Aromatic",
-                    description: "Mango, coconut, and rice. Creamy tropical night."
-                },
-                {
-                    name: "Smoking Hot",
-                    brand: "Kilian",
-                    image: "",
-                    tags: ["winter", "date", "sweet"],
-                    type: "Oriental Spicy",
-                    description: "Apple hookah tobacco. Smoky and sweet."
-                },
-                {
-                    name: "Straight to Heaven",
-                    brand: "Kilian",
-                    image: "",
-                    tags: ["autumn", "date", "woody"],
-                    type: "Woody Spicy",
-                    description: "Rum, cedar, and dried fruits. Dry and boozy."
-                },
-
-                // --- LOUIS VUITTON ---
-                {
-                    name: "Afternoon Swim",
-                    brand: "Louis Vuitton",
-                    image: "",
-                    tags: ["summer", "fresh", "daily"],
-                    type: "Citrus",
-                    description: "Mandarin orange explosion. Pure Vitamin C."
-                },
-                {
-                    name: "California Dream",
-                    brand: "Louis Vuitton",
-                    image: "",
-                    tags: ["summer", "fresh", "daily"],
-                    type: "Citrus",
-                    description: "Mandarin, musk, and pear. A sunset in a bottle."
-                },
-                {
-                    name: "Imagination",
-                    brand: "Louis Vuitton",
-                    image: "",
-                    tags: ["spring", "summer", "daily", "office"],
-                    type: "Citrus Aromatic",
-                    description: "Ambroxan, chinese black tea, and citron. Clean luxury."
-                },
-                {
-                    name: "L'Immensité",
-                    brand: "Louis Vuitton",
-                    image: "",
-                    tags: ["spring", "summer", "office", "fresh"],
-                    type: "Spicy Amber",
-                    description: "Grapefruit, ginger, and amber. Sharp and masculine."
-                },
-                {
-                    name: "Ombre Nomade",
-                    brand: "Louis Vuitton",
-                    image: "",
-                    tags: ["winter", "dark", "date", "oud"],
-                    type: "Oriental Woody",
-                    description: "Oud, raspberry, and benzoin. Dark, smoky, and eternal."
-                },
-                {
-                    name: "On The Beach",
-                    brand: "Louis Vuitton",
-                    image: "",
-                    tags: ["summer", "fresh", "daily"],
-                    type: "Citrus Aromatic",
-                    description: "Yuzu, neroli, and sand. Bright and sandy."
-                },
-                {
-                    name: "Pacific Chill",
-                    brand: "Louis Vuitton",
-                    image: "",
-                    tags: ["summer", "fresh", "sweet"],
-                    type: "Aromatic Fruity",
-                    description: "Blackcurrant, mint, and lemon. Like a detox smoothie."
-                },
-                {
-                    name: "Symphony",
-                    brand: "Louis Vuitton",
-                    image: "",
-                    tags: ["summer", "fresh", "sweet"],
-                    type: "Citrus",
-                    description: "Grapefruit and ginger zest. Sparkly and high-end."
-                },
-
-                // --- MAISON CRIVELLI ---
-                {
-                    name: "Ambre Chromatique",
-                    brand: "Maison Crivelli",
-                    image: "",
-                    tags: ["autumn", "winter", "incense"],
-                    type: "Amber Floral",
-                    description: "Incense, pink pepper, and amber. Dry and resinous."
-                },
-                {
-                    name: "Oud Maracujá",
-                    brand: "Maison Crivelli",
-                    image: "",
-                    tags: ["winter", "fruit", "oud", "dark"],
-                    type: "Leather Fruity",
-                    description: "Passionfruit and oud leather. Exotic and smoky."
-                },
-
-                // --- MAISON FRANCIS KURKDJIAN ---
-                {
-                    name: "Baccarat Rouge 540 EDP",
-                    brand: "MFK",
-                    image: "",
-                    tags: ["winter", "date", "sweet", "daily"],
-                    type: "Oriental Floral",
-                    description: "Saffron, amberwood, and burnt sugar. Airy and sweet."
-                },
-                {
-                    name: "Gentle Fluidity Silver",
-                    brand: "MFK",
-                    image: "",
-                    tags: ["spring", "office", "fresh", "gym"],
-                    type: "Aromatic",
-                    description: "Juniper berries, nutmeg, and gin. Metallic and crisp."
-                },
-                {
-                    name: "Grand Soir",
-                    brand: "MFK",
-                    image: "",
-                    tags: ["winter", "date", "sweet"],
-                    type: "Amber",
-                    description: "Amber, vanilla, and tonka. Golden Paris night."
-                },
-                {
-                    name: "Oud Satin Mood",
-                    brand: "MFK",
-                    image: "",
-                    tags: ["winter", "date", "sweet", "rose"],
-                    type: "Oriental Woody",
-                    description: "Violet, rose, and vanilla oud. Smooth like satin fabric."
-                },
-
-                // --- MAISON MARGIELA ---
-                {
-                    name: "By the Fireplace",
-                    brand: "Replica",
-                    image: "",
-                    tags: ["winter", "cozy", "sweet"],
-                    type: "Woody",
-                    description: "Chestnut, vanilla, and burning wood. Literally a fireplace."
-                },
-                {
-                    name: "Jazz Club",
-                    brand: "Replica",
-                    image: "",
-                    tags: ["winter", "date", "boozy"],
-                    type: "Leather",
-                    description: "Rum, tobacco, and vanilla. A brooklyn jazz club."
-                },
-
-                // --- MANCERA ---
-                {
-                    name: "Cedrat Boise",
-                    brand: "Mancera",
-                    image: "",
-                    tags: ["spring", "summer", "daily", "office"],
-                    type: "Citrus Aromatic",
-                    description: "Lemon, blackcurrant, and leather. Versatile fruity wood."
-                },
-                {
-                    name: "French Riviera",
-                    brand: "Mancera",
-                    image: "",
-                    tags: ["summer", "fresh", "marine"],
-                    type: "Aquatic",
-                    description: "Sea salt, citrus, and pine. A coastal drive."
-                },
-
-                // --- MARC-ANTOINE BARROIS ---
-                {
-                    name: "Ganymede",
-                    brand: "Marc-Antoine Barrois",
-                    image: "",
-                    tags: ["autumn", "office", "fresh", "mineral"],
-                    type: "Woody Spicy",
-                    description: "Mineral notes, suede, and akigalawood. Metallic and alien."
-                },
-
-                // --- MEMO PARIS ---
-                {
-                    name: "African Leather",
-                    brand: "Memo Paris",
-                    image: "",
-                    tags: ["winter", "autumn", "spicy"],
-                    type: "Leather",
-                    description: "Cardamom, cumin, and leather. Spicy rather than leathery."
-                },
-                {
-                    name: "French Leather",
-                    brand: "Memo Paris",
-                    image: "",
-                    tags: ["autumn", "date", "rose"],
-                    type: "Leather",
-                    description: "Rose, lime, and suede. A soft handbag leather."
-                },
-
-                // --- MONTALE ---
-                {
-                    name: "Arabians Tonka",
-                    brand: "Montale",
-                    image: "",
-                    tags: ["winter", "sweet", "club", "beast"],
-                    type: "Oriental Woody",
-                    description: "Sugar, tonka, and oud. Massive projection and sweetness."
-                },
-
-                // --- NISHANE ---
-                {
-                    name: "Ani",
-                    brand: "Nishane",
-                    image: "",
-                    tags: ["winter", "sweet", "date"],
-                    type: "Oriental Floral",
-                    description: "Ginger, vanilla, and blackcurrant. Bright opening, creamy drydown."
-                },
-                {
-                    name: "Fan Your Flames",
-                    brand: "Nishane",
-                    image: "",
-                    tags: ["winter", "dark", "boozy"],
-                    type: "Gourmand",
-                    description: "Coconut, rum, and tobacco. Tropical night out."
-                },
-                {
-                    name: "Hacivat",
-                    brand: "Nishane",
-                    image: "",
-                    tags: ["summer", "spring", "daily", "office"],
-                    type: "Chypre",
-                    description: "Pineapple, grapefruit, and oakmoss. Woody and citrusy."
-                },
-
-                // --- PARFUMS DE MARLY ---
-                {
-                    name: "Althair",
-                    brand: "Parfums de Marly",
-                    image: "",
-                    tags: ["winter", "sweet", "date"],
-                    type: "Oriental Vanilla",
-                    description: "Bourbon vanilla, cinnamon, and praline. Sweet and airy."
-                },
-                {
-                    name: "Carlisle",
-                    brand: "Parfums de Marly",
-                    image: "",
-                    tags: ["winter", "dark", "date"],
-                    type: "Floral Fruity",
-                    description: "Nutmeg, apple, and patchouli. Dark and mysterious."
-                },
-                {
-                    name: "Greenley",
-                    brand: "Parfums de Marly",
-                    image: "",
-                    tags: ["spring", "summer", "fresh", "green"],
-                    type: "Citrus Aromatic",
-                    description: "Green apple, cashmere wood, and oakmoss. Crisp forest scent."
-                },
-                {
-                    name: "Haltane",
-                    brand: "Parfums de Marly",
-                    image: "",
-                    tags: ["winter", "office", "woody"],
-                    type: "Woody Aromatic",
-                    description: "Praline, oud, and saffron. Sweet and woody."
-                },
-                {
-                    name: "Herod",
-                    brand: "Parfums de Marly",
-                    image: "",
-                    tags: ["winter", "date", "sweet", "tobacco"],
-                    type: "Woody Spicy",
-                    description: "Tobacco leaf, vanilla, and cinnamon. Warm and cozy."
-                },
-                {
-                    name: "Layton",
-                    brand: "Parfums de Marly",
-                    image: "",
-                    tags: ["autumn", "date", "club", "daily"],
-                    type: "Oriental Floral",
-                    description: "Apple, vanilla, and cardamom. Mass appealing King."
-                },
-                {
-                    name: "Oajan",
-                    brand: "Parfums de Marly",
-                    image: "",
-                    tags: ["winter", "sweet", "gourmand"],
-                    type: "Oriental",
-                    description: "Honey, cinnamon, and amber. Pure apple pie."
-                },
-                {
-                    name: "Pegasus",
-                    brand: "Parfums de Marly",
-                    image: "",
-                    tags: ["spring", "office", "sweet"],
-                    type: "Oriental Fougere",
-                    description: "Metallic almond, vanilla, and lavender. Clean and powdery."
-                },
-                {
-                    name: "Pegasus Exclusif",
-                    brand: "Parfums de Marly",
-                    image: "",
-                    tags: ["winter", "dark", "woody"],
-                    type: "Oriental Woody",
-                    description: "Darker almond with oud and guaiac wood."
-                },
-                {
-                    name: "Percival",
-                    brand: "Parfums de Marly",
-                    image: "",
-                    tags: ["summer", "daily", "office", "fresh"],
-                    type: "Citrus Aromatic",
-                    description: "Lavender, mandarin, and musk. Blue shower gel luxury."
-                },
-                {
-                    name: "Sedley",
-                    brand: "Parfums de Marly",
-                    image: "",
-                    tags: ["summer", "fresh", "office"],
-                    type: "Woody Aromatic",
-                    description: "Mint, lemon, and rosemary. Like Sprite on ice."
-                },
-
-                // --- ROJA PARFUMS ---
-                {
-                    name: "Elysium Pour Homme",
-                    brand: "Roja Parfums",
-                    image: "",
-                    tags: ["summer", "office", "daily", "fresh"],
-                    type: "Aromatic Fougere",
-                    description: "Grapefruit, vetiver, and ambergris. Bright and uplifting."
-                },
-                {
-                    name: "Isola Blu",
-                    brand: "Roja Parfums",
-                    image: "",
-                    tags: ["summer", "fresh", "office", "luxury"],
-                    type: "Citrus Chypre",
-                    description: "Lime, lemon, and cut grass. Extremely high quality citrus."
-                },
-
-                // --- SOSPIRO ---
-                {
-                    name: "Vibrato",
-                    brand: "Sospiro",
-                    image: "",
-                    tags: ["summer", "fresh", "daily"],
-                    type: "Citrus Floral",
-                    description: "Zesty grapefruit and ginger with powdery musk. Beast mode freshie."
-                },
-
-                // --- TOM FORD ---
-                {
-                    name: "Black Orchid",
-                    brand: "Tom Ford",
-                    image: "",
-                    tags: ["winter", "dark", "date", "floral"],
-                    type: "Oriental Floral",
-                    description: "Truffle, orchid, and chocolate. Gothic and unisex."
-                },
-                {
-                    name: "Eau de Soleil Blanc",
-                    brand: "Tom Ford",
-                    image: "",
-                    tags: ["summer", "fresh", "daily"],
-                    type: "Floral Oriental",
-                    description: "Citrus, coconut, and pistachio. Lighter version of Soleil Blanc."
-                },
-                {
-                    name: "Grey Vetiver",
-                    brand: "Tom Ford",
-                    image: "",
-                    tags: ["office", "spring", "fresh", "clean"],
-                    type: "Woody Spicy",
-                    description: "Vetiver, grapefruit, and sage. The ultimate CEO scent."
-                },
-                {
-                    name: "Mandarino di Amalfi",
-                    brand: "Tom Ford",
-                    image: "",
-                    tags: ["summer", "fresh", "daily"],
-                    type: "Citrus Aromatic",
-                    description: "Lemon, grapefruit, and mint. Italian coast vibes."
-                },
-                {
-                    name: "Neroli Portofino",
-                    brand: "Tom Ford",
-                    image: "",
-                    tags: ["summer", "fresh", "clean"],
-                    type: "Citrus Aromatic",
-                    description: "Neroli, bergamot, and orange blossom. Crisp soapy water."
-                },
-                {
-                    name: "Noir de Noir",
-                    brand: "Tom Ford",
-                    image: "",
-                    tags: ["winter", "date", "dark", "rose"],
-                    type: "Chypre Floral",
-                    description: "Dark rose, truffle, and patchouli. Vampiric romance."
-                },
-                {
-                    name: "Noir Extreme",
-                    brand: "Tom Ford",
-                    image: "",
-                    tags: ["winter", "date", "sweet"],
-                    type: "Oriental Woody",
-                    description: "Kulfi dessert, cardamom, and vanilla. Tasty and seductive."
-                },
-                {
-                    name: "Oud Wood",
-                    brand: "Tom Ford",
-                    image: "",
-                    tags: ["autumn", "office", "date", "woody"],
-                    type: "Woody Spicy",
-                    description: "Rare oud, sandalwood, and cardamom. Smooth and classy."
-                },
-                {
-                    name: "Soleil Blanc",
-                    brand: "Tom Ford",
-                    image: "",
-                    tags: ["summer", "sweet", "daily"],
-                    type: "Floral Amber",
-                    description: "Coconut, tuberose, and ylang-ylang. Expensive sunscreen."
-                },
-                {
-                    name: "Tobacco Vanille",
-                    brand: "Tom Ford",
-                    image: "",
-                    tags: ["winter", "sweet", "dark"],
-                    type: "Oriental Spicy",
-                    description: "Tobacco leaf and vanilla. Rich, sweet, and powerful."
-                },
-                {
-                    name: "Tuscan Leather",
-                    brand: "Tom Ford",
-                    image: "",
-                    tags: ["winter", "dark", "badboy"],
-                    type: "Leather",
-                    description: "Leather, raspberry, and saffron. Smells like a brick of cash."
-                },
-
-                // --- VIKTOR&ROLF ---
-                {
-                    name: "Spicebomb",
-                    brand: "Viktor&Rolf",
-                    image: "",
-                    tags: ["winter", "autumn", "daily", "spicy"],
-                    type: "Woody Spicy",
-                    description: "Pepper, cinnamon, and tobacco. A grenade of spices."
-                },
-                {
-                    name: "Spicebomb Extreme",
-                    brand: "Viktor&Rolf",
-                    image: "",
-                    tags: ["winter", "date", "sweet"],
-                    type: "Oriental Spicy",
-                    description: "More tobacco and vanilla than the original. Cozy and warm."
-                },
-
-                // --- XERJOFF ---
-                {
-                    name: "40 Knots",
-                    brand: "Xerjoff",
-                    image: "",
-                    tags: ["summer", "marine", "salty"],
-                    type: "Aromatic Aquatic",
-                    description: "Salt, sea water, and woody notes. A yacht club scent."
-                },
-                {
-                    name: "Erba Pura",
-                    brand: "Xerjoff",
-                    image: "",
-                    tags: ["summer", "sweet", "party"],
-                    type: "Oriental",
-                    description: "Fruit basket explosion and white musk. Loud and sweet."
-                },
-                {
-                    name: "More Than Words",
-                    brand: "Xerjoff",
-                    image: "",
-                    tags: ["winter", "date", "rose"],
-                    type: "Oriental Woody",
-                    description: "Oud, fruit, and rose. Artistic and heavy."
-                },
-                {
-                    name: "Naxos",
-                    brand: "Xerjoff",
-                    image: "",
-                    tags: ["winter", "autumn", "sweet", "date"],
-                    type: "Aromatic Spicy",
-                    description: "Honey, tobacco, and lavender. Sicilian masterpiece."
-                },
-                {
-                    name: "Renaissance",
-                    brand: "Xerjoff",
-                    image: "",
-                    tags: ["summer", "fresh", "citrus"],
-                    type: "Citrus Aromatic",
-                    description: "Lemon, mint, and tangerine. Realistic Italian citrus garden."
-                },
-                {
-                    name: "Starlight",
-                    brand: "Xerjoff",
-                    image: "",
-                    tags: ["winter", "sweet", "spicy"],
-                    type: "Oriental Spicy",
-                    description: "Cardamom and cinnamon bomb. Warm and festive."
-                },
-                {
-                    name: "Torino21",
-                    brand: "Xerjoff",
-                    image: "",
-                    tags: ["summer", "sport", "fresh"],
-                    type: "Aromatic Green",
-                    description: "Mint, basil, and lemon. Sharp and cooling."
-                },
-
-                // --- YVES SAINT LAURENT ---
-                {
-                    name: "Babycat",
-                    brand: "YSL",
-                    image: "",
-                    tags: ["winter", "sweet", "dark"],
-                    type: "Oriental Spicy",
-                    description: "Vanilla, suede, and incense. Smoky vanilla leather."
-                },
-                {
-                    name: "L'Homme",
-                    brand: "YSL",
-                    image: "",
-                    tags: ["spring", "office", "daily", "ginger"],
-                    type: "Woody Floral",
-                    description: "Ginger, bergamot, and cedar. The perfect office scent."
-                },
-                {
-                    name: "La Nuit de L'Homme",
-                    brand: "YSL",
-                    image: "",
-                    tags: ["winter", "date", "sweet"],
-                    type: "Woody Spicy",
-                    description: "Cardamom and cedar. The ultimate romantic date scent."
-                },
-                {
-                    name: "MYSLF Le Parfum",
-                    brand: "YSL",
-                    image: "",
-                    tags: ["spring", "daily", "sweet"],
-                    type: "Floral Woody",
-                    description: "Orange blossom and woods. Modern, sweet, and clean."
-                },
-                {
-                    name: "Tuxedo",
-                    brand: "YSL",
-                    image: "",
-                    tags: ["winter", "date", "formal"],
-                    type: "Chypre",
-                    description: "Patchouli, amber, and spices. High-class elegance."
-                },
-                {
-                    name: "Y Eau de Parfum",
-                    brand: "YSL",
-                    image: "",
-                    tags: ["spring", "summer", "daily", "office"],
-                    type: "Aromatic Fougere",
-                    description: "Apple, sage, and ginger. Sharp, blue, and powerful."
-                }
-            ],
-            topMatches: []
-        }
-    },
-    computed: {
-        currentQuestion() {
-            return this.questions[this.step - 1];
-        },
-        uniqueBrands() {
-            const brands = [...new Set(this.database.map(p => p.brand))];
-            return brands.length;
-        },
-        filteredResults() {
-            let results = this.topMatches;
-            
-            if (this.resultFilter === 'high') {
-                results = results.filter(p => p.score >= 90);
-            } else if (this.resultFilter === 'favorites') {
-                results = results.filter(p => this.isFavorite(p));
-            }
-            
-            return results;
-        }
-    },
-    mounted() {
-        this.loadFavorites();
-        this.browsePerfumes = [...this.database];
-    },
-    methods: {
-        // Navigation
-        startQuiz() {
-            this.step = 1;
-            this.showBrowse = false;
-        },
-        
-        goHome() {
-            if (this.step > 0 && this.step <= this.questions.length) {
-                if (this.step > 1) {
-                    this.step--;
-                } else {
-                    this.resetQuiz();
-                }
-            } else {
-                this.resetQuiz();
-            }
-        },
-        
-        browseAll() {
-            this.showBrowse = true;
-            this.browsePerfumes = [...this.database];
-        },
-        
-        toggleHelp() {
-            this.showHelpModal = !this.showHelpModal;
-        },
-        
-        // Question Flow
-        selectOption(value) {
-            if (this.step === 1) this.userAnswers.season = value;
-            if (this.step === 2) this.userAnswers.vibe = value;
-            if (this.step === 3) this.userAnswers.occasion = value;
-
-            if (this.step < this.questions.length) {
-                this.step++;
-            } else {
-                this.calculateResults();
-            }
-        },
-        
-        jumpToQuestion(questionNum) {
-            if (questionNum <= this.step && questionNum > 0) {
-                this.step = questionNum;
-            }
-        },
-        
-        // Results Calculation
-        calculateResults() {
-            this.step++;
-            this.isLoading = true;
-            this.currentLoadingMessage = 0;
-            
-            // Cycle through loading messages
-            const messageInterval = setInterval(() => {
-                this.currentLoadingMessage = (this.currentLoadingMessage + 1) % this.loadingMessages.length;
-            }, 500);
-
-            setTimeout(() => {
-                clearInterval(messageInterval);
-                this.runAlgorithm();
-                this.isLoading = false;
-                this.showResults = true;
-            }, 2000);
-        },
-        
-        runAlgorithm() {
-            const scoredPerfumes = this.database.map(perfume => {
-                let score = 0;
-                let maxScore = 3;
-                let matchedTags = [];
-
-                // Direct tag matching
-                if (perfume.tags.includes(this.userAnswers.season)) {
-                    score++;
-                    matchedTags.push(this.userAnswers.season);
-                }
-                if (perfume.tags.includes(this.userAnswers.vibe)) {
-                    score++;
-                    matchedTags.push(this.userAnswers.vibe);
-                }
-                if (perfume.tags.includes(this.userAnswers.occasion)) {
-                    score++;
-                    matchedTags.push(this.userAnswers.occasion);
-                }
-                
-                // Smart matching logic
-                if (this.userAnswers.vibe === 'fresh') {
-                    if (perfume.tags.includes('sport')) score += 0.5;
-                    if (perfume.type.toLowerCase().includes('aquatic')) score += 0.3;
-                    if (perfume.type.toLowerCase().includes('citrus')) score += 0.3;
-                }
-                
-                if (this.userAnswers.vibe === 'dark') {
-                    if (perfume.tags.includes('woody')) score += 0.5;
-                    if (perfume.type.toLowerCase().includes('oriental')) score += 0.3;
-                    if (perfume.type.toLowerCase().includes('leather')) score += 0.3;
-                }
-                
-                if (this.userAnswers.vibe === 'sweet') {
-                    if (perfume.type.toLowerCase().includes('vanilla')) score += 0.3;
-                    if (perfume.type.toLowerCase().includes('gourmand')) score += 0.3;
-                }
-
-                // Calculate percentage
-                let percentage = Math.round((score / maxScore) * 100);
-                
-                // Bonus for versatile daily fragrances
-                if (percentage < 100 && perfume.tags.includes('daily') && this.userAnswers.occasion === 'daily') {
-                    percentage = Math.min(100, percentage + 10);
-                }
-                
-                // Add season to perfume object for display
-                const season = perfume.tags.find(tag => ['summer', 'winter', 'spring', 'autumn'].includes(tag));
-                
-                return { 
-                    ...perfume, 
-                    score: percentage,
-                    season: season,
-                    matchedTags 
-                };
-            });
-
-            // Sort and get top 10 matches
-            this.topMatches = scoredPerfumes
-                .sort((a, b) => b.score - a.score)
-                .slice(0, 10);
-        },
-        
-        // Display helpers
-        getMatchClass(score) {
-            if (score >= 90) return 'perfect';
-            if (score >= 75) return 'great';
-            return 'good';
-        },
-        
-        getPreferenceSummary() {
-            const parts = [];
-            if (this.userAnswers.season) parts.push(this.capitalizeFirst(this.userAnswers.season));
-            if (this.userAnswers.vibe) {
-                const vibeMap = {
-                    'fresh': 'Fresh',
-                    'sweet': 'Sweet',
-                    'dark': 'Dark',
-                    'woody': 'Professional'
-                };
-                parts.push(vibeMap[this.userAnswers.vibe]);
-            }
-            if (this.userAnswers.occasion) {
-                const occasionMap = {
-                    'date': 'Date Night',
-                    'office': 'Office',
-                    'sport': 'Sport',
-                    'daily': 'Everyday'
-                };
-                parts.push(occasionMap[this.userAnswers.occasion]);
-            }
-            return parts.join(', ');
-        },
-        
-        capitalizeFirst(str) {
-            return str.charAt(0).toUpperCase() + str.slice(1);
-        },
-        
-        // Favorites
-        toggleFavorite(perfume) {
-            const index = this.favorites.findIndex(f => f.name === perfume.name);
-            if (index > -1) {
-                this.favorites.splice(index, 1);
-                this.showToast('Removed from favorites', 'success');
-            } else {
-                this.favorites.push(perfume);
-                this.showToast('Added to favorites!', 'success');
-            }
-            this.saveFavorites();
-        },
-        
-        isFavorite(perfume) {
-            return this.favorites.some(f => f.name === perfume.name);
-        },
-        
-        saveFavorites() {
-            try {
-                localStorage.setItem('scentAlgoFavorites', JSON.stringify(this.favorites));
-            } catch (e) {
-                console.error('Failed to save favorites:', e);
-            }
-        },
-        
-        loadFavorites() {
-            try {
-                const saved = localStorage.getItem('scentAlgoFavorites');
-                if (saved) {
-                    this.favorites = JSON.parse(saved);
-                }
-            } catch (e) {
-                console.error('Failed to load favorites:', e);
-            }
-        },
-        
-        // Detail Modal
-        showDetails(perfume) {
-            this.selectedPerfume = perfume;
-        },
-        
-        closeDetails() {
-            this.selectedPerfume = null;
-        },
-        
-        // Browse & Search
-        filterBrowse() {
-            let results = [...this.database];
-            
-            // Filter by search query
-            if (this.searchQuery.trim()) {
-                const query = this.searchQuery.toLowerCase();
-                results = results.filter(p => 
-                    p.name.toLowerCase().includes(query) ||
-                    p.brand.toLowerCase().includes(query) ||
-                    p.description.toLowerCase().includes(query) ||
-                    p.type.toLowerCase().includes(query)
-                );
-            }
-            
-            // Filter by season
-            if (this.browseSeasonFilter) {
-                results = results.filter(p => p.tags.includes(this.browseSeasonFilter));
-            }
-            
-            // Filter by vibe
-            if (this.browseVibeFilter) {
-                results = results.filter(p => p.tags.includes(this.browseVibeFilter));
-            }
-            
-            this.browsePerfumes = results;
-        },
-        
-        // Share
-        shareResults() {
-            const text = `I found my perfect fragrances on Scent Algorithm! My top match: ${this.topMatches[0].name} by ${this.topMatches[0].brand}`;
-            
-            if (navigator.share) {
-                navigator.share({
-                    title: 'My Scent Algorithm Results',
-                    text: text
-                }).catch(err => console.log('Share cancelled'));
-            } else {
-                // Fallback: copy to clipboard
-                navigator.clipboard.writeText(text).then(() => {
-                    this.showToast('Results copied to clipboard!', 'success');
-                }).catch(() => {
-                    this.showToast('Could not share results', 'error');
-                });
-            }
-        },
-        
-        // Toast Notifications
-        showToast(message, type = 'success') {
-            const id = this.toastId++;
-            const toast = { id, message, type };
-            this.toasts.push(toast);
-            
-            setTimeout(() => {
-                const index = this.toasts.findIndex(t => t.id === id);
-                if (index > -1) {
-                    this.toasts.splice(index, 1);
-                }
-            }, 3000);
-        },
-        
-        getToastIcon(type) {
-            const icons = {
-                success: 'ph-fill ph-check-circle',
-                error: 'ph-fill ph-x-circle',
-                info: 'ph-fill ph-info'
-            };
-            return icons[type] || icons.info;
-        },
-        
-        // Reset
-        resetQuiz() {
-            this.step = 0;
-            this.showResults = false;
-            this.showBrowse = false;
-            this.userAnswers = {
-                season: '',
-                vibe: '',
-                occasion: ''
-            };
-            this.topMatches = [];
-            this.resultFilter = 'all';
-        }
-    }
-}).mount('#app');
+document.addEventListener('click', e => {
+  if (e.target === dlg) return dlg.close();
+  const b = e.target.closest('button'); if (!b) return;
+  const d = b.dataset;
+  if (d.close !== undefined) dlg.close();
+  else if (d.open) openDetail(d.open);
+  else if (d.shelf) toggle(d.shelf, BYID.get(d.id));
+  else if (d.set) { find[d.set] = find[d.set] === d.v ? '' : d.v; shown = 12; render(); }
+  else if (d.avoid) { find.avoid = find.avoid.includes(d.avoid) ? find.avoid.filter(a => a !== d.avoid) : [...find.avoid, d.avoid]; shown = 12; render(); }
+  else if (d.more !== undefined) { shown += 12; if (tab === 'browse') $('#results').innerHTML = browseResults(); else render(); }
+  else if (d.pick) pick(BYID.get(d.pick));
+  else if (d.unlike) { likes = likes.filter(n => n !== BYID.get(d.unlike).name); render(); }
+  else if (d.fromshelf !== undefined) { likes = shelf.own.slice(-5); render(); }
+  else if (d.likethis) { likes = [BYID.get(d.likethis).name]; shown = 12; dlg.close(); tab = 'like'; history.replaceState(null, '', '#like'); render(); scrollTo(0, 0); }
+  else if (d.note) { Object.assign(browse, { q: d.note, accord: '', brand: '', season: '' }); shown = 12; dlg.close(); tab = 'browse'; history.replaceState(null, '', '#browse'); render(); scrollTo(0, 0); }
+  else if (d.compare) openCompare(BYID.get(picked), BYID.get(d.compare));
+  else if (d.copy) copy(location.href.split('#')[0] + (d.copy === 'p' ? '#p/' + picked : `#find/${find.season}.${find.occ}.${find.mood}.${find.power}.${find.avoid.join('-')}`));
+});
+document.addEventListener('input', e => {
+  const t = e.target;
+  if (t.dataset.picker !== undefined) $('#' + t.id + '-hits').innerHTML = hits(t.value, tab === 'like' ? likes : shelf.own);
+  else if (t.id === 'q') { browse.q = t.value; shown = 12; $('#results').innerHTML = browseResults(); }
+});
+document.addEventListener('change', e => {
+  const t = e.target;
+  if (t.dataset.browse) { browse[t.dataset.browse] = t.value; shown = 12; $('#results').innerHTML = browseResults(); }
+  else if (t.id === 'other') { likeOtherHouse = t.checked; render(); }
+});
+document.addEventListener('keydown', e => {
+  if (e.key === 'Enter' && e.target.dataset.picker !== undefined) { const f = $('#' + e.target.id + '-hits button[data-pick]'); if (f) f.click(); }
+});
+addEventListener('hashchange', route);
+$('#count').textContent = `${DB.length} bottles · ${BRANDS.length} brands`;
+route();
+})();
