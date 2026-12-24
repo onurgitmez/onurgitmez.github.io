@@ -49,7 +49,7 @@
   ];
 
   // Machines. Rates are per second; positive power generates, negative power draws.
-  // Build cost grows 15% per machine owned.
+  // Build cost grows 15% per machine owned (mines and generators: 7% after the 25th, see engine.js).
   const B = {};
   const add = (id, name, icon, era, cat, power, inputs, outputs, cost) =>
     (B[id] = { id, name, icon, era, cat, power, inputs, outputs, cost });

@@ -6,6 +6,9 @@
   const MILESTONES = [10, 25, 50, 100, 150, 200]; // owning this many doubles that machine's speed
   const KEEP = 0.95;              // auto-sell keeps storage this full
   const RESERVE = 0.2;            // share of storage that lines leave for building
+  // Building prices climb 15% a copy. Mines and generators ease to 7% after the 25th.
+  const EASE_AT = 25;
+  const late = id => (B[id].cat === 'mine' || B[id].cat === 'power' ? 1.07 : 1.15);
 
   function newState(cores = 0) {
     const s = {
@@ -147,7 +150,8 @@
 
   function cost(s, id, extra = 0) {
     const out = {};
-    const mult = 1.15 ** (s.b[id].n + extra);
+    const n = s.b[id].n + extra;
+    const mult = 1.15 ** Math.min(n, EASE_AT) * late(id) ** Math.max(0, n - EASE_AT);
     for (const [k, q] of Object.entries(B[id].cost)) out[k] = Math.ceil(q * mult);
     return out;
   }
