@@ -172,6 +172,7 @@ section{padding:48px 0}
 .xfer p{margin:6px 0 14px;max-width:640px}
 .xfer .row{display:flex;gap:12px;flex-wrap:wrap;align-items:center}
 .xfer textarea{width:100%;min-height:90px;margin:12px 0;border:3px solid var(--ink);background:var(--paper);padding:10px;font:13px/1.4 var(--mono,monospace);color:var(--ink);resize:vertical}
+.cinput{width:100%;max-width:420px;border:3px solid var(--ink);background:var(--paper);padding:12px;margin:8px 0 12px;font:15px var(--mono,monospace);color:var(--ink);display:block}
 .xfer .msg{font-weight:700;margin-top:8px;min-height:1.4em}
 .xfer .btn{cursor:pointer;font-family:inherit}
 @media(max-width:600px){.xfer{padding:16px;box-shadow:5px 5px 0 var(--ink)}.xfer .btn{width:100%;justify-content:center;text-align:center}}
@@ -295,6 +296,27 @@ section{padding:48px 0}
     </div>
   </div>
 </section>
+<section id="cloud" style="padding-top:12px;padding-bottom:12px;display:none">
+  <div class="wrap">
+    <div class="sec-head"><h2>Cloud sync</h2><span>AUTOMATIC</span></div>
+    <div class="xfer">
+      <h3>Same save on every device</h3>
+      <div id="c-off">
+        <p>Turn it on and every game saves to the cloud as you play and loads the newest save when you open it on another device. It uses a private sync key, so only people with the key can see your saves.</p>
+        <div class="row"><button class="btn primary" id="c-new" type="button">Turn on, make a new key</button></div>
+        <p style="margin-top:18px">Already have a key from another device?</p>
+        <input id="c-key" class="cinput" placeholder="xxxxx-xxxxx-xxxxx-xxxxx" spellcheck="false" autocomplete="off" autocapitalize="off">
+        <div class="row"><button class="btn" id="c-join" type="button">Connect with this key</button></div>
+      </div>
+      <div id="c-on" hidden>
+        <p>Cloud sync is <b>on</b>. Your sync key is below. Enter it on your other devices to share these saves. Anyone with the key can read and overwrite your saves, so only share it with yourself.</p>
+        <input id="c-show" class="cinput" readonly>
+        <div class="row"><button class="btn primary" id="c-copy" type="button">Copy key</button><button class="btn" id="c-now" type="button">Sync now</button><button class="btn" id="c-stop" type="button">Turn off</button></div>
+      </div>
+      <div class="msg" id="c-msg" role="status"></div>
+    </div>
+  </div>
+</section>
 <section id="saves" style="padding-top:12px;padding-bottom:36px">
   <div class="wrap">
     <div class="sec-head"><h2>Move your saves</h2><span>NEW DEVICE?</span></div>
@@ -337,6 +359,7 @@ mail.addEventListener('click', function () {
   else window.location.href = 'mailto:' + addr;
 });
 </script>
+<script src="../sync.js?v=1"></script>
 <script>
 (function(){
   var KEYS=['civIdleSave','civIdleMuted','factory_v5','factoryOS_save','empireV1','silverscreen_v1','goldengroove_v2','farm_v8','farm_muted','pokeCatcherSave'];
@@ -360,6 +383,23 @@ mail.addEventListener('click', function () {
     try{keys.forEach(function(k){localStorage.setItem(k,data.saves[k])});msg('Imported. Open a game to carry on.')}catch(e){msg('Could not write the saves: '+e.message,1)}}
   $('x-import').onclick=function(){var v=$('x-text').value;if(!v.trim())return msg('Paste a save code first.',1);restore(v)};
   $('x-pick').onchange=function(e){var f=e.target.files[0];if(!f)return;var r=new FileReader();r.onload=function(){restore(String(r.result))};r.readAsText(f);e.target.value=''};
+})();
+</script>
+<script>
+(function(){
+  var S=window.GitmezSync; if(!S||!S.configured())return;
+  document.getElementById('cloud').style.display='';
+  var $=function(i){return document.getElementById(i)}, say=function(t,bad){var m=$('c-msg');m.textContent=t;m.style.color=bad?'var(--red)':'var(--ink)'};
+  function view(){var on=S.enabled();$('c-off').hidden=on;$('c-on').hidden=!on;if(on)$('c-show').value=S.key()}
+  function report(r){if(!r)return say('That key is too short.',1);if(r.failed)return say('Could not reach the cloud. Try again in a moment.',1);
+    var n=r.applied.filter(function(v,i,a){return a.indexOf(v)===i}).map(function(g){return S.names[g]});
+    say(n.length?'Loaded cloud saves for: '+n.join(', ')+'.':'Connected. Nothing newer in the cloud, so this device keeps its saves.')}
+  $('c-new').onclick=function(){S.create();view();S.syncNow().then(function(){say('Cloud sync is on. Saves from this device are uploaded. Copy the key and enter it on your other devices.')})};
+  $('c-join').onclick=function(){var r=S.connect($('c-key').value);view();report(r);if(r)S.syncNow()};
+  $('c-copy').onclick=function(){var k=S.key();if(navigator.clipboard)navigator.clipboard.writeText(k).then(function(){say('Key copied.')},function(){$('c-show').select();say('Select the key and copy it.')});else{$('c-show').select();say('Select the key and copy it.')}};
+  $('c-now').onclick=function(){say('Syncing...');S.syncNow().then(function(r){report(r);if(r&&!r.applied.length)say('Synced. Everything is up to date.')})};
+  $('c-stop').onclick=function(){if(confirm('Turn off cloud sync on this device? Your saves stay here and in the cloud.')){S.disconnect();view();say('Cloud sync is off on this device.')}};
+  view();
 })();
 </script>
 </body>
