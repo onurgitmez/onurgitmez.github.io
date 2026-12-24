@@ -65,3 +65,7 @@ dialog .actions button { display: flex; justify-content: space-between; gap: 10p
 #toast { position: fixed; left: 50%; bottom: 14px; transform: translateX(-50%); background: var(--panel2); border: 1px solid var(--accent); padding: 8px 14px; border-radius: 20px; font-size: 13px; opacity: 0; pointer-events: none; transition: opacity .25s; width: max-content; max-width: 90%; text-align: center; z-index: 9; }
 #toast.show { opacity: 1; }
 @media (max-width: 520px) { .opts { grid-template-columns: repeat(2, 1fr); } .grid { grid-template-columns: 1fr; } }
+
+.gchip { background: var(--panel); border: 1px solid var(--line); color: var(--text); font-weight: 500; font-size: 12px; padding: 5px 10px; border-radius: 20px; }
+.gchip.on { border-color: var(--accent); background: var(--panel2); color: var(--accent); }
+.opts[style] button small { white-space: normal; }
