@@ -119,13 +119,14 @@
   }
 
   function contractsView() {
-    return `<p class="hint">Buyers pay 2–3× the market price. Delivered so far: <b>${state.contractsDone}</b></p>
+    return `<p class="hint">Buyers pay 2–3× the market price, more for bigger orders. Delivered so far: <b>${state.contractsDone}</b></p>
       <div class="cards">${state.contracts.map((c, i) => `
       <article class="card" data-c="${i}">
         <div class="head"><span class="ico">${RES[c.res].icon}</span><div><h3>${num(c.qty)} × ${RES[c.res].name}</h3><small>Pays 🪙 ${num(c.reward)}</small></div></div>
         <div class="meter"><i></i></div><p class="qty"></p>
         <div class="row"><button class="build" data-deliver="${i}">Deliver</button><button class="ghost" data-skip="${i}">Skip</button></div>
-      </article>`).join('') || '<p class="hint">No offers yet. Build something first.</p>'}</div>`;
+      </article>`).join('')}${state.waits.map((t, i) => `
+      <article class="card" data-wait="${i}"><p class="qty"></p></article>`).join('')}${state.contracts.length || state.waits.length ? '' : '<p class="hint">No offers yet. Build something first.</p>'}</div>`;
   }
 
   function draw() {
@@ -224,6 +225,11 @@
       set(el.querySelector('.qty'), `${num(Math.min(state.res[c.res], c.qty))} / ${num(c.qty)} in storage`);
       el.querySelector('[data-deliver]').disabled = state.res[c.res] < c.qty;
     });
+    document.querySelectorAll('[data-wait]').forEach(el => {
+      const left = Math.max(0, Math.ceil((state.waits[el.dataset.wait] - Date.now()) / 1000));
+      set(el.querySelector('.qty'), `New offer in ${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`);
+    });
+    if (tab === 'contracts' && state.waits.some(t => t <= Date.now())) draw();
     const dot = $('dot-contracts');
     if (dot) dot.classList.toggle('show', state.contracts.some(c => state.res[c.res] >= c.qty));
   }
@@ -253,7 +259,7 @@
       const c = state.contracts[d.deliver];
       if (E.deliver(state, Number(d.deliver))) { toast(`Delivered! +🪙 ${num(c.reward)}`); save(); draw(); return; }
     }
-    if (d.skip !== undefined) { state.contracts.splice(Number(d.skip), 1); draw(); save(); return; }
+    if (d.skip !== undefined) { E.skip(state, Number(d.skip)); draw(); save(); return; }
     if (t.id === 'advance' && E.advance(state)) {
       save(); draw();
       const fresh = Object.values(B).filter(b => b.era === state.era);

@@ -13,7 +13,7 @@
   function newState(cores = 0) {
     const s = {
       v: 5, credits: 150, era: 0, res: {}, b: {}, up: {}, autosell: {}, project: 0,
-      cores, contracts: [], contractsDone: 0, earned: 0, launched: false
+      cores, contracts: [], waits: [], contractsDone: 0, earned: 0, launched: false
     };
     for (const id in RES) s.res[id] = 0;
     for (const id in B) s.b[id] = { n: 0, on: true };
@@ -256,22 +256,34 @@
   const relaunch = s => (s.launched ? newState(s.cores + 1) : null);
 
   // Contracts: deliver goods you already make for a premium.
+  // An order is 2 to 15 minutes of your output, and longer orders pay better (2x to 3x).
+  const ORDER_MIN = 2, ORDER_MAX = 15, SKIP_WAIT = 120000;
   function makeContract(s, rng = Math.random) {
-    const made = new Set();
-    for (const id in B) if (s.b[id].n > 0) for (const k in B[id].outputs) made.add(k);
+    const rates = flows(s);
     const taken = new Set(s.contracts.map(c => c.res));
-    const pool = [...made].filter(k => !taken.has(k) && k !== 'water' && k !== 'nuclearWaste');
+    const pool = Object.keys(RES).filter(k => rates[k].make > 0 && !taken.has(k) && k !== 'water' && k !== 'nuclearWaste');
     if (!pool.length) return null;
     const id = pool[Math.floor(rng() * pool.length)];
-    const qty = Math.max(10, Math.round(cap(s, id) * (0.2 + rng() * 0.4) / 10) * 10);
-    return { res: id, qty, reward: Math.round(qty * price(s, id) * (2 + rng())) };
+    const perMin = rates[id].make * 60;
+    const want = perMin * (ORDER_MIN + rng() * (ORDER_MAX - ORDER_MIN));
+    const qty = Math.min(Math.max(10, Math.round(want / 10) * 10), Math.floor(cap(s, id) * 0.6));
+    const minutes = Math.min(ORDER_MAX, Math.max(ORDER_MIN, qty / perMin));
+    const bonus = 2 + (minutes - ORDER_MIN) / (ORDER_MAX - ORDER_MIN);
+    return { res: id, qty, reward: Math.round(qty * price(s, id) * bonus) };
   }
-  function fillContracts(s, rng) {
-    while (s.contracts.length < 3) {
+  // A skipped slot stays empty for a while.
+  function fillContracts(s, rng, now = Date.now()) {
+    s.waits = s.waits.filter(t => t > now);
+    while (s.contracts.length + s.waits.length < 3) {
       const c = makeContract(s, rng);
       if (!c) break;
       s.contracts.push(c);
     }
+  }
+  function skip(s, i, now = Date.now()) {
+    if (!s.contracts[i]) return;
+    s.contracts.splice(i, 1);
+    s.waits.push(now + SKIP_WAIT);
   }
   function deliver(s, i) {
     const c = s.contracts[i];
@@ -299,7 +311,7 @@
 
   function load(saved) {
     const s = newState(saved.cores || 0);
-    for (const k of ['credits', 'era', 'project', 'contractsDone', 'earned', 'launched', 'contracts']) {
+    for (const k of ['credits', 'era', 'project', 'contractsDone', 'earned', 'launched', 'contracts', 'waits']) {
       if (saved[k] !== undefined) s[k] = saved[k];
     }
     for (const k of ['res', 'up', 'autosell']) Object.assign(s[k], saved[k]);
@@ -329,7 +341,7 @@
 
   const Engine = {
     MILESTONES, BASE_POWER, newState, load, migrate, tick, offline, cap, price, speed, milestoneMult, nextMilestone,
-    cost, flows, toCover, canPay, tooBig, have, build, sell, gatherable, gather, upCost, buyUpgrade, advanceCost, advance,
+    cost, flows, toCover, canPay, tooBig, have, build, sell, gatherable, gather, upCost, buyUpgrade, skip, advanceCost, advance,
     projectCost, deliverProject, relaunch, fillContracts, deliver, coreMult
   };
   if (typeof module !== 'undefined') module.exports = Engine;
