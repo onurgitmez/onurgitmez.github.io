@@ -2,7 +2,7 @@
    Saves stay in localStorage as always; this copies them to Supabase under a private sync key,
    and brings newer ones back before the game starts. Inactive until a sync key is set. */
 (function () {
-  var CFG = window.GITMEZ_SYNC_CFG || { url: '', anon: '' };   // url and anon key of the Supabase project
+  var CFG = window.GITMEZ_SYNC_CFG || { url: 'https://bhncvhsrwhujscltgydh.supabase.co', anon: 'sb_publishable_uF3xdajWxbmVk2Y-BuHE1A_lUJFqU3Z' };   // url and anon key of the Supabase project
 
   var GAMES = {
     civilization: ['civIdleSave'],
