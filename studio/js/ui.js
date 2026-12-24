@@ -1,15 +1,15 @@
 (function () {
 const E = window.Engine, D = window.Data;
-const { ERAS, GENRES, BUDGETS, MARKETING, SEASONS, FACILITIES, EVENTS } = D;
+const { ERAS, GENRES, FORMATS, DIRECTIONS, CERTS, BUDGETS, MARKETING, SEASONS, FACILITIES, EVENTS } = D;
 const KEY = 'silverscreen_v1';
 const $ = q => document.querySelector(q);
-let S, tab = 'lot', speed = 0, queue = [], draft = { script: null, director: null, cast: [], budget: 1 };
+let S, tab = 'lot', speed = 0, queue = [], draft = { script: null, director: null, cast: [], cameo: null, format: 1, dir: 1, budget: 1 };
 
 try { const raw = localStorage.getItem(KEY); S = raw ? JSON.parse(raw) : null; } catch (e) { S = null; }
 const fresh = !S;
 if (!S) S = E.newState();
 E.migrate(S);
-const save = () => localStorage.setItem(KEY, JSON.stringify(S));
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { /* private mode */ } };
 
 function money(n) {
   const sign = n < 0 ? '-' : ''; n = Math.abs(n);
@@ -17,12 +17,15 @@ function money(n) {
   return sign + '$' + Math.round(n);
 }
 const esc = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-const person = id => S.talent.find(t => t.id === id);
-const nameOf = id => person(id)?.name || 'a former star';
+const person = id => E.personOf(S, id);
 const poster = f => `<div class="poster" style="--h:${GENRES[f.genre].hue}"><span>${GENRES[f.genre].icon}</span><em>${esc(f.title)}</em></div>`;
-const bar = p => `<div class="bar"><i style="width:${Math.min(100, p * 100)}%"></i></div>`;
+const bar = p => `<div class="bar"><i style="width:${Math.max(0, Math.min(100, p * 100))}%"></i></div>`;
 const stars = v => '★'.repeat(Math.round(v / 20)) + '☆'.repeat(5 - Math.round(v / 20));
 const btn = (act, label, on, cls = '') => `<button class="${cls}" data-act="${act}" ${on ? '' : 'disabled'}>${label}</button>`;
+const cert = c => c ? `${CERTS[c - 1].icon} ${CERTS[c - 1].name}` : '';
+const moodText = t => (t.mood ?? 70) >= 75 ? '<span class="good">happy</span>' : (t.mood ?? 70) >= 50 ? 'fine' : (t.mood ?? 70) >= 30 ? '<span class="bad">restless</span>' : '<span class="bad">unhappy</span>';
+const tireText = t => (t.fatigue || 0) > 60 ? '<span class="bad">exhausted</span>' : (t.fatigue || 0) > 30 ? 'tired' : '<span class="good">fresh</span>';
+const hasScouts = () => E.level(S, 'scouts') > 0;
 
 /* ---------- views ---------- */
 function filmCard(f) {
@@ -30,28 +33,39 @@ function filmCard(f) {
   let body;
   if (f.stage === 'shoot') {
     body = `<div class="sub">${f.event != null ? '⚠️ Problem on set' : `Shooting, week ${f.done} of ${f.weeks}`}</div>${bar(f.done / f.weeks)}
-      ${f.event != null ? `<div class="foot">${btn('event:' + f.id, 'Deal with it', true)}</div>` : ''}`;
+      <div class="foot">${f.event != null ? btn('event:' + f.id, 'Deal with it', true) : ''}${E.teaserReady(f) ? btn('teaser:' + f.id, `Teaser trailer (${money(E.teaserCost(S))})`, S.cash >= E.teaserCost(S), 'ghost') : ''}${f.teasers ? '<span class="chip good">Teaser out</span>' : ''}</div>`;
   } else if (f.stage === 'ready') {
     body = `<div class="sub">In the can. Best season: ${SEASONS[GENRES[f.genre].season]} · now ${SEASONS[E.season(S)]}</div>
       <div class="foot">${btn('premiere:' + f.id, 'Release…', true)}</div>`;
   } else {
+    const c = E.certOf(f);
     body = `<div class="sub">In cinemas, week ${f.ran} of ${f.legs} · critics ${f.q}/100</div>${bar(f.ran / f.legs)}
-      <div class="row"><span>${money(f.gross)} tickets</span><span class="${f.earned >= f.spent ? 'good' : 'bad'}">${money(f.earned - f.spent)}</span></div>`;
+      <div class="row"><span>${money(f.gross)} tickets ${c ? '· ' + cert(c) : ''}</span><span class="${f.earned >= f.spent ? 'good' : 'bad'}">${money(f.earned - f.spent)}</span></div>
+      ${E.canPress(S, f) ? `<div class="foot">${btn('press:' + f.id, `Press tour (${money(E.pressCost(S))})`, S.cash >= E.pressCost(S), 'ghost')}</div>` : f.pressed ? '<div class="foot"><span class="chip good">Press tour done</span></div>' : ''}`;
   }
-  return `<div class="card film">${poster(f)}<div><h3>${esc(f.title)}</h3><div class="sub">${GENRES[f.genre].name} · ${BUDGETS[f.budget].name}</div>${body}</div></div>`;
+  return `<div class="card film">${poster(f)}<div><h3>${esc(f.title)}</h3><div class="sub">${GENRES[f.genre].name} · ${FORMATS[f.format ?? 1].name} · ${BUDGETS[f.budget].name}</div>${body}</div></div>`;
+}
+function workCard(w) {
+  return `<div class="card"><h3>🎤 Press tour: ${esc(w.title)}</h3><div class="sub">Week ${w.done} of ${w.weeks} · the cast are busy</div>${bar(w.done / w.weeks)}</div>`;
 }
 function viewLot() {
   const era = ERAS[S.era], n = E.nextEra(S);
   let h = '';
+  for (const o of S.offers) {
+    const t = person(o.id);
+    if (t) h += `<div class="card"><h3>⚠️ ${esc(o.by)} wants ${esc(t.name)}</h3><small>Their contract is up and a rival studio has made an offer. Match it to keep them, or they walk in ${Math.max(0, o.until - S.week)} weeks.</small>
+      <div class="foot">${btn('resign:' + o.id, `Re-sign for ${money(o.price)}`, S.cash >= o.price)}${btn('letgo:' + o.id, 'Let them go', true, 'ghost')}</div></div>`;
+  }
   if (E.broke(S)) h += `<div class="card"><h3>📺 A soap company needs a commercial</h3><small>Money is tight. Four weeks of work pays ${money(E.market(S) * 1.5)}.</small><div class="foot">${btn('job', 'Take the job', true)}</div></div>`;
   if (n) {
     const chip = (ok, t) => `<span class="chip ${ok ? 'good' : ''}">${ok ? '✓ ' : ''}${t}</span>`;
     h += `<div class="card"><div class="row"><h3>${era.icon} ${era.name} era → ${n.era.icon} ${n.era.name}</h3></div>
       <div class="chips">${chip(S.released >= n.films, `${S.released}/${n.films} films`)}${chip(S.fame >= n.fame, `${S.fame}/${n.fame} fame`)}${chip(S.cash >= n.cost, 'have ' + money(n.cost))}</div>
-      <div class="foot">${btn('advance', 'Enter the new era', n.ok)}<small>Free: you keep your money. Bigger audiences and new genres, and budgets grow about 4×.</small></div></div>`;
+      <div class="foot">${btn('advance', 'Enter the new era', n.ok)}<small>Free: you keep your money. Bigger audiences and new genres, and budgets grow about 4×. Restored classics do not count as new films.</small></div></div>`;
   } else h += `<div class="card"><h3>${era.icon} ${era.name} era</h3><small>You have reached the final era.</small></div>`;
   h += `<h2>Now showing and shooting · stages ${E.shooting(S)}/${E.slots(S)}</h2>`;
-  h += S.films.length ? `<div class="grid">${S.films.map(filmCard).join('')}</div>` : `<p class="note">The lot is quiet.</p>`;
+  const items = S.films.map(filmCard).concat(S.work.map(workCard));
+  h += items.length ? `<div class="grid">${items.join('')}</div>` : `<p class="note">The lot is quiet.</p>`;
   if (E.shooting(S) < E.slots(S)) h += `<p style="margin-top:12px">${btn('tab:make', '📝 Plan a new film', true)}</p>`;
   return h;
 }
@@ -61,30 +75,39 @@ function draftParts() {
   const dir = person(draft.director);
   const cast = draft.cast.map(person).filter(t => t && !t.busy);
   draft.cast = cast.map(t => t.id);
-  return { sc, dir: dir && !dir.busy ? dir : null, cast };
+  let cameo = person(draft.cameo);
+  if (!cameo || draft.cast.includes(cameo.id)) { cameo = null; draft.cameo = null; }
+  return { sc, dir: dir && !dir.busy ? dir : null, cast, cameo };
 }
 function talentPick(t, act, on) {
   const { sc } = draftParts();
   const fit = sc && t.likes === sc.genre;
   return `<button class="card ${on ? 'on' : ''}" data-act="${act}:${t.id}" ${t.busy ? 'disabled' : ''}>
     <div class="row"><h3>${esc(t.name)}</h3><span class="gold">${t.busy ? 'Filming' : t.contract ? 'Signed' : money(E.salary(S, t))}</span></div>
-    <small>Skill ${t.skill} · <span class="gold">${stars(t.star)}</span> · <span class="${fit ? 'good' : ''}">loves ${GENRES[t.likes].name}</span></small></button>`;
+    <small>Skill ${t.skill} · <span class="gold">${stars(t.star)}</span> · <span class="${fit ? 'good' : ''}">loves ${GENRES[t.likes].name}</span></small>
+    <small>Mood ${moodText(t)} · ${tireText(t)}</small></button>`;
 }
 function viewMake() {
-  const { sc, dir, cast } = draftParts();
+  const { sc, dir, cast, cameo } = draftParts();
   let h = `<h2>1. Pick a script</h2><div class="grid">` + S.scripts.map(x => `<button class="card film ${x.id === draft.script ? 'on' : ''}" data-act="script:${x.id}">${poster(x)}<div>
     <h3>${esc(x.title)}</h3><small>${GENRES[x.genre].name}${x.part > 1 ? ' · sequel' : ''}${S.trend.hot === x.genre ? ' · 🔥 hot' : S.trend.cold === x.genre ? ' · 🧊 cold' : ''}</small>
     <small>Script ${x.quality}/100</small>${bar(x.quality / 100)}<span class="gold">${money(x.price)}</span></div></button>`).join('') + `</div>
     <p style="margin-top:8px">${btn('refresh', `New scripts (${money(E.rewriteCost(S))})`, S.cash >= E.rewriteCost(S), 'ghost')}</p>`;
   const byWorth = (a, b) => b.skill + b.star - a.skill - a.star;
   h += `<h2>2. Director</h2><div class="grid">${S.talent.filter(t => t.role === 'director').sort(byWorth).map(t => talentPick(t, 'dir', t.id === draft.director)).join('')}</div>`;
-  h += `<h2>3. Cast (up to 3)</h2><p class="note">More stars sell more tickets. Skill is averaged.</p><div class="grid">${S.talent.filter(t => t.role === 'actor').sort(byWorth).map(t => talentPick(t, 'cast', draft.cast.includes(t.id))).join('')}</div>`;
-  h += `<h2>4. Budget</h2><div class="opts">${BUDGETS.map((b, i) => `<button class="${draft.budget === i ? 'on' : ''}" data-act="budget:${i}">${b.name}<small>${money(E.market(S) * b.cost)} · ${b.weeks} wks</small></button>`).join('')}</div>`;
+  h += `<h2>3. Cast (up to 3)</h2><p class="note">More stars sell more tickets. Skill is averaged. Tired or unhappy people make worse films.</p><div class="grid">${S.talent.filter(t => t.role === 'actor').sort(byWorth).map(t => talentPick(t, 'cast', draft.cast.includes(t.id))).join('')}</div>`;
+  const others = S.talent.filter(t => t.role === 'actor' && !draft.cast.includes(t.id)).sort((a, b) => b.star - a.star).slice(0, 6);
+  h += `<h2>Cameo (optional)</h2><p class="note">A famous face for a day. You pay half their fee and it adds to the star power.</p>
+    <div class="opts">${others.map(t => `<button class="${t.id === draft.cameo ? 'on' : ''}" data-act="cameo:${t.id}">${esc(t.name)}<small>${stars(t.star)} · ${money(E.salary(S, t) * 0.5)}</small></button>`).join('')}</div>`;
+  h += `<h2>4. Format</h2><p class="note">Bigger films sell more, but an epic drags unless the director is strong.</p><div class="opts" style="grid-template-columns:repeat(3,1fr)">${FORMATS.map((f, i) => `<button class="${draft.format === i ? 'on' : ''}" data-act="format:${i}">${f.name}<small>${f.note} · ${E.weeksFor(i, draft.budget)} wks</small></button>`).join('')}</div>`;
+  h += `<h2>5. Final cut</h2><div class="opts" style="grid-template-columns:repeat(3,1fr)">${DIRECTIONS.map((x, i) => `<button class="${draft.dir === i ? 'on' : ''}" data-act="cut:${i}">${x.name}<small>${x.note}</small></button>`).join('')}</div>`;
+  h += `<h2>6. Budget</h2><div class="opts">${BUDGETS.map((b, i) => `<button class="${draft.budget === i ? 'on' : ''}" data-act="budget:${i}">${b.name}<small>${money(E.market(S) * b.cost * FORMATS[draft.format].cost)} · ${E.weeksFor(draft.format, i)} wks</small></button>`).join('')}</div>`;
   let info = 'Pick a script, a director and at least one actor.', ok = false, label = 'Greenlight';
   if (sc && dir && cast.length) {
-    const cost = E.cost(S, sc, dir, cast, draft.budget);
-    const q = Math.round(E.quality(S, sc.genre, sc.quality, dir, cast, draft.budget));
-    const sales = E.appeal(S, Math.min(100, q), cast, draft.budget, sc.hype) * E.demand(S, sc.genre, GENRES[sc.genre].season) * E.keep(S);
+    const o = { format: draft.format, dir: draft.dir, cameo };
+    const cost = E.cost(S, sc, dir, cast, draft.budget, o);
+    const q = Math.round(E.quality(S, sc.genre, sc.quality, dir, cast, draft.budget, o));
+    const sales = E.appeal(S, Math.min(100, q), cast, draft.budget, sc.hype, o) * E.demand(S, sc.genre, GENRES[sc.genre].season) * E.keep(S);
     const mk = E.marketingCost(S, 1);
     info = `Cost <b>${money(cost)}</b> · expected rating ~${Math.min(99, Math.max(5, q))}<br><span class="sub">With posters, in season: about ${money(sales)} back on ${money(cost + mk)} spent</span>`;
     ok = S.cash >= cost && E.shooting(S) < E.slots(S);
@@ -94,12 +117,16 @@ function viewMake() {
   return h + `<div id="greenbar"><div>${info}</div>${btn('greenlight', label, ok)}</div>`;
 }
 
-function viewTalent() {
-  const list = role => S.talent.filter(t => t.role === role).sort((a, b) => b.skill + b.star - a.skill - a.star).map(t => `<div class="card">
+function talentCard(t) {
+  return `<div class="card">
     <div class="row"><h3>${esc(t.name)}</h3><span class="gold">${stars(t.star)}</span></div>
-    <small>Age ${t.age} · skill ${t.skill} · loves ${GENRES[t.likes].name} · ${t.films} films for you</small>${bar(t.skill / 100)}
-    <div class="foot">${t.contract ? `<span class="chip good">Signed: ${t.contract} free films</span>` : btn('sign:' + t.id, `Sign 5 films (${money(E.salary(S, t) * 3)})`, S.cash >= E.salary(S, t) * 3, 'ghost')}${t.busy ? '<span class="chip">Filming</span>' : ''}</div></div>`).join('');
-  return `<p class="note">A five-film contract costs three fees. Unsigned talent can drift away at New Year.</p>` +
+    <small>Age ${t.age} · skill ${t.skill} · potential ${hasScouts() ? stars(t.potential || t.skill) : '?'} · loves ${GENRES[t.likes].name} · ${t.films} films for you</small>${bar(t.skill / 100)}
+    <small>Mood ${moodText(t)} · ${tireText(t)}${t.busy ? ' · busy' : ''}</small>
+    <div class="foot">${t.contract ? `<span class="chip good">Signed: ${t.contract} free films</span>` : btn('sign:' + t.id, `Sign 5 films (${money(E.salary(S, t) * 3)})`, S.cash >= E.salary(S, t) * 3, 'ghost')}</div></div>`;
+}
+function viewTalent() {
+  const list = role => S.talent.filter(t => t.role === role).sort((a, b) => b.skill + b.star - a.skill - a.star).map(talentCard).join('');
+  return `<p class="note">A five-film contract costs three fees and keeps rival studios away. Stars with no contract get poached at New Year, and unhappy ones drift off. Mood and energy matter: stars who shoot film after film get tired and do worse work.</p>` +
     ['actor', 'director'].map(r => `<h2>${r === 'actor' ? 'Actors' : 'Directors'}</h2><p style="margin-bottom:8px">${btn('scout:' + r, `Scout a new ${r} (${money(E.scoutCost(S))})`, S.cash >= E.scoutCost(S), 'ghost')}</p><div class="grid">${list(r)}</div>`).join('');
 }
 
@@ -128,9 +155,10 @@ function viewCharts() {
 function viewArchive() {
   const lib = [...S.library].reverse();
   const best = [...S.library].sort((a, b) => b.gross - a.gross)[0];
-  let h = `<div class="chips"><span class="chip">${S.released} films</span><span class="chip">${S.hits} made money</span><span class="chip">${money(S.totalGross)} in tickets</span><span class="chip">${S.awards.length} awards</span>${best ? `<span class="chip">Biggest: ${esc(best.title)}</span>` : ''}</div>`;
-  h += `<h2>Filmography</h2>` + (lib.length ? `<div class="grid">${lib.slice(0, 40).map(f => `<div class="card film">${poster(f)}<div><h3>${esc(f.title)}</h3><small>${f.year} · ${GENRES[f.genre].name}</small>
-    <span class="gold">${stars(f.q)} ${f.q}</span><small>${money(f.gross)} tickets</small><span class="${f.profit >= 0 ? 'good' : 'bad'}">${f.profit >= 0 ? '+' : ''}${money(f.profit)}</span></div></div>`).join('')}</div>` : `<p class="note">Nothing yet.</p>`);
+  let h = `<div class="chips"><span class="chip">${S.released} films</span><span class="chip">${S.hits} made money</span><span class="chip">${S.certs || 0} certified</span><span class="chip">${money(S.totalGross)} in tickets</span><span class="chip">${S.awards.length} awards</span>${best ? `<span class="chip">Biggest: ${esc(best.title)}</span>` : ''}</div>`;
+  h += `<h2>Filmography</h2><p class="note">Old hits rated 60 or more can be restored and re-released two years on, for ${money(E.restoreCost(S))}.</p>` + (lib.length ? `<div class="grid">${lib.slice(0, 40).map(f => `<div class="card film">${poster(f)}<div><h3>${esc(f.title)}</h3><small>${f.year} · ${GENRES[f.genre].name}${f.format != null ? ' · ' + FORMATS[f.format].name : ''}</small>
+    <span class="gold">${stars(f.q)} ${f.q}</span><small>${money(f.gross)} tickets ${f.cert ? '· ' + cert(f.cert) : ''}</small><span class="${f.profit >= 0 ? 'good' : 'bad'}">${f.profit >= 0 ? '+' : ''}${money(f.profit)}</span>
+    ${E.canRestore(S, f) ? btn('restore:' + f.id, 'Restore and re-release', S.cash >= E.restoreCost(S), 'ghost') : ''}</div></div>`).join('')}</div>` : `<p class="note">Nothing yet.</p>`);
   if (S.awards.length) h += `<h2>Awards</h2><table>${[...S.awards].reverse().map(a => `<tr><td>🏆 ${a.cat}</td><td>${esc(a.title)}</td><td>${a.year}</td></tr>`).join('')}</table>`;
   h += `<h2>Achievements ${S.achieved.length}/${E.ACHIEVEMENTS.length}</h2><div class="grid">${E.ACHIEVEMENTS.map(a => `<div class="card" style="${S.achieved.includes(a[0]) ? '' : 'opacity:.45'}"><h3>${S.achieved.includes(a[0]) ? '🏅' : '🔒'} ${a[1]}</h3><small>${a[2]}</small></div>`).join('')}</div>`;
   const gain = E.legacyGain(S);
@@ -158,7 +186,7 @@ function draw() {
   $('#trend').textContent = `🔥 ${GENRES[S.trend.hot].name} · 🧊 ${GENRES[S.trend.cold].name}`;
   document.querySelectorAll('#clock button').forEach(b => b.classList.toggle('on', +b.dataset.speed === speed));
   document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === tab));
-  $('#tabs [data-tab=lot] i').classList.toggle('show', S.films.some(f => f.stage === 'ready' || f.event != null));
+  $('#tabs [data-tab=lot] i').classList.toggle('show', S.films.some(f => f.stage === 'ready' || f.event != null) || S.offers.length > 0);
   const next = $('#main').cloneNode(false);
   next.innerHTML = VIEWS[tab]();
   morph($('#main'), next);
@@ -168,14 +196,14 @@ function draw() {
 const dlg = $('#dlg');
 function show(html) { dlg.innerHTML = html; if (!dlg.open) dlg.showModal(); }
 let toastTimer;
-function toast(t) { const el = $('#toast'); el.textContent = t; el.classList.add('show'); clearTimeout(toastTimer); toastTimer = setTimeout(() => el.classList.remove('show'), 2600); }
+function toast(t) { const el = $('#toast'); el.textContent = t; el.classList.add('show'); clearTimeout(toastTimer); toastTimer = setTimeout(() => el.classList.remove('show'), 2800); }
 const actions = list => `<div class="actions">${list.map(([act, label, side, on = true, cls = '']) => btn(act, `<span>${label}</span><span>${side || ''}</span>`, on, cls)).join('')}</div>`;
 
 function eventDialog(f) {
   const e = EVENTS[f.event];
   const opt = key => {
     const c = e[key], price = Math.round(E.market(S) * (c.cost || 0));
-    const side = [price && money(price), c.q && `${c.q > 0 ? '+' : ''}${c.q} rating`, c.weeks && `+${c.weeks} wk`, c.hype && 'more buzz'].filter(Boolean).join(' · ');
+    const side = [price && money(price), c.q && `${c.q > 0 ? '+' : ''}${c.q} rating`, c.weeks && `+${c.weeks} wk`, c.hype && 'more buzz', c.mood && `${c.mood > 0 ? '+' : ''}${c.mood} mood`].filter(Boolean).join(' · ');
     return [`choose:${f.id}:${key}`, c.label, side || 'no change', S.cash >= price, key === 'b' ? 'ghost' : ''];
   };
   show(`<h2>On the set of ${esc(f.title)}</h2><p>${e.text}</p>${actions([opt('a'), opt('b')])}`);
@@ -185,8 +213,14 @@ function premiereDialog(f) {
   show(`<h2>Release ${esc(f.title)}</h2><p class="sub">It is ${SEASONS[now]}. ${g.name} does best in ${SEASONS[g.season]}${now === g.season ? ' — perfect timing.' : '.'}</p>
     ${actions([...MARKETING.map((m, i) => [`release:${f.id}:${i}`, m.name, m.cost ? money(E.marketingCost(S, i)) : 'free', S.cash >= E.marketingCost(S, i)]), ['close', 'Hold it for now', '', true, 'ghost']])}`);
 }
+function offerDialog(o) {
+  const t = person(o.id);
+  if (!t) return nextDialog();
+  show(`<h2>${esc(o.by)} is calling</h2><p>${esc(t.name)}'s contract has run out, and ${esc(o.by)} has made an offer. Match it to keep them, or they leave in ${Math.max(0, o.until - S.week)} weeks.</p>
+    ${actions([[`resign:${o.id}`, 'Re-sign for 5 films', money(o.price), S.cash >= o.price], [`letgo:${o.id}`, 'Let them go', '', true, 'ghost']])}`);
+}
 const HELP = `<h2>Silver Screen Studio</h2><p>You run a tiny film studio in 1920.</p>
-  <p><b>1.</b> Under <b>New film</b>, pick a script, a director, a cast and a budget.<br><b>2.</b> Press ▶ and shoot it.<br><b>3.</b> Release it with some marketing, in the right season.<br><b>4.</b> Spend the takings on your lot and on better talent, and move through eight eras of cinema.</p>
+  <p><b>1.</b> Under <b>New film</b>, pick a script, a director, a cast, a format and a budget.<br><b>2.</b> Press ▶ and shoot it. Cut a teaser trailer halfway through.<br><b>3.</b> Release it with some marketing, in the right season, then send the cast on a press tour.<br><b>4.</b> Look after your talent: sign them, watch their mood and energy, and re-sign stars before rivals poach them.<br><b>5.</b> Earn Hits and Blockbusters, win awards, and spend the takings on your lot to move through eight eras of cinema.</p>
   <div class="actions"><button data-act="close">Action!</button></div>`;
 
 function nextDialog() {
@@ -194,17 +228,19 @@ function nextDialog() {
   const n = queue.shift();
   if (n.type === 'event') { const f = S.films.find(x => x.id === n.id); f && f.event != null ? eventDialog(f) : nextDialog(); }
   else if (n.type === 'ready') { const f = S.films.find(x => x.id === n.id); f && f.stage === 'ready' ? premiereDialog(f) : nextDialog(); }
+  else if (n.type === 'offer') { const o = S.offers.find(x => x.id === n.id); o ? offerDialog(o) : nextDialog(); }
   else if (n.type === 'closed') {
     const f = n.film;
-    show(`<h2>${esc(f.title)} has closed</h2><p><span class="gold">${stars(f.q)}</span> critics gave it ${f.q}/100.</p><p>Ticket sales ${money(f.gross)}<br><b class="${f.profit >= 0 ? 'good' : 'bad'}">${f.profit >= 0 ? 'Profit ' : 'Loss '}${money(f.profit)}</b> · fame ${n.fame >= 0 ? '+' : ''}${n.fame}</p>${f.profit > 0 && f.q >= 60 ? '<p class="sub">A sequel script has landed on your desk.</p>' : ''}${actions([['close', 'Onwards']])}`);
+    show(`<h2>${esc(f.title)} has closed</h2><p><span class="gold">${stars(f.q)}</span> critics gave it ${f.q}/100.</p>${f.cert ? `<p><b>${cert(f.cert)}!</b></p>` : ''}<p>Ticket sales ${money(f.gross)}<br><b class="${f.profit >= 0 ? 'good' : 'bad'}">${f.profit >= 0 ? 'Profit ' : 'Loss '}${money(f.profit)}</b> · fame ${n.fame >= 0 ? '+' : ''}${n.fame}</p>${!f.re && f.profit > 0 && f.q >= 60 ? '<p class="sub">A sequel script has landed on your desk.</p>' : ''}${actions([['close', 'Onwards']])}`);
   } else if (n.type === 'awards') {
-    show(`<h2>🏆 Golden Reel Awards ${n.year}</h2><p>Your entry: <b>${esc(n.film.title)}</b> (${n.film.q}/100)</p>${n.won.length ? `<p class="good">You won ${n.won.join(', ')}!</p><p>Prize money ${money(n.prize)} · fame +${n.won.length * 9}</p>` : '<p class="sub">Not this year. The statues went elsewhere.</p>'}${actions([['close', 'Onwards']])}`);
-  }
+    show(`<h2>🏆 Golden Reel Awards ${n.year}</h2><p>Your entry: <b>${esc(n.film.title)}</b> (${n.film.q}/100)</p>${n.won.length ? `<p class="good">You won ${n.won.join(', ')}!</p><p>Prize money ${money(n.prize)} · fame +${n.won.length * 8}</p>` : '<p class="sub">Not this year. The statues went elsewhere.</p>'}${actions([['close', 'Onwards']])}`);
+  } else nextDialog();
 }
 
 function handle(notes) {
   for (const n of notes) {
     if (n.type === 'trend') toast(`Audiences now want ${GENRES[S.trend.hot].name}`);
+    else if (n.type === 'lost') toast(`${n.name} has signed with ${n.by}`);
     else queue.push(n);
   }
   E.checkAchievements(S).forEach(a => toast(`🏅 ${a[1]}`));
@@ -226,24 +262,32 @@ function act(str) {
   if (a === 'tab') { tab = x; scrollTo(0, 0); }
   else if (a === 'script') draft.script = id;
   else if (a === 'dir') draft.director = id;
+  else if (a === 'cut') draft.dir = id;
   else if (a === 'cast') draft.cast = draft.cast.includes(id) ? draft.cast.filter(c => c !== id) : [...draft.cast, id].slice(-3);
+  else if (a === 'cameo') draft.cameo = draft.cameo === id ? null : id;
+  else if (a === 'format') draft.format = id;
   else if (a === 'budget') draft.budget = id;
   else if (a === 'greenlight') {
-    if (E.greenlight(S, draft.script, draft.director, draft.cast, draft.budget)) {
-      draft = { script: null, director: null, cast: [], budget: draft.budget }; tab = 'lot'; speed = speed || 1; scrollTo(0, 0); toast('Cameras rolling!');
+    if (E.greenlight(S, draft.script, draft.director, draft.cast, draft.budget, { format: draft.format, dir: draft.dir, cameoId: draft.cameo })) {
+      draft = { script: null, director: null, cast: [], cameo: null, format: draft.format, dir: draft.dir, budget: draft.budget }; tab = 'lot'; speed = speed || 1; scrollTo(0, 0); toast('Cameras rolling!');
     }
   }
   else if (a === 'refresh') E.refreshScripts(S);
   else if (a === 'event') { const f = S.films.find(v => v.id === id); if (f) eventDialog(f); }
   else if (a === 'choose') { if (E.choose(S, id, y)) dlg.close(); }
+  else if (a === 'teaser') { if (E.teaser(S, id)) toast('Teaser trailer is out'); }
+  else if (a === 'press') { if (E.pressTour(S, id)) toast('The cast hit the road'); }
   else if (a === 'premiere') { const f = S.films.find(v => v.id === id); if (f) premiereDialog(f); }
   else if (a === 'release') { if (E.release(S, id, +y)) { dlg.close(); speed = speed || 1; } }
   else if (a === 'close') dlg.close();
   else if (a === 'sign') E.sign(S, id);
+  else if (a === 'resign') { if (E.resign(S, id)) dlg.close(); }
+  else if (a === 'letgo') { E.letGo(S, id); dlg.close(); }
+  else if (a === 'restore') { if (E.restore(S, id)) { tab = 'lot'; scrollTo(0, 0); toast('Restored print ready. Release it from the Studio tab'); } }
   else if (a === 'scout') E.scout(S, x);
   else if (a === 'build') E.build(S, x);
   else if (a === 'job') { if (E.takeJob(S)) speed = speed || 1; }
-  else if (a === 'advance') { if (E.advance(S)) show(`<h2>${ERAS[S.era].icon} The ${ERAS[S.era].name} era</h2><p>Audiences are bigger, budgets are bigger, and new genres have arrived: ${Object.values(GENRES).filter(g => g.era === S.era).map(g => g.icon + ' ' + g.name).join(', ')}.</p>${actions([['close', 'Onwards']])}`); }
+  else if (a === 'advance') { if (E.advance(S)) show(`<h2>${ERAS[S.era].icon} The ${ERAS[S.era].name} era</h2><p>Audiences are bigger, budgets are bigger, and new genres have arrived: ${Object.values(GENRES).filter(g => g.era === S.era).map(g => g.icon + ' ' + g.name).join(', ') || 'none this time'}.</p>${actions([['close', 'Onwards']])}`); }
   else if (a === 'sell') show(`<h2>Sell the studio?</h2><p>You start again in 1920 with +${E.legacyGain(S)} legacy. Films, cash and facilities are gone; achievements stay.</p>${actions([['sellyes', 'Sell it'], ['close', 'Keep it', '', true, 'ghost']])}`);
   else if (a === 'sellyes') { S = E.sell(S); queue = []; speed = 0; tab = 'lot'; dlg.close(); }
   else if (a === 'reset') show(`<h2>Start over?</h2><p>This deletes your studio for good.</p>${actions([['resetyes', 'Delete and restart'], ['close', 'Cancel', '', true, 'ghost']])}`);
