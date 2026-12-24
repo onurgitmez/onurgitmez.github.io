@@ -84,7 +84,7 @@
   function rpcAsync(fn, body, keepalive) {
     return tokenAsync().then(function (tok) {
       if (!tok) throw new Error('no session');
-      return fetch(base() + '/rest/v1/rpc/' + fn, { method: 'POST', headers: hdrs(tok), body: JSON.stringify(body), keepalive: !!keepalive });
+      return fetch(base() + '/rest/v1/rpc/' + fn, { method: 'POST', headers: hdrs(tok), body: JSON.stringify(body), keepalive: !!keepalive && JSON.stringify(body).length < 60000 });   // browsers refuse bigger keepalive requests
     }).then(function (r) { if (!r.ok) throw new Error('http ' + r.status); return r.json(); });
   }
 
@@ -101,6 +101,11 @@
       GAMES[g].forEach(function (k) {
         var c = byKey[k], local = ls.get(k), mk = m[k];
         if (!c) return;
+        // This device had synced this save and it is gone now: the player pressed Reset in the game.
+        // Don't bring the old game back; the fresh one replaces the cloud copy at the next push.
+        if (local === null && mk) { m[k] = { h: '', ts: c.updated_at }; return; }
+        // The cloud copy is the one we sent while closing the page (the answer never reached us)
+        if (mk && mk.p && mk.p === hash(c.data)) mk = m[k] = { h: mk.p, ts: c.updated_at };
         if (local === c.data) { m[k] = { h: hash(local), ts: c.updated_at }; return; }
         if (local === null) { if (ls.set(k, c.data)) { m[k] = { h: hash(c.data), ts: c.updated_at }; out.applied.push(g); } return; }
         var localChanged = !mk || mk.h !== hash(local), cloudNewer = !mk || tsn(mk.ts) !== tsn(c.updated_at);
@@ -129,8 +134,10 @@
   }
 
   // push what changed since the last sync. Refused if another device saved in between.
+  var again = false;
   function push(games, unloading) {
-    if (!enabled() || stale || pushing) return Promise.resolve();
+    if (!enabled() || stale) return Promise.resolve();
+    if (pushing) { if (unloading) again = true; return Promise.resolve(); }   // send the newer save right after this one
     var m = meta(), jobs = [];
     games.forEach(function (g) {
       GAMES[g].forEach(function (k) {
@@ -141,6 +148,9 @@
     });
     if (!jobs.length) return Promise.resolve();
     pushing = true;
+    // Remember what is on its way, so a push whose answer gets lost isn't mistaken for another device's save
+    jobs.forEach(function (j) { m[j.k] = m[j.k] || { h: '', ts: null }; m[j.k].p = hash(j.v); });
+    saveMeta(m);
     return Promise.all(jobs.map(function (j) {
       return rpcAsync('gm_user_put', { p_game: j.k, p_data: j.v, p_base: j.base }, unloading).then(function (r) {
         var mm = meta();
@@ -148,6 +158,7 @@
       }).catch(function () {});
     })).then(function () {
       pushing = false;
+      if (again && !stale) { again = false; return push(games, unloading); }
       if (stale && !unloading) banner('Another device saved newer progress. Reload to pick it up.', 'Reload', function () { location.reload(); });
     });
   }
@@ -171,7 +182,14 @@
     if (!g || !enabled()) return;
     pull([g]);
     setInterval(function () { push([g]); }, PUSH_EVERY);
-    document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'hidden') push([g], true); });
-    window.addEventListener('pagehide', function () { push([g], true); });
+    // Games write their last save when the page is hidden or closed. These listeners are added after
+    // the game has set up its own, so the game saves first and the newest save is what gets sent.
+    var late = function () {
+      setTimeout(function () {
+        document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'hidden') push([g], true); });
+        window.addEventListener('pagehide', function () { push([g], true); });
+      }, 0);
+    };
+    if (document.readyState === 'complete') late(); else window.addEventListener('load', late);
   })();
 })();

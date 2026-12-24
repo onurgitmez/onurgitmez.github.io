@@ -6,7 +6,7 @@ import {
     C, ACHIEVEMENTS, RANDOM_EVENTS, CHOICE_EVENTS, WONDERS, WONDER_BONUS,
     UNLOCKS, LEGACY_UPGRADES, QUESTS, ERA_NAMES
 } from './config.js';
-import { BUILDING_INFO } from './info.js';
+import { BUILDING_INFO, TECH_INFO } from './info.js';
 import { getGeom, log, formatTime, formatNumber } from './utils.js';
 
 const SAVE_KEY = 'civIdleSave';
@@ -80,7 +80,7 @@ export function invalidate() {
 export const legacyLevel = (id) => G.legacy.upgrades[id] || 0;
 
 function buildModifiers() {
-    const m = { job: {}, res: {}, all: 1 + G.prestigeLevel * 0.05, cost: 1, storage: 1, popMult: 1, popAdd: 0 };
+    const m = { job: {}, res: {}, bld: {}, all: 1 + G.prestigeLevel * 0.05, cost: 1, storage: 1, popMult: 1, popAdd: 0 };
     m.all *= 1 + 0.1 * legacyLevel('efficiency');
     m.storage *= 1 + 0.2 * legacyLevel('storage');
     m.cost *= 1 - 0.05 * legacyLevel('builders');
@@ -102,6 +102,12 @@ function buildModifiers() {
     let sciBonus = 0;
     for (const bn in C.SCIENCE_BLDG) sciBonus += C.SCIENCE_BLDG[bn] * (G.bld[bn] ? G.bld[bn].count : 0);
     if (sciBonus > 0) m.res.science = (m.res.science || 1) * (1 + sciBonus);
+    // Specialist buildings speed up what they store
+    for (const bn in C.PROD_BLDG) {
+        const n = G.bld[bn].count;
+        if (n > 0) for (const r in C.PROD_BLDG[bn]) m.bld[r] = (m.bld[r] || 0) + C.PROD_BLDG[bn][r] * n;
+    }
+    for (const r in m.bld) m.res[r] = (m.res[r] || 1) * (1 + m.bld[r]);
     return m;
 }
 
@@ -123,12 +129,22 @@ export function getInfluenceBonus() {
     return Math.min(C.INFLUENCE_BONUS_MAX, Math.floor(have / C.INFLUENCE_STEP) * C.INFLUENCE_BONUS);
 }
 
+// What the current bonuses use up per second: { spices, influence, chivalry }
+export function getUpkeep() {
+    const out = {};
+    const add = (r, bonus, max) => { if (bonus > 0 && G.pop.total > 0) out[r] = G.pop.total * C.UPKEEP * bonus / max; };
+    add('spices', getSpiceBonus(), C.SPICE_BONUS_MAX);
+    add('influence', getInfluenceBonus(), C.INFLUENCE_BONUS_MAX);
+    add('chivalry', getChivalryBonus(), C.CHIVALRY_BONUS_MAX);
+    return out;
+}
+
 export function getBuffMult() {
     return G.buffs.reduce((mult, b) => mult * b.mult, 1);
 }
 
 // Some penalties never touch Food, so a bad event can't starve the village
-const foodSafeBuff = (b) => b.name === 'Strike';
+const foodSafeBuff = (b) => b.name === 'Strike' || b.name === 'Blackout';
 // Buff multiplier as Food sees it (food-safe penalties left out)
 export function getFoodBuffMult() {
     return G.buffs.reduce((mult, b) => foodSafeBuff(b) ? mult : mult * b.mult, 1);
@@ -186,56 +202,29 @@ export function getMaxPop() {
     return Math.floor(base * mods.popMult);
 }
 
+// Does storage group `key` of a building ('*', 'materials' or a resource) cover resource r?
+const covers = (key, r) => key === r || key === '*' || (key === 'materials' && !C.WAREHOUSE_EXCLUDE.includes(r));
+
 export function recalcCaps() {
-    const b = (name) => G.bld[name].count;
-    const monuments = b('pyramid') * 500 + b('parthenon') * 1000 + b('grandcathedral') * 1500
-        + b('globetheatre') * 2000 + b('eiffeltower') * 3000 + b('spaceelevator') * 5000;
     const storageMult = getModifiers(false).storage;
-
-    for(let r in G.res) {
+    for (let r in G.res) {
         let base = C.BASE_CAP[r] || 0;
-
-        // ERA 0
-        if(r === 'wood') base += getGeom(20, b('stockpile'));
-        if(r === 'food') base += getGeom(50, b('granary'));
-        if(r === 'science') base += getGeom(100, b('library')) + getGeom(2500, b('academy'))
-            + getGeom(13000, b('observatory')) + getGeom(150000, b('nuclearreactor'));
-        if(r === 'faith') base += getGeom(50, b('temple')) + getGeom(100, b('cathedral'));
-        if(r === 'gold') base += getGeom(20, b('vault')) + getGeom(50, b('bank'));
-        if(!C.WAREHOUSE_EXCLUDE.includes(r)) base += getGeom(100, b('warehouse'));
-
-        // ERA 1
-        if(r === 'lumber') base += getGeom(50, b('sawmill'));
-        if(r === 'glass') base += getGeom(50, b('glassworks'));
-        if(r === 'mana') base += getGeom(50, b('magetower'));
-
-        // ERA 2
-        if(r === 'parchment') base += getGeom(30, b('scriptorium')) + getGeom(50, b('printingpress'));
-        if(r === 'weapons' || r === 'armor') base += getGeom(50, b('barracks'));
-        if(r === 'chivalry') base += getGeom(100, b('castle')) + getGeom(100, b('barracks'));
-
-        // ERA 3
-        if(r === 'art') base += getGeom(50, b('museum'));
-        if(r === 'spices') base += getGeom(50, b('shipyard')) + getGeom(50, b('bank'));
-        if(r === 'influence') base += getGeom(100, b('bank')) + getGeom(50, b('museum'));
-
-        // ERA 4
-        if(r === 'oil') base += getGeom(100, b('oilrig'));
-        if(r === 'power') base += getGeom(200, b('powerplant')) + getGeom(500, b('nuclearreactor'));
-        if(r === 'concrete') base += getGeom(100, b('factory'));
-
-        // ERA 5
-        if(r === 'rocketfuel') base += getGeom(100, b('launchpad'));
-        if(r === 'superalloy' || r === 'nanobots') base += getGeom(500, b('launchpad'));
-        if(r === 'antimatter') base += getGeom(10, b('hadroncollider'));
-
-        // Railroads: +500 storage for every resource
-        base += b('railroad') * 500;
-        // Monuments raise every storage limit
-        base += monuments;
-
+        for (const b in C.STORAGE) {
+            for (const key in C.STORAGE[b]) if (covers(key, r)) base += getGeom(C.STORAGE[b][key], G.bld[b].count);
+        }
+        // Railroads and monuments raise every storage limit
+        for (const b in C.STORAGE_FLAT) base += C.STORAGE_FLAT[b] * G.bld[b].count;
         G.res[r].max = Math.floor(base * storageMult);
     }
+}
+
+// Storage the NEXT copy of a building adds: { resource | '*' | 'materials': amount }
+export function getStorageGain(type) {
+    const mult = getModifiers(false).storage;
+    const out = {};
+    if (C.STORAGE_FLAT[type]) out['*'] = C.STORAGE_FLAT[type] * mult;
+    for (const key in C.STORAGE[type] || {}) out[key] = C.STORAGE[type][key] * Math.pow(1.15, G.bld[type].count) * mult;
+    return out;
 }
 
 export function getNetRate(type) {
@@ -368,6 +357,14 @@ export function processProductionTick(dt, offline = false) {
     const baseMods = getModifiers(!offline);
     for (const r in breakdown) delete breakdown[r];
 
+    // Upkeep of the Spices, Influence and Chivalry bonuses. Taken before anyone works, so the
+    // people making them refill the stock in the same tick. Free while the player is away.
+    const upkeep = offline ? {} : getUpkeep();
+    for (const r in upkeep) {
+        G.res[r].cur = Math.max(0, G.res[r].cur - upkeep[r] * dt);
+        breakdown[r] = { upkeep: -upkeep[r] };
+    }
+
     // Arcane Study: stocked Mana makes Scholars work faster (scaled down smoothly when Mana is short)
     const arcaneNeed = G.pop.scholar * C.ARCANE_MANA * dt;
     const arcaneFrac = (arcaneNeed > 0 && G.res.mana.unlocked) ? Math.min(1, G.res.mana.cur / arcaneNeed) : 0;
@@ -398,6 +395,7 @@ export function processProductionTick(dt, offline = false) {
     const rank = (j) => (j === 'scholar' && arcaneFrac > 0) || (j === 'knight' && feastFrac > 0) ? 2 : (hasInputs(j) ? 1 : 0);
     const order = Object.keys(C.PROD).sort((a, b) => rank(b) - rank(a));
     for (const r in potential) delete potential[r];
+    for (const r in upkeep) potential[r] = -upkeep[r];
     let foodGross = 0, foodUse = 0;
     let arcaneDemand = 0, feastDemand = 0;
     const roomEffOf = {}, inputEffOf = {}, bindRes = {};
@@ -633,7 +631,7 @@ const eventApi = {
     addRes,
     killMultiple: (n) => killMultiple(n),
     getMaxPop: () => getMaxPop(),
-    addVillagers: (n) => { G.pop.total += n; G.pop.idle += n; },
+    addVillagers: (n) => addVillagers(n),
     addBuff: (name, mult, seconds) => addBuff(name, mult, seconds)
 };
 
@@ -687,7 +685,7 @@ export function getPendingChoice() {
 
 export function canChoose(index) {
     const c = pendingChoice?.event.choices[index];
-    return !!c && (!c.can || c.can(G));
+    return !!c && (!c.can || c.can(G, eventApi));
 }
 
 export function resolveChoice(index) {
@@ -754,19 +752,49 @@ function checkQuest() {
 }
 
 // ===== PLAYER ACTIONS =====
+// What one click gives: 1 food plus a small slice of everything your people make
+export function getClickGain() {
+    const gain = { food: 1 };
+    for (const r in breakdown) {
+        for (const job in breakdown[r]) {
+            if (breakdown[r][job] > 0) gain[r] = (gain[r] || 0) + breakdown[r][job] * C.CLICK_SECONDS;
+        }
+    }
+    return gain;
+}
+
+let lastClickBonus = 0;
+// Returns what the click gave
 export function manualGather() {
-    addRes('food', 1);
+    const now = Date.now();
+    const full = now - lastClickBonus >= C.CLICK_MIN_GAP;
+    const gain = full ? getClickGain() : { food: 1 };
+    if (full) lastClickBonus = now;
+    for (const r in gain) addRes(r, gain[r]);
     G.stats.manualClicks++;
     unlockAchievement('firstClick');
     hooks.sound('click');
+    hooks.update();
+    return gain;
+}
+
+// New people join: they start in the job picked by the player, or wait as idle
+function addVillagers(n) {
+    if (!(n > 0)) return;
+    const job = G.auto.assign;
+    G.pop.total += n;
+    G.pop[job && isUnlocked('job-' + job) ? job : 'idle'] += n;
+}
+
+export function setAutoAssign(job) {
+    G.auto.assign = C.PROD[job] ? job : '';
     hooks.update();
 }
 
 export function recruitVillager(quiet = false) {
     if(G.res.food.cur >= C.COST_VILLAGER && G.pop.total < getMaxPop()) {
         G.res.food.cur -= C.COST_VILLAGER;
-        G.pop.total++;
-        G.pop.idle++;
+        addVillagers(1);
         G.stats.villagersRecruited++;
         if (!quiet) {
             log("Villager recruited.", "good");
@@ -785,6 +813,7 @@ export function setAutoRecruit(on) {
 export function adjustJob(job, delta) {
     if (!isUnlocked('job-' + job)) return;
     if (delta === 'all') delta = G.pop.idle;
+    if (delta === 'none') delta = -G.pop[job];
     if(delta > 0) {
         const actualDelta = Math.min(delta, G.pop.idle);
         G.pop.idle -= actualDelta;
@@ -848,7 +877,7 @@ export function purchaseTech(tech) {
         G.tech[tech].researched = true;
         G.stats.techResearched++;
         invalidate();
-        log(`Researched ${tech}!`, "good");
+        log(`Researched ${TECH_INFO[tech]?.title || tech}!`, "good");
         hooks.sound('research');
         hooks.update();
         return true;
@@ -945,6 +974,8 @@ export function resetGameState() {
     G.buffs = [];
     G.history = [];
     lastSample = -Infinity;
+    // An unanswered event belongs to the old run
+    if (pendingChoice) { pendingChoice = null; hooks.choiceClosed(); }
 
     for(let r in G.res) {
         G.res[r].cur = 0;
@@ -977,6 +1008,8 @@ export function unlockAchievement(key) {
     hooks.achievement(key);
 }
 
+const techCount = () => Object.values(G.tech).filter(t => t.researched).length;
+const buildingCount = () => Object.values(G.bld).reduce((s, b) => s + b.count, 0);
 const ACHIEVEMENT_CHECKS = {
     pop10: () => G.pop.total >= 10,
     pop50: () => G.pop.total >= 50,
@@ -998,7 +1031,22 @@ const ACHIEVEMENT_CHECKS = {
     buildings100: () => G.stats.buildingsConstructed >= 100,
     gold100: () => G.res.gold.cur >= 100,
     science1M: () => G.res.science.cur >= 1000000,
-    clicks100: () => G.stats.manualClicks >= 100
+    clicks100: () => G.stats.manualClicks >= 100,
+    pop500: () => G.pop.total >= 500,
+    pop1500: () => G.pop.total >= 1500,
+    pop3000: () => G.pop.total >= 3000,
+    tech30: () => techCount() >= 30,
+    techAll: () => techCount() >= Object.keys(G.tech).length,
+    buildings250: () => buildingCount() >= 250,
+    buildings400: () => buildingCount() >= 400,
+    gold10k: () => G.res.gold.cur >= 10000,
+    science5M: () => G.res.science.cur >= 5000000,
+    goodLife: () => getSpiceBonus() >= C.SPICE_BONUS_MAX && getInfluenceBonus() >= C.INFLUENCE_BONUS_MAX && getChivalryBonus() >= C.CHIVALRY_BONUS_MAX,
+    power10k: () => G.res.power.cur >= 10000,
+    antimatter1: () => G.res.antimatter.cur >= 1,
+    clicks1000: () => G.stats.manualClicks >= 1000,
+    prestige3: () => G.prestigeLevel >= 3,
+    legacy500: () => G.legacy.earned >= 500
 };
 
 export function checkAchievements() {
@@ -1048,6 +1096,12 @@ export function importSave(code) {
     }
 }
 
+// Saves can come from a code someone else made, so every value is checked: numbers must be
+// numbers, names must be ones the game knows. Nothing from a save ever reaches the page as HTML.
+const num = (v, min = 0, max = Number.MAX_VALUE) => (typeof v === 'number' && isFinite(v)) ? Math.min(max, Math.max(min, v)) : min;
+const int = (v, min, max) => Math.floor(num(v, min, max));
+const BUFF_NAMES = ['Golden Age', 'Festival', 'Strike', 'Blackout'];
+
 export function loadGame() {
     const save = localStorage.getItem(SAVE_KEY);
     if(!save) return;
@@ -1055,14 +1109,14 @@ export function loadGame() {
         const data = JSON.parse(save);
         if(!data || typeof data !== 'object') throw new Error("Invalid save data");
 
-        G.era = data.era || 0;
-        G.prestigeLevel = data.prestigeLevel || 0;
+        G.era = int(data.era, 0, ERA_NAMES.length - 1);
+        G.prestigeLevel = int(data.prestigeLevel);
 
         if(data.res) {
             for(let key in G.res) {
                 if(data.res[key]) {
-                    G.res[key].cur = data.res[key].cur || 0;
-                    G.res[key].unlocked = data.res[key].unlocked || false;
+                    G.res[key].cur = num(data.res[key].cur);
+                    G.res[key].unlocked = data.res[key].unlocked === true;
                 }
             }
         }
@@ -1071,27 +1125,33 @@ export function loadGame() {
             let safeTotal = 0;
             for(let job in G.pop) {
                 if(job !== 'total' && job !== 'idle') {
-                    let val = data.pop[job];
-                    G.pop[job] = (typeof val === 'number' && !isNaN(val)) ? val : 0;
+                    G.pop[job] = int(data.pop[job]);
                     safeTotal += G.pop[job];
                 }
             }
-            G.pop.idle = (typeof data.pop.idle === 'number' && !isNaN(data.pop.idle)) ? data.pop.idle : 0;
+            G.pop.idle = int(data.pop.idle);
             safeTotal += G.pop.idle;
             G.pop.total = safeTotal;
         }
 
-        if(data.bld) { for(let key in G.bld) if(data.bld[key]) G.bld[key].count = data.bld[key].count || 0; }
-        if(data.tech) { for(let key in G.tech) if(data.tech[key]) G.tech[key].researched = data.tech[key].researched || false; }
-        if(data.stats) G.stats = {...G.stats, ...data.stats};
-        if(data.achievements) G.achievements = {...G.achievements, ...data.achievements};
+        if(data.bld) { for(let key in G.bld) if(data.bld[key]) G.bld[key].count = int(data.bld[key].count, 0, isWonder(key) ? 1 : 2000); }
+        if(data.tech) { for(let key in G.tech) if(data.tech[key]) G.tech[key].researched = data.tech[key].researched === true; }
+        if(data.stats) for (const k in G.stats) G.stats[k] = num(data.stats[k]);
+        if(data.achievements) for (const k in ACHIEVEMENTS) G.achievements[k] = data.achievements[k] === true;
         G.stats.achievementsUnlocked = Object.keys(ACHIEVEMENTS).filter(k => G.achievements[k]).length;
 
-        if (data.legacy) G.legacy = { points: 0, earned: 0, upgrades: {}, ...data.legacy };
-        G.questIndex = data.questIndex || 0;
-        G.buffs = Array.isArray(data.buffs) ? data.buffs : [];
-        G.auto = { recruit: false, ...(data.auto || {}) };
-        G.history = Array.isArray(data.history) ? data.history : [];
+        G.legacy = { points: num(data.legacy?.points), earned: num(data.legacy?.earned), upgrades: {} };
+        for (const id in LEGACY_UPGRADES) {
+            const lvl = int(data.legacy?.upgrades?.[id], 0, LEGACY_UPGRADES[id].max);
+            if (lvl > 0) G.legacy.upgrades[id] = lvl;
+        }
+        G.questIndex = int(data.questIndex, 0, QUESTS.length);
+        G.buffs = (Array.isArray(data.buffs) ? data.buffs : [])
+            .filter(b => b && BUFF_NAMES.includes(b.name))
+            .map(b => ({ name: b.name, mult: num(b.mult, 0.1, 2), until: num(b.until, 0, G.stats.timePlayed + 300) }));
+        G.auto = { recruit: data.auto?.recruit === true, assign: Object.hasOwn(C.PROD, data.auto?.assign || '') ? data.auto.assign : '' };
+        G.history = (Array.isArray(data.history) ? data.history : []).filter(p => p && typeof p === 'object')
+            .slice(-HISTORY_MAX).map(p => ({ t: num(p.t), pop: num(p.pop), science: num(p.science) }));
         if (G.history.length) lastSample = G.history[G.history.length - 1].t;
 
         // Unlocks, bonuses and storage limits must be right before offline progress
@@ -1101,7 +1161,7 @@ export function loadGame() {
         // Saves from older versions can hold more than today's storage allows
         for (const r in G.res) G.res[r].cur = Math.min(G.res[r].cur, G.res[r].max);
 
-        if(data.lastSaveTime) {
+        if(typeof data.lastSaveTime === 'number') {
             const away = (Date.now() - data.lastSaveTime) / 1000;
             if (away > 60) {
                 const result = simulate(Math.min(away, C.OFFLINE_MAX));

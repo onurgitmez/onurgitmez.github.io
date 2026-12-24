@@ -3,30 +3,46 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Civilization Clicker - Enhanced Edition</title>
+    <title>Civilization Clicker</title>
+    <meta name="description" content="Grow a village into a space-faring civilization. Six eras, a web of jobs and resources, and one final wonder to build. Free, in your browser.">
+    <link rel="canonical" href="https://gitmez.com/civilization/">
+    <meta property="og:type" content="website">
+    <meta property="og:url" content="https://gitmez.com/civilization/">
+    <meta property="og:title" content="Civilization Clicker">
+    <meta property="og:description" content="Grow a village into a space-faring civilization. Six eras, free, in your browser.">
+    <meta property="og:image" content="https://gitmez.com/images/civilization-share.jpg">
+    <meta property="og:image:width" content="1200">
+    <meta property="og:image:height" content="630">
+    <meta name="twitter:card" content="summary_large_image">
+    <meta name="theme-color" content="#202024">
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>👑</text></svg>">
     <!-- Version stamp: bump it (node dev/bump-version.mjs) on every release so
          browsers load the new files instead of cached ones. -->
     <script type="importmap">
     { "imports": {
-        "./js/main.js": "./js/main.js?v=19",
-        "./js/state.js": "./js/state.js?v=19",
-        "./js/engine.js": "./js/engine.js?v=19",
-        "./js/ui.js": "./js/ui.js?v=19",
-        "./js/config.js": "./js/config.js?v=19",
-        "./js/info.js": "./js/info.js?v=19",
-        "./js/utils.js": "./js/utils.js?v=19",
-        "./js/chart.js": "./js/chart.js?v=19",
-        "./js/audio.js": "./js/audio.js?v=19"
+        "./js/main.js": "./js/main.js?v=20",
+        "./js/state.js": "./js/state.js?v=20",
+        "./js/engine.js": "./js/engine.js?v=20",
+        "./js/ui.js": "./js/ui.js?v=20",
+        "./js/config.js": "./js/config.js?v=20",
+        "./js/info.js": "./js/info.js?v=20",
+        "./js/utils.js": "./js/utils.js?v=20",
+        "./js/chart.js": "./js/chart.js?v=20",
+        "./js/audio.js": "./js/audio.js?v=20"
     } }
     </script>
-    <link rel="stylesheet" href="style.css?v=19">
-<script src="../sync.js?v=5"></script>
+    <link rel="stylesheet" href="style.css?v=20">
+<script src="../sync.js?v=8"></script>
 </head>
 <body>
     <div id="tooltip" class="tooltip"></div>
 
     <aside>
-        <div class="brand">👑 Civ Idle</div>
+        <div class="brand">
+            <span class="brand-name">👑 Civ Clicker</span>
+            <a class="games-link" href="../games/">← Games</a>
+        </div>
+        <button class="btn-res" id="btn-res" onclick="toggleResources()" aria-expanded="false">▾ All resources</button>
         
         <div class="sb-category">Essentials</div>
         <div class="res-box" id="box-food"><div class="res-header"><span>🍖 Food</span><span id="food-rate" class="rate-neu">+0/s</span></div><div class="res-bar-bg"><div id="food-bar" class="res-bar-fill" style="background: var(--accent-food);"></div></div><div class="res-sub"><span id="food-current">0</span> / <span id="food-max">100</span></div></div>
@@ -82,20 +98,19 @@
     <main>
         <header>
             <div class="tab-bar">
-                <button data-tab="village" class="tab-btn active" onclick="switchTab('village', event)">🏘️ Village</button>
-                <button data-tab="jobs" class="tab-btn" onclick="switchTab('jobs', event)">👷 Jobs</button>
-                <button data-tab="buildings" class="tab-btn" onclick="switchTab('buildings', event)">🏛️ Buildings</button>
-                <button data-tab="tech" class="tab-btn" onclick="switchTab('tech', event)">🔬 Technology</button>
-                <button data-tab="legacy" class="tab-btn" onclick="switchTab('legacy', event)" style="display:none">⭐ Legacy</button>
-                <button data-tab="achievements" class="tab-btn" onclick="switchTab('achievements', event)">🏆 Achievements</button>
-                <button data-tab="stats" class="tab-btn" onclick="switchTab('stats', event)">📊 Statistics</button>
+                <button data-tab="village" class="tab-btn active" onclick="switchTab('village', event)"><span class="t-icon">🏘️</span> <span class="t-long">Village</span><span class="t-short">Village</span></button>
+                <button data-tab="jobs" class="tab-btn" onclick="switchTab('jobs', event)"><span class="t-icon">👷</span> <span class="t-long">Jobs</span><span class="t-short">Jobs</span></button>
+                <button data-tab="buildings" class="tab-btn" onclick="switchTab('buildings', event)"><span class="t-icon">🏛️</span> <span class="t-long">Buildings</span><span class="t-short">Build</span></button>
+                <button data-tab="tech" class="tab-btn" onclick="switchTab('tech', event)"><span class="t-icon">🔬</span> <span class="t-long">Technology</span><span class="t-short">Tech</span></button>
+                <button data-tab="legacy" class="tab-btn" onclick="switchTab('legacy', event)" style="display:none"><span class="t-icon">⭐</span> <span class="t-long">Legacy</span><span class="t-short">Legacy</span></button>
+                <button data-tab="achievements" class="tab-btn" onclick="switchTab('achievements', event)"><span class="t-icon">🏆</span> <span class="t-long">Achievements</span><span class="t-short">Awards</span></button>
+                <button data-tab="stats" class="tab-btn" onclick="switchTab('stats', event)"><span class="t-icon">📊</span> <span class="t-long">Statistics</span><span class="t-short">Stats</span></button>
             </div>
             <div class="header-right">
                 <span style="font-size: 0.9rem; color: var(--text-dim); white-space: nowrap;">Era <span id="current-era">0</span></span>
                 <span id="prestige-level" style="font-size: 0.9rem; color: var(--accent-gold); display:none;">⭐ Prestige <span id="prestige-count">0</span></span>
                 <button onclick="confirmPrestige()" class="btn-prestige" id="btn-prestige" style="display: none;">🌟 Prestige</button>
                 <button onclick="toggleMute()" class="btn-icon" id="btn-mute" title="Sound on/off" aria-label="Sound on/off">🔊</button>
-                <button onclick="confirmReset()" class="btn-reset">🔄 Reset</button>
             </div>
         </header>
 
@@ -119,6 +134,9 @@
                     <label class="toggle" title="Recruits automatically while food is above half full and growing">
                         <input type="checkbox" id="auto-recruit" onchange="setAutoRecruit(this.checked)"> Auto-recruit
                     </label>
+                    <label class="toggle" title="New villagers start in this job instead of waiting as idle">
+                        New villagers: <select id="auto-assign" onchange="setAutoAssign(this.value); this.blur()"></select>
+                    </label>
                 </div>
             </div>
 
@@ -131,7 +149,7 @@
                     <span class="manual-icon">👋</span>
                     <div>
                         <div style="font-weight: 700; font-size: 1.1rem;">Gather Resources</div>
-                        <div style="font-size: 0.85rem; color: var(--text-dim); margin-top: 2px;">+1 Food</div>
+                        <div style="font-size: 0.85rem; color: var(--text-dim); margin-top: 2px;" id="gather-desc">+1 Food</div>
                     </div>
                 </button>
             </div>
@@ -159,7 +177,12 @@
 
         <div id="tab-tech" class="content-area">
             <div class="section-title">Research Technologies</div>
+            <p class="legacy-intro" id="tech-empty" style="display:none"></p>
             <div class="card-grid" id="tech-container"></div>
+            <details id="tech-done-box" class="done-box" style="display:none">
+                <summary id="tech-done-title">Researched</summary>
+                <div class="card-grid" id="tech-done"></div>
+            </details>
         </div>
 
         <div id="tab-legacy" class="content-area">
@@ -190,6 +213,7 @@
             <div class="save-actions">
                 <button class="btn-action" onclick="openExport()">📤 Export save</button>
                 <button class="btn-action" onclick="openImport()">📥 Import save</button>
+                <button class="btn-action btn-danger" onclick="confirmReset()">🔄 Reset everything</button>
             </div>
         </div>
 
@@ -197,6 +221,6 @@
     </main>
 
     <div id="toast-stack"></div>
-    <script type="module" src="js/main.js?v=19"></script>
+    <script type="module" src="js/main.js?v=20"></script>
 </body>
 </html>

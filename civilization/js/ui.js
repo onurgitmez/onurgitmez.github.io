@@ -1,6 +1,6 @@
 // Everything the player sees. Reads state from the engine and calls its actions.
 import { G } from './state.js';
-import { C, ACHIEVEMENTS, WONDERS, WONDER_BONUS, ERA_NAMES, LEGACY_UPGRADES } from './config.js';
+import { C, ACHIEVEMENTS, WONDERS, WONDER_BONUS, ERA_NAMES, LEGACY_UPGRADES, UNLOCKS } from './config.js';
 import { JOB_INFO, BUILDING_INFO, TECH_INFO } from './info.js';
 import { formatTime, formatNumber, formatRate, formatDuration, log } from './utils.js';
 import * as E from './engine.js';
@@ -28,6 +28,37 @@ export function techBonusText(tech) {
     return Object.entries(bonus).map(([job, m]) => `${plural(plainName(JOB_INFO[job].title))} ${multText(m)}`).join(', ');
 }
 
+// "Carpenter & Sawmill": the jobs and buildings a technology opens
+export function techUnlockText(tech) {
+    const names = (UNLOCKS['tech:' + tech] || []).map(id =>
+        id.startsWith('job-') ? plainName(JOB_INFO[id.slice(4)].title)
+            : id.startsWith('build-') ? plainName(BUILDING_INFO[id.slice(6)].title) : null).filter(Boolean);
+    if (!names.length) return TECH_INFO[tech].desc;
+    return names.length === 1 ? names[0] : `${names.slice(0, -1).join(', ')} & ${names[names.length - 1]}`;
+}
+
+const RES_NAMES = { rocketfuel: 'rocket fuel' };
+const WIDE_STORAGE = { '*': 'storage for everything', materials: 'storage for everything except food & science' };
+// What the next copy of a building gives, with real numbers
+function buildingText(type) {
+    const parts = [];
+    if (BUILDING_INFO[type].desc) parts.push(BUILDING_INFO[type].desc);
+    // Resources that get the same amount share one entry: "+300 weapons, armor storage"
+    const groups = {};
+    if (!(E.isWonder(type) && G.bld[type].count)) {
+        const gain = E.getStorageGain(type);
+        for (const r in gain) {
+            if (WIDE_STORAGE[r]) parts.push(`+${formatNumber(gain[r])} ${WIDE_STORAGE[r]}`);
+            else (groups['+' + formatNumber(gain[r])] ||= []).push(RES_NAMES[r] || r);
+        }
+    }
+    for (const g in groups) parts.push(`${g} ${groups[g].join(' & ')} storage`);
+    const prod = {};
+    for (const r in C.PROD_BLDG[type] || {}) (prod[C.PROD_BLDG[type][r]] ||= []).push(RES_NAMES[r] || r);
+    for (const p in prod) parts.push(`+${Math.round(p * 100)}% ${prod[p].join(' & ')} production`);
+    return parts.join(' · ');
+}
+
 // ===== CARD GENERATION =====
 export function generateJobsUI() {
     const container = $('jobs-container');
@@ -41,12 +72,14 @@ export function generateJobsUI() {
                 <span class="card-desc">${job.desc}</span>
                 <span class="card-output" id="jobout-${key}"></span>
                 <div class="job-control">
-                    <button class="job-btn" onclick="window.adjustJob('${key}', -10)">-10</button>
-                    <button class="job-btn" onclick="window.adjustJob('${key}', -1)">-1</button>
-                    <span class="job-count" id="count-${key}">0</span>
-                    <button class="job-btn" onclick="window.adjustJob('${key}', 1)">+1</button>
-                    <button class="job-btn" onclick="window.adjustJob('${key}', 10)">+10</button>
-                    <button class="job-btn job-all" onclick="window.adjustJob('${key}', 'all')" title="Assign every idle villager">All</button>
+                    <div class="job-row">
+                        <button class="job-btn job-none" onclick="window.adjustJob('${key}', 'none')" title="Send everyone in this job back to idle">None</button>
+                        <span class="job-count" id="count-${key}">0</span>
+                        <button class="job-btn job-all" onclick="window.adjustJob('${key}', 'all')" title="Assign every idle villager">All</button>
+                    </div>
+                    <div class="job-row">
+                        ${[-100, -10, -1, 1, 10, 100].map(n => `<button class="job-btn${Math.abs(n) === 100 ? ' job-100' : ''}" onclick="window.adjustJob('${key}', ${n})">${n > 0 ? '+' : ''}${n}</button>`).join('')}
+                    </div>
                 </div>
             </div>`;
     }
@@ -63,7 +96,7 @@ export function generateBuildingsUI() {
         html += `
             <div class="game-card${E.isWonder(key) ? ' wonder-card' : ''}" id="build-${key}" data-tip="build:${key}">
                 <span class="card-title">${bld.title} (<span id="${key}-count">0</span>)</span>
-                <span class="card-desc">${bld.desc}</span>
+                <span class="card-desc" id="${key}-desc"></span>
                 ${bonus}
                 <button id="btn-${key}" class="btn-action" onclick="window.buildSelected('${key}')">
                     <span id="${key}-label" class="btn-label">Build</span>
@@ -79,14 +112,16 @@ export function generateTechUI() {
     const container = $('tech-container');
     if (!container) return;
     let html = '';
-    for (const key in TECH_INFO) {
+    $('tech-done').innerHTML = '';
+    const byCost = Object.keys(TECH_INFO).sort((a, b) => G.tech[a].cost - G.tech[b].cost);
+    for (const key of byCost) {
         const t = TECH_INFO[key];
         const cost = G.tech[key] ? G.tech[key].cost : 0;
         const bonus = techBonusText(key);
         html += `
             <div class="game-card" id="tech-${key}" data-tip="tech:${key}">
                 <span class="card-title">${t.title}</span>
-                <span class="card-desc">${t.desc}</span>
+                <span class="card-desc">Unlocks: ${techUnlockText(key)}</span>
                 ${bonus ? `<span class="card-bonus">⚡ ${bonus}</span>` : ''}
                 <button id="btn-tech-${key}" class="btn-action" onclick="window.purchaseTech('${key}')">${formatNumber(cost)} Science</button>
                 <span class="eta" id="eta-tech-${key}"></span>
@@ -204,13 +239,15 @@ export function updateUI() {
 
     for (const job in G.pop) {
         if (job === 'total' || job === 'idle') continue;
-        setText($(`count-${job}`), formatNumber(G.pop[job]));
+        setText($(`count-${job}`), G.pop[job].toLocaleString('en-US'));
     }
+    document.body.classList.toggle('big-pop', G.pop.total >= 100);
+    updateGoalResources();
 
     updateChoiceButtons();
 
     // Only draw the tab the player can see
-    if (activeTab === 'village') { updateEraProgress(); updateHint(); updateQuest(); updateBuffs(); }
+    if (activeTab === 'village') { updateEraProgress(); updateHint(); updateQuest(); updateBuffs(); updateAutoAssign(); updateGatherText(); }
     if (activeTab === 'jobs') updateJobOutputs();
     if (activeTab === 'buildings') updateBuildings();
     if (activeTab === 'tech') updateTechs();
@@ -234,6 +271,7 @@ function costText(costs) {
 function updateBuildings() {
     for (const b in G.bld) {
         setText($(`${b}-count`), formatNumber(G.bld[b].count));
+        setText($(`${b}-desc`), buildingText(b));
         const btn = $(`btn-${b}`);
         if (!btn) continue;
 
@@ -257,12 +295,15 @@ function updateBuildings() {
 }
 
 function updateTechs() {
+    const done = $('tech-done'), open = $('tech-container');
     for (const t in G.tech) {
         const btn = $(`btn-tech-${t}`);
         if (!btn) continue;
         if (G.tech[t].researched) {
             setText(btn, "Researched");
-            $(`tech-${t}`)?.classList.add('tech-purchased');
+            const card = $(`tech-${t}`);
+            card.classList.add('tech-purchased');
+            if (card.parentNode !== done) done.appendChild(card);   // finished ones move out of the way
             setText($(`eta-tech-${t}`), '');
         } else {
             const ok = G.res.science.cur >= G.tech[t].cost;
@@ -270,6 +311,11 @@ function updateTechs() {
             setText($(`eta-tech-${t}`), ok ? '' : etaText({ science: G.tech[t].cost }));
         }
     }
+    $('tech-done-box').style.display = done.children.length ? '' : 'none';
+    setText($('tech-done-title'), `Researched (${done.children.length})`);
+    const left = [...open.children].some(c => !c.classList.contains('locked'));
+    $('tech-empty').style.display = left ? 'none' : '';
+    setText($('tech-empty'), G.era < 5 ? 'Nothing left to research in this era. Build its wonder to open more.' : 'You have researched everything.');
 }
 
 // "Each: +3.75 food/s, -1 wood/s" with all bonuses applied
@@ -293,6 +339,52 @@ function updateJobOutputs() {
         }
         setText(el, text);
     }
+}
+
+// ===== VILLAGE CONTROLS =====
+let assignSig = '';
+function updateAutoAssign() {
+    const sel = $('auto-assign');
+    if (!sel || document.activeElement === sel) return;   // don't rebuild while it is open
+    const jobs = Object.keys(JOB_INFO).filter(j => E.isUnlocked('job-' + j));
+    const sig = jobs.join();
+    if (sig !== assignSig || !sel.options.length) {
+        assignSig = sig;
+        sel.innerHTML = '<option value="">Stay idle</option>' + jobs.map(j => `<option value="${j}">${JOB_INFO[j].title}</option>`).join('');
+    }
+    const want = jobs.includes(G.auto.assign) ? G.auto.assign : '';
+    if (sel.value !== want) sel.value = want;
+}
+
+function updateGatherText() {
+    const gain = E.getClickGain();
+    const others = Object.keys(gain).filter(r => r !== 'food').length;
+    setText($('gather-desc'), `+${formatNumber(gain.food)} Food` + (others ? ` and a little of ${others === 1 ? 'the other resource' : `the ${others} other resources`} you make` : ''));
+}
+
+const resIcon = (r) => $(`box-${r}`)?.querySelector('.res-header span')?.textContent.split(' ')[0] || '';
+export function showClickGain(event, gain) {
+    const top = Object.entries(gain).filter(([r, v]) => v >= 1 && (r === 'food' || G.res[r].cur < G.res[r].max)).sort((a, b) => b[1] - a[1]).slice(0, 3);
+    floatText(event, top.map(([r, v]) => `+${formatNumber(v)} ${resIcon(r)}`).join('  '));
+}
+
+// Phones show a short list of resources (the essentials and what the current wonder needs)
+// until the player opens the full list.
+export function toggleResources() {
+    const open = document.body.classList.toggle('res-open');
+    setText($('btn-res'), open ? '▴ Show less' : '▾ All resources');
+    $('btn-res').setAttribute('aria-expanded', open);
+    document.querySelector('aside').scrollTop = 0;
+}
+
+let goalSig = '';
+function updateGoalResources() {
+    const wonder = getCurrentWonder();
+    const goal = ['food', 'wood', 'science', ...Object.keys(wonder ? G.bld[wonder].base : {})];
+    const sig = goal.join();
+    if (sig === goalSig) return;
+    goalSig = sig;
+    document.querySelectorAll('aside .res-box').forEach(b => b.classList.toggle('goal', goal.includes(b.id.replace('box-', ''))));
 }
 
 // ===== VILLAGE: ERA PROGRESS, QUESTS, BUFFS, HINTS =====
@@ -355,6 +447,12 @@ function updateQuest() {
     if (el.dataset.html !== html) { el.dataset.html = html; el.innerHTML = html; }
 }
 
+// " · fades in 5m" when a bonus uses up more than is being made
+function fadeText(r) {
+    const rate = E.getNetRate(r);
+    return rate < -0.001 ? ` · ⚠️ runs out in ${formatDuration(G.res[r].cur / -rate)}` : '';
+}
+
 function updateBuffs() {
     const el = $('buffs');
     if (!el) return;
@@ -365,9 +463,9 @@ function updateBuffs() {
     }).join('')
         + (E.status.arcane > 0.01 ? `<span class="buff buff-good">🔮 Arcane Study +${Math.round((C.ARCANE_BOOST - 1) * E.status.arcane * 100)}% Science</span>` : '')
         + (E.status.feast > 0.01 ? `<span class="buff buff-good">🍺 Feasting +${Math.round((C.FEAST_BOOST - 1) * E.status.feast * 100)}% Chivalry</span>` : '')
-        + (E.getSpiceBonus() > 0 ? `<span class="buff buff-good">🌶️ Spices +${Math.round(E.getSpiceBonus() * 100)}% Food</span>` : '')
-        + (E.getInfluenceBonus() > 0 ? `<span class="buff buff-good">🏛️ Influence +${Math.round(E.getInfluenceBonus() * 100)}% Gold & Art</span>` : '')
-        + (E.getChivalryBonus() > 0 ? `<span class="buff buff-good">⚜️ Chivalry +${Math.round(E.getChivalryBonus() * 100)}% all production</span>` : '');
+        + (E.getSpiceBonus() > 0 ? `<span class="buff buff-good">🌶️ Spices +${Math.round(E.getSpiceBonus() * 100)}% Food${fadeText('spices')}</span>` : '')
+        + (E.getInfluenceBonus() > 0 ? `<span class="buff buff-good">🏛️ Influence +${Math.round(E.getInfluenceBonus() * 100)}% Gold & Art${fadeText('influence')}</span>` : '')
+        + (E.getChivalryBonus() > 0 ? `<span class="buff buff-good">⚜️ Chivalry +${Math.round(E.getChivalryBonus() * 100)}% all production${fadeText('chivalry')}</span>` : '');
     if (el.dataset.html !== html) { el.dataset.html = html; el.innerHTML = html; }
 }
 
@@ -620,7 +718,7 @@ function tipContent(key) {
         const parts = Object.entries(E.breakdown[id] || {}).sort((a, b) => b[1] - a[1]);
         if (parts.length === 0) lines.push('Nothing makes or uses this yet.');
         for (const [job, v] of parts) {
-            const who = job === 'eating' ? '🍽️ Villagers eating' : job === 'arcane' ? '🔮 Scholars studying (Arcane Study)' : job === 'feast' ? '🍺 Knights feasting' : `${JOB_INFO[job].title} ×${G.pop[job]}`;
+            const who = job === 'eating' ? '🍽️ Villagers eating' : job === 'arcane' ? '🔮 Scholars studying (Arcane Study)' : job === 'feast' ? '🍺 Knights feasting' : job === 'upkeep' ? '🏘️ Used by your people (bonus upkeep)' : `${JOB_INFO[job].title} ×${G.pop[job]}`;
             lines.push(`${who}: ${formatRate(v)}`);
         }
         const rate = E.getNetRate(id);
@@ -643,7 +741,7 @@ function tipContent(key) {
         }
     } else if (kind === 'build') {
         title = BUILDING_INFO[id].title;
-        lines.push(BUILDING_INFO[id].desc);
+        lines.push(buildingText(id));
         if (WONDER_BONUS[id]) lines.push(`✨ ${WONDER_BONUS[id].text}`);
         lines.push(`Owned: ${G.bld[id].count}`);
         if (!(E.isWonder(id) && G.bld[id].count)) {
@@ -653,7 +751,7 @@ function tipContent(key) {
         }
     } else if (kind === 'tech') {
         title = TECH_INFO[id].title;
-        lines.push(`Unlocks: ${TECH_INFO[id].desc}`);
+        lines.push(`Unlocks: ${techUnlockText(id)}`);
         const bonus = techBonusText(id);
         if (bonus) lines.push(`⚡ ${bonus}`);
         if (!G.tech[id].researched) {

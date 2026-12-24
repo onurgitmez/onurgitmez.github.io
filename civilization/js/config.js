@@ -81,6 +81,67 @@ export const C = {
     CHIVALRY_STEP: 40,
     CHIVALRY_BONUS: 0.01,
     CHIVALRY_BONUS_MAX: 0.25,
+    // Upkeep: people use up what gives them the bonus. At the full bonus each person uses this
+    // much Spices, Influence and Chivalry per second (less when the bonus is smaller).
+    // Nothing is used up while you are away.
+    UPKEEP: 0.002,
+
+    // Clicking: each click also gives this many seconds of everything your people make
+    CLICK_SECONDS: 0.05,
+    CLICK_MIN_GAP: 80,   // ms; faster clicks (auto-clickers) only give the +1 food
+
+    // STORAGE per building: first copy's amount; every next copy adds 15% more, like its cost.
+    // '*' = every resource, 'materials' = every resource except food & science
+    STORAGE: {
+        stockpile: { wood: 20 },
+        granary: { food: 50 },
+        warehouse: { materials: 100 },
+        vault: { gold: 60 },
+        library: { science: 100 },
+        temple: { faith: 150 },
+        sawmill: { lumber: 150 },
+        glassworks: { glass: 150 },
+        academy: { science: 2500 },
+        magetower: { mana: 200 },
+        castle: { chivalry: 100 },
+        cathedral: { faith: 1000 },
+        barracks: { weapons: 300, armor: 300, chivalry: 100 },
+        scriptorium: { parchment: 150 },
+        bank: { gold: 300, influence: 300, spices: 300 },
+        museum: { art: 400, influence: 200 },
+        shipyard: { spices: 400 },
+        observatory: { science: 13000 },
+        printingpress: { parchment: 300 },
+        oilrig: { oil: 1000 },
+        powerplant: { power: 2000 },
+        factory: { concrete: 1500 },
+        nuclearreactor: { power: 2000, science: 150000 },
+        launchpad: { rocketfuel: 1500, superalloy: 1500, nanobots: 1500 },
+        hadroncollider: { antimatter: 150 }
+    },
+    // Fixed storage (every copy adds the same) for every resource
+    STORAGE_FLAT: { railroad: 500, pyramid: 500, parthenon: 1000, grandcathedral: 1500, globetheatre: 2000, eiffeltower: 3000, spaceelevator: 5000 },
+
+    // Specialist buildings also speed up what they store (per building)
+    PROD_BLDG: {
+        vault: { gold: 0.02 },
+        temple: { faith: 0.02 },
+        sawmill: { lumber: 0.03 },
+        glassworks: { glass: 0.03 },
+        magetower: { mana: 0.03 },
+        cathedral: { faith: 0.05 },
+        barracks: { weapons: 0.03, armor: 0.03 },
+        scriptorium: { parchment: 0.03 },
+        bank: { gold: 0.03 },
+        museum: { art: 0.04 },
+        shipyard: { spices: 0.04 },
+        printingpress: { parchment: 0.04 },
+        oilrig: { oil: 0.05 },
+        powerplant: { power: 0.03 },
+        factory: { concrete: 0.05 },
+        launchpad: { rocketfuel: 0.05, superalloy: 0.05, nanobots: 0.05 },
+        hadroncollider: { antimatter: 0.05 }
+    },
 
     // BASE CAPS
     BASE_CAP: {
@@ -279,6 +340,21 @@ export const ACHIEVEMENTS = {
     science1M: { name: "Knowledge is Power", desc: "Accumulate 1M science", icon: "📚", unlocked: false },
     clicks100: { name: "Clicker", desc: "Manually gather 100 times", icon: "🖱️", unlocked: false },
     prestige1: { name: "New Beginnings", desc: "Prestige for the first time", icon: "⭐", unlocked: false },
+    pop500: { name: "Metropolis", desc: "Reach 500 population", icon: "🌇", unlocked: false },
+    pop1500: { name: "Great Nation", desc: "Reach 1,500 population", icon: "🗺️", unlocked: false },
+    pop3000: { name: "Superpower", desc: "Reach 3,000 population", icon: "🌍", unlocked: false },
+    tech30: { name: "Polymath", desc: "Research 30 technologies in one run", icon: "🧠", unlocked: false },
+    techAll: { name: "Nothing Left to Learn", desc: "Research every technology in one run", icon: "🎓", unlocked: false },
+    buildings250: { name: "City Planner", desc: "Own 250 buildings at once", icon: "🏙️", unlocked: false },
+    buildings400: { name: "Megastructure", desc: "Own 400 buildings at once", icon: "🌃", unlocked: false },
+    gold10k: { name: "Treasury", desc: "Hold 10,000 gold", icon: "🏦", unlocked: false },
+    science5M: { name: "Think Tank", desc: "Hold 5M science", icon: "💫", unlocked: false },
+    goodLife: { name: "The Good Life", desc: "Have the full Spices, Influence and Chivalry bonuses at once", icon: "⚜️", unlocked: false },
+    power10k: { name: "Lights On", desc: "Hold 10,000 power", icon: "⚡", unlocked: false },
+    antimatter1: { name: "Handle With Care", desc: "Make your first antimatter", icon: "⚛️", unlocked: false },
+    clicks1000: { name: "Busy Hands", desc: "Manually gather 1,000 times", icon: "👆", unlocked: false },
+    prestige3: { name: "History Repeats", desc: "Prestige 3 times", icon: "🌟", unlocked: false },
+    legacy500: { name: "Dynasty", desc: "Earn 500 Legacy points in total", icon: "👑", unlocked: false },
     victory: { name: "Civilization Complete", desc: "Build Space Elevator", icon: "🎉", unlocked: false }
 };
 
@@ -302,6 +378,7 @@ export const RANDOM_EVENTS = [
 // Choice events wait for the player to decide. If nobody answers in time, the
 // option marked `def` is chosen. Amounts scale with storage so they stay relevant.
 const pct = (G, r, p) => Math.floor(G.res[r].max * p);
+const refugeeRoom = (G, api) => Math.max(0, Math.min(10, api.getMaxPop() - G.pop.total));
 export const CHOICE_EVENTS = [
     {
         id: 'merchant', name: "🐪 Traveling Merchant", type: 'good',
@@ -322,10 +399,11 @@ export const CHOICE_EVENTS = [
     },
     {
         id: 'refugees', name: "🧳 Refugees", type: 'good',
-        canFire: (G, api) => api.getMaxPop() - G.pop.total >= 3,
-        desc: (G, api) => `${Math.min(10, api.getMaxPop() - G.pop.total)} refugees ask to join your people. They are hungry.`,
+        canFire: (G, api) => refugeeRoom(G, api) >= 3,
+        desc: (G, api) => `${refugeeRoom(G, api)} hungry refugees ask to join your people. Each one you have room for eats 3% of your food.`,
         choices: [
-            { label: "Welcome them", effect: (G, api) => { api.addVillagers(Math.min(10, api.getMaxPop() - G.pop.total)); G.res.food.cur *= 0.7; } },
+            // The town may have filled up since they asked: only those who fit come in (and eat)
+            { label: "Welcome them", can: (G, api) => refugeeRoom(G, api) >= 1, effect: (G, api) => { const n = refugeeRoom(G, api); api.addVillagers(n); G.res.food.cur *= 1 - 0.03 * n; } },
             { label: "Turn them away", def: true, effect: () => {} }
         ]
     },
@@ -375,10 +453,11 @@ export const CHOICE_EVENTS = [
     },
     {
         id: 'solarflare', name: "☀️ Solar Flare", type: 'bad', minEra: 5,
-        desc: () => `A solar flare threatens the grid. Shield it with 30% of your power, or lose 60% of stored power.`,
+        canFire: (G) => G.res.power.unlocked && G.pop.operator + G.pop.nucleartech + G.pop.capitalist > 0,
+        desc: (G) => `A solar flare threatens the grid. Spend ${pct(G, 'power', 0.3).toLocaleString('en-US')} power to shield it, or switch it off: you keep your power, but production (except Food) drops 30% for 90 seconds.`,
         choices: [
-            { label: "Shield the grid", can: (G) => G.res.power.unlocked, effect: (G) => { G.res.power.cur *= 0.7; } },
-            { label: "Take the hit", def: true, effect: (G) => { G.res.power.cur *= 0.4; } }
+            { label: "Shield the grid", can: (G) => G.res.power.cur >= pct(G, 'power', 0.3), effect: (G) => { G.res.power.cur -= pct(G, 'power', 0.3); } },
+            { label: "Switch it off", def: true, effect: (G, api) => api.addBuff('Blackout', 0.7, 90) }
         ]
     }
 ];

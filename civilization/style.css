@@ -350,3 +350,93 @@ header { gap: 12px; }
 .tab-bar::-webkit-scrollbar { display: none; }
 .tab-btn { white-space: nowrap; }
 .header-right { flex-shrink: 0; }
+
+
+/* ===== v20: job buttons, finished techs, compact phone layout ===== */
+button, select, a { touch-action: manipulation; }   /* fast taps never zoom the page */
+.brand { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 1.2rem; white-space: nowrap; }
+.games-link { font-size: 0.75rem; font-weight: 600; color: var(--text-dim); text-decoration: none; text-transform: none; border: 1px solid var(--border); border-radius: 6px; padding: 5px 8px; }
+.games-link:hover { color: var(--text-main); background: var(--bg-hover); }
+.btn-res { display: none; }
+.t-short { display: none; }
+.btn-danger { color: var(--accent-danger); }
+.toggle select { background: var(--bg-dark); color: var(--text-main); border: 1px solid var(--border); border-radius: 6px; padding: 5px 6px; font: inherit; max-width: 170px; }
+
+.job-control { flex-direction: column; align-items: stretch; gap: 4px; }
+.job-row { display: flex; align-items: center; gap: 4px; }
+.job-row .job-btn { flex: 1; min-width: 0; padding: 0 2px; font-family: inherit; font-size: 0.82rem; }
+.job-count { flex: 1.4; font-size: 1.05rem; }
+.job-100 { display: none; }
+.big-pop .job-100 { display: block; }
+
+.wonder-card.tech-purchased { order: 1; }            /* built wonders go to the end */
+.tech-purchased { pointer-events: auto; }
+.tech-purchased .btn-action { pointer-events: none; }
+.done-box { margin-top: 24px; }
+.done-box summary { cursor: pointer; font-weight: 700; color: var(--text-dim); padding: 12px 0; }
+.header-right { font-size: 0.9rem; }
+
+@media (max-width: 800px) {
+    aside {
+        max-height: none; flex-shrink: 0; overflow: visible; padding: 8px 10px; gap: 5px;
+        grid-template-columns: repeat(3, 1fr);
+    }
+    .brand { margin: 0; font-size: 0.95rem; justify-content: flex-start; min-height: 32px; }
+    .btn-res { display: block; order: 2; grid-column: 1 / -1; background: none; border: none; color: var(--text-dim); font: 600 0.75rem 'Rubik', sans-serif; padding: 5px; min-height: 28px; cursor: pointer; }
+    .sb-category { display: none; }
+    aside .res-box { padding: 5px 7px; min-width: 0; }
+    aside .res-box:not(.goal) { display: none; }
+    .res-header { font-size: 0.72rem; margin-bottom: 0; gap: 4px; white-space: nowrap; }
+    .res-header span:first-child { overflow: hidden; text-overflow: ellipsis; }
+    .res-bar-bg { margin-top: 3px; height: 4px; }
+    .res-sub { font-size: 0.66rem; margin-top: 2px; }
+    /* Full list opened */
+    .res-open aside { max-height: 60dvh; overflow-y: auto; }
+    .res-open aside .res-box { display: block; }
+    .res-open .btn-res { order: -1; position: sticky; top: -8px; z-index: 2; background: var(--bg-panel); }
+    .res-open .brand { order: -2; }
+
+    /* Era, prestige level and sound sit next to the game's name */
+    header { position: static; padding: 0; }
+    .header-right { position: fixed; top: 8px; right: 10px; width: auto; padding: 0; z-index: 20; flex-wrap: nowrap; gap: 6px; background: var(--bg-panel); }
+    .header-right > span { font-size: 0.75rem !important; }
+    .header-right .btn-prestige { display: none !important; }   /* it is in the Legacy tab */
+    .btn-icon { min-height: 32px; }
+    main { position: static; }
+
+    .tab-bar { gap: 0; justify-content: space-between; }
+    .tab-btn { flex: 1; padding: 6px 2px 5px; font-size: 0.66rem; display: flex; flex-direction: column; align-items: center; gap: 2px; min-width: 0; }
+    .tab-btn .t-icon { font-size: 1.15rem; }
+    .t-long { display: none; }
+    .t-short { display: inline; }
+
+    .section-title { margin: 8px 0 10px; font-size: 1rem; }
+    .buy-amount { margin-top: 0; }
+    .card-grid { gap: 8px; }
+    .game-card { padding: 10px 12px; }
+    .card-title { font-size: 0.95rem; margin-bottom: 2px; }
+    .card-desc { font-size: 0.78rem; margin-bottom: 6px; }
+    .card-output, .card-bonus { margin: 0 0 6px; font-size: 0.72rem; }
+    .eta { min-height: 0; margin-top: 4px; }
+    .job-row .job-btn { height: 36px; }
+}
+@media (min-width: 801px) and (max-width: 1450px) {
+    header { padding: 0 18px; }
+    .tab-bar { gap: 10px; }
+    .tab-btn { font-size: 0.88rem; }
+    .t-long { display: none; }
+    .t-short { display: inline; }
+}
+@media (max-width: 800px) {
+    /* One row of job buttons, count in the middle */
+    .job-control { flex-direction: row; flex-wrap: nowrap; align-items: center; gap: 3px; padding: 3px; }
+    .job-control .job-row { display: contents; }
+    .job-row .job-btn { font-size: 0.7rem; padding: 0; }
+    .job-row:last-child .job-btn:nth-child(-n+3) { order: 1; }
+    .job-row .job-count { order: 2; font-size: 0.9rem; }
+    .job-row:last-child .job-btn:nth-child(n+4) { order: 3; }
+    .job-row .job-all { order: 4; }
+    .stat-grid { grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 0; }
+    .stat-card { padding: 10px 12px; }
+    .stat-card-value { font-size: 1.15rem; }
+}

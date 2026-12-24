@@ -17,9 +17,11 @@ Object.assign(E.hooks, {
 
 // 2. Functions used by onclick="" attributes in the HTML
 Object.assign(window, {
-    manualGather: (event) => { E.manualGather(); UI.floatText(event, '+1 🍖'); },
+    manualGather: (event) => UI.showClickGain(event, E.manualGather()),
     recruitVillager: () => E.recruitVillager(),
     setAutoRecruit: E.setAutoRecruit,
+    setAutoAssign: E.setAutoAssign,
+    toggleResources: UI.toggleResources,
     adjustJob: E.adjustJob,
     buildSelected: UI.buildSelected,
     setBuyAmount: UI.setBuyAmount,

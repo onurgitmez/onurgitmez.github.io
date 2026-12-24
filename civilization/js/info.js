@@ -24,7 +24,7 @@ export const JOB_INFO = {
         armorsmith: { title: "🛡️ Armorsmith", desc: "Crafts armor" },
         weaponsmith: { title: "⚔️ Weaponsmith", desc: "Forges weapons" },
         knight: { title: "🐴 Knight", desc: "Upholds chivalry (+50% while Ale is in stock; +1% all production per 40 stored)" },
-        inquisitor: { title: "⚖️ Inquisitor", desc: "Enforces faith" },
+        inquisitor: { title: "⚖️ Inquisitor", desc: "Turns faith into chivalry" },
         // Era 3
         chemist: { title: "🧪 Chemist", desc: "Makes gunpowder" },
         musketeer: { title: "🔫 Musketeer", desc: "Turns gunpowder into influence (+1% Gold & Art per 25 stored)" },
@@ -37,7 +37,7 @@ export const JOB_INFO = {
         factoryworker: { title: "🏭 Factory Worker", desc: "Makes concrete" },
         engineer: { title: "⚙️ Engineer", desc: "Builds engines" },
         operator: { title: "⚡ Operator", desc: "Generates power" },
-        capitalist: { title: "💼 Capitalist", desc: "Invests" },
+        capitalist: { title: "💼 Capitalist", desc: "Turns gold into power" },
         labtech: { title: "🧪 Lab Technician", desc: "Turns Power into Science (needs Power)" },
         tapper: { title: "🌴 Tapper", desc: "Taps rubber" },
         // Era 5
@@ -51,52 +51,56 @@ export const JOB_INFO = {
         physicist: { title: "⚛️ Physicist", desc: "Antimatter" }
     };
 
+// Storage and production bonuses are not written here: the game adds them from config.js,
+// with the amount the next copy really gives.
 export const BUILDING_INFO = {
     // Era 0
         hut: { title: "🏚️ Hut", desc: "+5 max population" },
-        stockpile: { title: "📦 Stockpile", desc: "+20 wood storage" },
-        granary: { title: "🌾 Granary", desc: "+50 food storage" },
-        warehouse: { title: "🏭 Warehouse", desc: "+100 storage for every resource except food & science" },
-        vault: { title: "🏦 Vault", desc: "+20 gold storage" },
+        stockpile: { title: "📦 Stockpile", desc: "" },
+        granary: { title: "🌾 Granary", desc: "" },
+        warehouse: { title: "🏭 Warehouse", desc: "" },
+        vault: { title: "🏦 Vault", desc: "" },
         house: { title: "🏠 House", desc: "+10 max population" },
-        library: { title: "📚 Library", desc: "+100 science storage, +1% science" },
-        temple: { title: "⛪ Temple", desc: "+50 faith storage" },
-        pyramid: { title: "🔺 Great Pyramid", desc: "Monument (Era 1)" },
+        library: { title: "📚 Library", desc: "+1% science" },
+        temple: { title: "⛪ Temple", desc: "" },
+        pyramid: { title: "🔺 Great Pyramid", desc: "Wonder: begins Era 1" },
         // Era 1
-        sawmill: { title: "🪚 Sawmill", desc: "+50 lumber storage" },
-        glassworks: { title: "🏺 Glassworks", desc: "+50 glass storage" },
-        academy: { title: "🎓 Academy", desc: "+2,500 science storage, +3% science" },
-        magetower: { title: "🗼 Mage Tower", desc: "+50 mana storage" },
+        sawmill: { title: "🪚 Sawmill", desc: "" },
+        glassworks: { title: "🏺 Glassworks", desc: "" },
+        academy: { title: "🎓 Academy", desc: "+3% science" },
+        magetower: { title: "🗼 Mage Tower", desc: "" },
         colosseum: { title: "🏟️ Colosseum", desc: "+30 max pop" },
-        parthenon: { title: "🏛️ Parthenon", desc: "Monument (Era 2)" },
+        parthenon: { title: "🏛️ Parthenon", desc: "Wonder: begins Era 2" },
         // Era 2
         castle: { title: "🏰 Castle", desc: "+50 max population" },
-        cathedral: { title: "⛪ Cathedral", desc: "+100 faith storage" },
-        barracks: { title: "⚔️ Barracks", desc: "+50 weapons storage" },
-        scriptorium: { title: "📜 Scriptorium", desc: "+30 parchment storage, +2% science" },
-        grandcathedral: { title: "⛪ Grand Cathedral", desc: "Monument (Era 3)" },
+        cathedral: { title: "⛪ Cathedral", desc: "" },
+        barracks: { title: "⚔️ Barracks", desc: "" },
+        scriptorium: { title: "📜 Scriptorium", desc: "+2% science" },
+        grandcathedral: { title: "⛪ Grand Cathedral", desc: "Wonder: begins Era 3" },
         // Era 3
-        bank: { title: "🏦 Bank", desc: "+50 gold storage, +100 influence storage, +50 spices storage" },
-        museum: { title: "🖼️ Museum", desc: "+50 art storage, +50 influence storage" },
-        shipyard: { title: "⛵ Shipyard", desc: "+50 spices storage (spices give +1% Food per 10 stored)" },
-        observatory: { title: "🔭 Observatory", desc: "+13,000 science storage, +5% science (costs parchment)" },
-        printingpress: { title: "📰 Printing Press", desc: "+50 parchment storage, +4% science" },
-        globetheatre: { title: "🎭 Globe Theatre", desc: "Monument (Era 4)" },
+        bank: { title: "🏦 Bank", desc: "" },
+        museum: { title: "🖼️ Museum", desc: "" },
+        shipyard: { title: "⛵ Shipyard", desc: "Spices give +1% Food per 10 stored" },
+        observatory: { title: "🔭 Observatory", desc: "+5% science (costs parchment)" },
+        printingpress: { title: "📰 Printing Press", desc: "+4% science" },
+        globetheatre: { title: "🎭 Globe Theatre", desc: "Wonder: begins Era 4" },
         // Era 4
-        oilrig: { title: "🛢️ Oil Rig", desc: "+100 oil storage" },
-        powerplant: { title: "⚡ Power Plant", desc: "+200 power storage" },
-        factory: { title: "🏭 Factory", desc: "+100 concrete storage" },
+        oilrig: { title: "🛢️ Oil Rig", desc: "" },
+        powerplant: { title: "⚡ Power Plant", desc: "" },
+        factory: { title: "🏭 Factory", desc: "" },
         skyscraper: { title: "🏢 Skyscraper", desc: "+100 max population" },
-        railroad: { title: "🚂 Railroad", desc: "+500 storage for every resource" },
-        eiffeltower: { title: "🗼 Eiffel Tower", desc: "Monument (Era 5)" },
+        railroad: { title: "🚂 Railroad", desc: "" },
+        eiffeltower: { title: "🗼 Eiffel Tower", desc: "Wonder: begins Era 5" },
         // Era 5
-        nuclearreactor: { title: "☢️ Nuclear Reactor", desc: "+500 power, +150,000 science storage" },
-        launchpad: { title: "🚀 Launch Pad", desc: "+100 rocket fuel, +500 superalloy & nanobot storage" },
+        nuclearreactor: { title: "☢️ Nuclear Reactor", desc: "" },
+        launchpad: { title: "🚀 Launch Pad", desc: "" },
         cryochamber: { title: "❄️ Cryochamber", desc: "+200 max population" },
-        hadroncollider: { title: "⚛️ Hadron Collider", desc: "+10 antimatter storage" },
+        hadroncollider: { title: "⚛️ Hadron Collider", desc: "" },
         spaceelevator: { title: "🛰️ Space Elevator", desc: "Victory!" }
     };
 
+// What a technology unlocks is listed automatically from UNLOCKS (config.js); desc is only
+// shown for technologies that unlock no job or building.
 export const TECH_INFO = {
     // Era 0
         stoneTools: { title: "🪨 Stone Tools", desc: "Mason, Digger, Hunter & Library" },

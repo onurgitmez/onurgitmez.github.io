@@ -159,7 +159,8 @@ export const G = {
     // Temporary production effects: { name, mult, until } (until = timePlayed seconds)
     buffs: [],
     // Player toggles
-    auto: { recruit: false },
+    // assign: job that new villagers start in ('' = they wait as idle)
+    auto: { recruit: false, assign: '' },
     // Samples for the Statistics chart: { t, pop, science, food }
     history: [],
     lastSaveTime: Date.now()
