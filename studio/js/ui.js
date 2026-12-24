@@ -41,12 +41,12 @@ function filmCard(f) {
 function viewLot() {
   const era = ERAS[S.era], n = E.nextEra(S);
   let h = '';
-  if (E.broke(S)) h += `<div class="card"><h3>The bank is calling</h3><small>An investor will put up ${money(E.market(S) * 1.2)} to keep the cameras rolling, for a little of your reputation.</small><div class="foot">${btn('bailout', 'Take the deal', true)}</div></div>`;
+  if (E.broke(S)) h += `<div class="card"><h3>The bank is calling</h3><small>You can't afford a proper film. An investor will top your cash up to ${money(E.market(S) * E.BACKING)}, for a little of your reputation.</small><div class="foot">${btn('bailout', 'Take the deal', true)}</div></div>`;
   if (n) {
     const chip = (ok, t) => `<span class="chip ${ok ? 'good' : ''}">${ok ? '✓ ' : ''}${t}</span>`;
     h += `<div class="card"><div class="row"><h3>${era.icon} ${era.name} era → ${n.era.icon} ${n.era.name}</h3></div>
       <div class="chips">${chip(S.released >= n.films, `${S.released}/${n.films} films`)}${chip(S.fame >= n.fame, `${S.fame}/${n.fame} fame`)}${chip(S.cash >= n.cost, money(n.cost))}</div>
-      <div class="foot">${btn('advance', 'Enter the new era', n.ok)}<small>Bigger audiences, new genres</small></div></div>`;
+      <div class="foot">${btn('advance', 'Enter the new era', n.ok)}<small>Bigger audiences and new genres, but everything costs about 4× more. Backers guarantee at least ${money(n.era.market * E.BACKING)} to start.</small></div></div>`;
   } else h += `<div class="card"><h3>${era.icon} ${era.name} era</h3><small>You have reached the final era.</small></div>`;
   h += `<h2>Now showing and shooting · stages ${E.shooting(S)}/${E.slots(S)}</h2>`;
   h += S.films.length ? `<div class="grid">${S.films.map(filmCard).join('')}</div>` : `<p class="note">The lot is quiet.</p>`;

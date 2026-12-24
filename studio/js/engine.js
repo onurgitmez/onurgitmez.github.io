@@ -257,15 +257,17 @@ function advance(s) {
   const n = nextEra(s);
   if (!n || !n.ok) return false;
   s.cash -= n.cost; s.era++; newScripts(s);
+  s.cash = Math.max(s.cash, market(s) * BACKING);   // backers make sure the new era starts with a proper film
   s.talent.push(person(s, 'actor'), person(s, 'director'));
   return true;
 }
 
-// a studio that cannot afford a small film can take an investor's money
-const broke = s => !s.films.length && s.cash < market(s) * 0.45;
+// a studio that cannot afford a proper film can take an investor's money
+const BACKING = 2;                 // in units of the era's market: a modest film with good talent and posters
+const broke = s => !s.films.length && s.cash < market(s) * 1.2;
 function bailout(s) {
   if (!broke(s)) return false;
-  s.cash += market(s) * 1.2; s.fame = Math.max(0, s.fame - 5); return true;
+  s.cash = market(s) * BACKING; s.fame = Math.max(0, s.fame - 3); return true;
 }
 
 const legacyGain = s => s.era < 4 ? 0 : Math.max(0, Math.floor(Math.sqrt(s.totalGross / 4e7)));
@@ -305,6 +307,6 @@ function checkAchievements(s) {
 
 const api = { newState, tick, greenlight, choose, release, build, sign, scout, advance, bailout, sell, refreshScripts,
   market, year, season, genresOpen, level, salary, fee, quality, cost, appeal, keep, demand, slots, shooting, marketingCost,
-  rewriteCost, facCost, facLocked, scoutCost, nextEra, broke, legacyGain, royalties, ACHIEVEMENTS, checkAchievements };
+  BACKING, rewriteCost, facCost, facLocked, scoutCost, nextEra, broke, legacyGain, royalties, ACHIEVEMENTS, checkAchievements };
 if (typeof module !== 'undefined') module.exports = api; else root.Engine = api;
 })(this);
