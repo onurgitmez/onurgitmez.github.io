@@ -23,7 +23,7 @@
     return s;
   }
 
-  const cap = (s, id) => (RES[id].value >= 1000 ? 200 : 500) * 2 ** s.up.depot;
+  const cap = (s, id) => (RES[id].value >= 1000 ? 200 : 500) * 2 ** (s.up.depot + Math.max(0, s.up.depot - 6)); // x4 per level from the 7th
   const milestoneMult = n => 2 ** MILESTONES.filter(m => n >= m).length;
   const nextMilestone = n => MILESTONES.find(m => n < m) || null;
   const upMult = (s, id) => 1 + s.up[id] * UP[id].step;

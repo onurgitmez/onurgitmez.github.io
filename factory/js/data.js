@@ -171,7 +171,7 @@
 
   // Permanent upgrades bought with credits.
   const UP = {
-    depot: { name: 'Depot Expansion', icon: '📦', desc: 'Doubles all storage.', max: 14, base: 300, mult: 4 },
+    depot: { name: 'Depot Expansion', icon: '📦', desc: 'Doubles all storage (x4 from level 7).', max: 14, base: 300, mult: 4 },
     mine: { name: 'Diamond Drill Heads', icon: '⛏️', desc: 'Extraction 25% faster.', max: 12, base: 800, mult: 5, cat: 'mine', step: 0.25 },
     smelt: { name: 'Hotter Furnaces', icon: '🔥', desc: 'Smelting 25% faster.', max: 12, base: 1000, mult: 5, cat: 'smelt', step: 0.25 },
     craft: { name: 'Better Jigs', icon: '🔧', desc: 'Assembly 25% faster.', max: 12, base: 1200, mult: 5, cat: 'craft', step: 0.25 },
