@@ -1,165 +1,147 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Ali Onur Gitmez | Resume</title>
-    <script src="https://cdn.tailwindcss.com"></script>
-    <script src="https://unpkg.com/@phosphor-icons/web"></script>
-    <script>
-        tailwind.config = {
-          theme: {
-            extend: {
-              fontFamily: { sans: ['Inter', 'system-ui', 'sans-serif'] },
-              colors: { base: '#050505', card: '#121212' }
-            }
-          }
-        }
-    </script>
-    <style>
-        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
-        
-        body { background-color: #050505; color: #e4e4e7; }
-
-        @media print {
-            /* Reset to White Paper Standard */
-            body { background-color: white !important; color: black !important; -webkit-print-color-adjust: exact; }
-            .no-print { display: none !important; } /* Hide buttons */
-            .print-black { color: black !important; }
-            .print-border { border-color: #e5e7eb !important; }
-            .print-bg-none { background: none !important; border: none !important; box-shadow: none !important; padding: 0 !important; }
-            
-            /* Layout Tweaks for A4 */
-            .page-container { max-width: 100% !important; margin: 0 !important; padding: 0 !important; }
-            a { text-decoration: none !important; color: black !important; }
-        }
-    </style>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Ali Onur Gitmez | Resume</title>
+<meta name="description" content="Resume of Ali Onur Gitmez: sales development, political science and web development.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo+Black&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root{--paper:#FFF3D1;--ink:#141414;--yellow:#FFCF33;--red:#FF4A3D;--display:'Archivo Black',Impact,sans-serif;--mono:'Space Mono',ui-monospace,monospace}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--paper);background-image:radial-gradient(rgba(20,20,20,.12) 1.2px,transparent 1.2px);background-size:18px 18px;color:var(--ink);font-family:var(--mono);font-size:14.5px;line-height:1.55}
+a{color:inherit}
+.top{background:var(--ink);padding:12px 20px}
+.top .in{max-width:860px;margin:0 auto;display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.btn{display:inline-block;text-decoration:none;font:700 13px var(--mono);text-transform:uppercase;letter-spacing:.05em;padding:9px 14px;border:3px solid var(--ink);background:var(--paper);box-shadow:3px 3px 0 var(--ink);cursor:pointer}
+.top .btn{border-color:var(--paper);box-shadow:3px 3px 0 var(--red)}
+.btn:hover{transform:translate(2px,2px);box-shadow:1px 1px 0 var(--ink)}
+.page{max-width:860px;margin:32px auto 60px;padding:36px 40px;background:#fff;border:4px solid var(--ink);box-shadow:8px 8px 0 var(--ink)}
+header{border-bottom:4px solid var(--ink);padding-bottom:18px;margin-bottom:6px}
+h1{font-family:var(--display);font-size:44px;line-height:1;letter-spacing:-.01em}
+h1 span{background:var(--yellow);padding:0 .1em}
+.contact{margin-top:12px;display:flex;flex-wrap:wrap;gap:6px 18px;font-size:13px}
+h2{font-family:var(--display);font-size:16px;text-transform:uppercase;letter-spacing:.04em;margin:26px 0 10px;display:inline-block;background:var(--ink);color:var(--yellow);padding:4px 10px}
+.job{margin-bottom:16px;break-inside:avoid}
+.row{display:flex;justify-content:space-between;gap:12px;align-items:baseline}
+.row b{font-size:15px}
+.row .d{font-size:13px;white-space:nowrap}
+.sub{display:flex;justify-content:space-between;gap:12px;font-size:13.5px;font-weight:700;margin-bottom:4px}
+.sub .l{font-weight:400}
+ul{list-style:none;margin-left:2px}
+li{position:relative;padding-left:16px;margin-bottom:3px}
+li::before{content:"";position:absolute;left:0;top:.55em;width:7px;height:7px;background:var(--red)}
+.proj a{font-weight:700}
+@media(max-width:640px){.page{margin:16px 12px 40px;padding:22px 18px}h1{font-size:32px}.row,.sub{flex-direction:column;gap:0}.row .d{white-space:normal}}
+@media print{
+  body{background:#fff;font-size:11.5px}.top{display:none}
+  .page{margin:0;border:0;box-shadow:none;padding:0;max-width:none}
+  h1{font-size:34px}h2{background:none;color:var(--ink);padding:0;border-bottom:2px solid var(--ink);display:block;font-size:13px}
+  a{text-decoration:none}li::before{background:var(--ink)}
+  @page{margin:14mm}
+}
+</style>
 </head>
-<body class="antialiased min-h-screen flex justify-center py-12 px-4 selection:bg-indigo-500 selection:text-white">
+<body>
+<div class="top"><div class="in">
+  <a class="btn" href="index.html">&larr; Home</a>
+  <button class="btn" type="button" onclick="window.print()">Save as PDF</button>
+</div></div>
 
-    <div class="fixed top-5 left-5 z-50 no-print flex gap-3">
-        <a href="index.html" class="flex items-center gap-2 px-4 py-2 bg-zinc-900/90 backdrop-blur-md border border-white/10 rounded-full text-zinc-300 text-sm font-medium hover:bg-zinc-800 hover:text-white transition shadow-lg">
-            <i class="ph ph-arrow-left"></i> Home
-        </a>
-    </div>
+<main class="page">
+<header>
+  <h1>Ali Onur <span>Gitmez</span></h1>
+  <div class="contact">
+    <a href="mailto:alionur@gitmez.com">alionur@gitmez.com</a>
+    <span>Ankara, Turkey</span>
+    <a href="https://gitmez.com">gitmez.com</a>
+    <a href="https://linkedin.com/in/gitmez">linkedin.com/in/gitmez</a>
+    <a href="https://github.com/onurgitmez">github.com/onurgitmez</a>
+  </div>
+</header>
 
-    <div class="fixed top-5 right-5 z-50 no-print">
-        <button onclick="window.print()" class="flex items-center gap-2 px-5 py-2.5 bg-indigo-600 hover:bg-indigo-500 text-white rounded-full font-bold shadow-lg shadow-indigo-500/20 transition transform hover:scale-105">
-            <i class="ph ph-download-simple text-lg"></i> Save as PDF
-        </button>
-    </div>
+<h2>Work experience</h2>
 
-    <main class="page-container w-full max-w-[850px] bg-[#121212] print-bg-none print:text-black rounded-3xl p-8 md:p-12 border border-white/5 print-border shadow-2xl print:shadow-none">
+<div class="job">
+  <div class="row"><b>ikas</b><span class="d">Jul. 2024 &ndash; Present</span></div>
+  <div class="sub"><span>Sales Development Manager</span><span class="l">Ankara, Turkey</span></div>
+  <ul>
+    <li>Developed and executed multi-channel prospecting strategies to build sales pipeline, utilizing LinkedIn, email, and phone outreach.</li>
+    <li>Collaborated with CRM and growth teams to identify lost or inactive prospects in HubSpot and generate refined lead lists to enhance sales focus and efficiency.</li>
+    <li>Leveraged AI tools for lead scoring, personalized messaging, and predictive analytics to analyze customer interactions and optimize sales strategies.</li>
+  </ul>
+</div>
 
-        <header class="border-b border-white/10 print-border pb-8 mb-8 flex flex-col md:flex-row justify-between items-start md:items-center gap-6">
-            <div>
-                <h1 class="text-4xl md:text-5xl font-bold text-white print-black mb-2 tracking-tight">Ali Onur Gitmez</h1>
-                <p class="text-lg text-zinc-400 print-black font-medium">Data Analyst & Web Developer</p>
-            </div>
-            
-            <div class="flex flex-col gap-2 text-sm text-zinc-400 print-black text-right">
-                <a href="mailto:alionur@gitmez.com" class="hover:text-white transition flex items-center justify-end gap-2">
-                    alionur@gitmez.com <i class="ph ph-envelope-simple"></i>
-                </a>
-                <a href="https://linkedin.com/in/gitmez" class="hover:text-white transition flex items-center justify-end gap-2">
-                    linkedin.com/in/gitmez <i class="ph ph-linkedin-logo"></i>
-                </a>
-                <a href="https://github.com/onurgitmez" class="hover:text-white transition flex items-center justify-end gap-2">
-                    github.com/onurgitmez <i class="ph ph-github-logo"></i>
-                </a>
-                <span class="flex items-center justify-end gap-2">
-                    Ankara, Türkiye <i class="ph ph-map-pin"></i>
-                </span>
-            </div>
-        </header>
+<div class="job">
+  <div class="row"><b>Tübitak</b><span class="d">Jul. 2022 &ndash; Jul. 2023</span></div>
+  <div class="sub"><span>Project Assistant</span><span class="l">Istanbul, Turkey</span></div>
+  <ul>
+    <li>The project has a budget of 1.25 million Turkish Liras annually and focuses on inauthentic and election-related activity with over 5 million tweets analyzed.</li>
+    <li>Analyzed 7340 closed accounts for inauthentic activity over 8 years and presented a report on their activity.</li>
+    <li>Helped create a list of 1600 accounts for data scraping on election activity.</li>
+  </ul>
+</div>
 
-        <section class="mb-8">
-            <h2 class="text-xs font-bold uppercase tracking-widest text-zinc-500 mb-4 print-black">Profile</h2>
-            <p class="text-zinc-300 print-black leading-relaxed">
-                Detail-oriented developer and analyst with a background in academia. transitioning into tech. 
-                Skilled in building data-driven web applications using Vue.js and Tailwind CSS, and performing complex statistical analysis with R. 
-                Passionate about creating modern, accessible, and high-performance user interfaces.
-            </p>
-        </section>
+<div class="job">
+  <div class="row"><b>Sabanci University</b><span class="d">Oct. 2021 &ndash; Nov. 2023</span></div>
+  <div class="sub"><span>Teaching Assistant</span><span class="l">Istanbul, Turkey</span></div>
+  <ul>
+    <li>Teaching assistant for a university-wide social science and humanities course for first year students.</li>
+    <li>Won first place award for teaching assistants in 2022.</li>
+  </ul>
+</div>
 
-        <section class="mb-8">
-            <h2 class="text-xs font-bold uppercase tracking-widest text-zinc-500 mb-6 print-black">Experience</h2>
-            
-            <div class="mb-6">
-                <div class="flex justify-between items-baseline mb-1">
-                    <h3 class="text-xl font-bold text-white print-black">Data Developer (Self-Employed)</h3>
-                    <span class="text-sm text-zinc-500 print-black font-mono">2024 - Present</span>
-                </div>
-                <div class="text-indigo-400 print-black font-medium text-sm mb-2">Freelance / Open Source</div>
-                <ul class="list-disc list-inside text-zinc-400 print-black text-sm space-y-1">
-                    <li>Developed "Election Simulator 2025", a D'Hondt algorithm calculator used for election forecasting.</li>
-                    <li>Built custom dashboard solutions for data visualization using modern web technologies.</li>
-                </ul>
-            </div>
+<div class="job">
+  <div class="row"><b>Communicare Engineering and Consultancy</b><span class="d">Oct. 2021 &ndash; July 2022</span></div>
+  <div class="sub"><span>Market Research Analyst</span><span class="l">Coventry, UK</span></div>
+  <ul>
+    <li>Made the first contact with the potential clients for our services and listed them for a future visit.</li>
+    <li>Conducted market research for potential clients such as factories and small, and mid-sized companies.</li>
+  </ul>
+</div>
 
-            <div class="mb-6">
-                <div class="flex justify-between items-baseline mb-1">
-                    <h3 class="text-xl font-bold text-white print-black">Academic Researcher</h3>
-                    <span class="text-sm text-zinc-500 print-black font-mono">2020 - 2024</span>
-                </div>
-                <div class="text-indigo-400 print-black font-medium text-sm mb-2">University Name</div>
-                <ul class="list-disc list-inside text-zinc-400 print-black text-sm space-y-1">
-                    <li>Conducted statistical analysis using R to interpret complex datasets.</li>
-                    <li>Published 3 papers on political science methodologies.</li>
-                    <li>Managed data collection processes for large-scale surveys.</li>
-                </ul>
-            </div>
-        </section>
+<h2>Projects</h2>
+<div class="job proj">
+  <ul>
+    <li>Builds browser games in plain JavaScript: <a href="games/">Civilization Clicker, Factory OS, Empire Tycoon, Silver Screen Studio, Harvest Manager and PokéCatch</a>.</li>
+    <li><a href="election/index.html">Turkish election seat calculator</a> using the D'Hondt method, with R and Python implementations.</li>
+  </ul>
+</div>
 
-        <section class="mb-8">
-            <h2 class="text-xs font-bold uppercase tracking-widest text-zinc-500 mb-6 print-black">Key Projects</h2>
-            
-            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <div class="bg-zinc-900/50 print-bg-none border border-white/5 print-border rounded-xl p-4">
-                    <h3 class="font-bold text-white print-black mb-1">Election Seat Calculator</h3>
-                    <p class="text-xs text-zinc-400 print-black mb-2">Interactive D'Hondt visualization tool.</p>
-                    <div class="flex gap-2">
-                        <span class="text-[10px] bg-white/10 print-border border border-transparent print:border-gray-300 px-2 py-0.5 rounded text-zinc-300 print-black">JavaScript</span>
-                        <span class="text-[10px] bg-white/10 print-border border border-transparent print:border-gray-300 px-2 py-0.5 rounded text-zinc-300 print-black">Tailwind</span>
-                    </div>
-                </div>
+<h2>Education</h2>
+<div class="job">
+  <div class="row"><b>Middle East Technical University</b><span class="d">October 2020</span></div>
+  <div class="sub"><span>MSc in Political Science</span><span class="l">Ankara, Turkey</span></div>
+</div>
+<div class="job">
+  <div class="row"><b>University of Essex</b><span class="d">December 2017</span></div>
+  <div class="sub"><span>MA in Political Economy</span><span class="l">Colchester, UK</span></div>
+  <ul>
+    <li>Focus on Europe and Political methodology.</li>
+    <li>Active member in Politics Society and Debate Society.</li>
+  </ul>
+</div>
+<div class="job">
+  <div class="row"><b>Bilkent University</b><span class="d">June 2016</span></div>
+  <div class="sub"><span>BA in Political Science</span><span class="l">Ankara, Turkey</span></div>
+  <ul>
+    <li>Active member in Organization branch of Political Thought Club.</li>
+  </ul>
+</div>
 
-                <div class="bg-zinc-900/50 print-bg-none border border-white/5 print-border rounded-xl p-4">
-                    <h3 class="font-bold text-white print-black mb-1">Pokédex App</h3>
-                    <p class="text-xs text-zinc-400 print-black mb-2">Modern database consuming REST APIs.</p>
-                    <div class="flex gap-2">
-                        <span class="text-[10px] bg-white/10 print-border border border-transparent print:border-gray-300 px-2 py-0.5 rounded text-zinc-300 print-black">Vue.js</span>
-                        <span class="text-[10px] bg-white/10 print-border border border-transparent print:border-gray-300 px-2 py-0.5 rounded text-zinc-300 print-black">API</span>
-                    </div>
-                </div>
-            </div>
-        </section>
+<h2>Skills and languages</h2>
+<ul style="margin-top:4px">
+  <li><b>Skills:</b> R, Python, Stata, Microsoft Office, Excel, Tableau, Latex, HubSpot</li>
+  <li><b>Languages:</b> Turkish, English</li>
+</ul>
 
-        <div class="grid grid-cols-1 md:grid-cols-2 gap-8">
-            
-            <section>
-                <h2 class="text-xs font-bold uppercase tracking-widest text-zinc-500 mb-4 print-black">Education</h2>
-                <div>
-                    <h3 class="font-bold text-white print-black">M.Sc. Political Science</h3>
-                    <div class="text-sm text-zinc-500 print-black">Middle East Technical University</div>
-                    <div class="text-xs text-zinc-600 print-black font-mono mt-1">2018 - 2021</div>
-                </div>
-            </section>
-
-            <section>
-                <h2 class="text-xs font-bold uppercase tracking-widest text-zinc-500 mb-4 print-black">Technical Skills</h2>
-                <div class="flex flex-wrap gap-2">
-                    <span class="px-3 py-1 rounded bg-zinc-800 print-bg-none print-border border border-transparent print:border-gray-300 text-sm text-zinc-300 print-black">R / RStudio</span>
-                    <span class="px-3 py-1 rounded bg-zinc-800 print-bg-none print-border border border-transparent print:border-gray-300 text-sm text-zinc-300 print-black">HTML / CSS</span>
-                    <span class="px-3 py-1 rounded bg-zinc-800 print-bg-none print-border border border-transparent print:border-gray-300 text-sm text-zinc-300 print-black">Vue.js</span>
-                    <span class="px-3 py-1 rounded bg-zinc-800 print-bg-none print-border border border-transparent print:border-gray-300 text-sm text-zinc-300 print-black">Tailwind CSS</span>
-                    <span class="px-3 py-1 rounded bg-zinc-800 print-bg-none print-border border border-transparent print:border-gray-300 text-sm text-zinc-300 print-black">Git / GitHub</span>
-                    <span class="px-3 py-1 rounded bg-zinc-800 print-bg-none print-border border border-transparent print:border-gray-300 text-sm text-zinc-300 print-black">SQL</span>
-                </div>
-            </section>
-        </div>
-
-    </main>
-
+<h2>Awards</h2>
+<ul style="margin-top:4px">
+  <li>First Place Award for Teaching Assistant (2022)</li>
+  <li>Second Place Award in Transdisciplinary Senior Project (2015)</li>
+</ul>
+</main>
 </body>
 </html>
