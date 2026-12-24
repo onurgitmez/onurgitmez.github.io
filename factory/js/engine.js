@@ -6,6 +6,8 @@
   const MILESTONES = [10, 25, 50, 100, 150, 200]; // owning this many doubles that machine's speed
   const KEEP = 0.95;              // auto-sell keeps storage this full
   const RESERVE = 0.2;            // share of storage that lines leave for building
+  const STEEP = 25;               // building prices climb 15% a copy up to here, then ease off
+  const growth = id => (B[id].cat === 'mine' || B[id].cat === 'power' ? 1.07 : 1.10);
 
   function newState(cores = 0) {
     const s = {
@@ -147,7 +149,8 @@
 
   function cost(s, id, extra = 0) {
     const out = {};
-    const mult = 1.15 ** (s.b[id].n + extra);
+    const n = s.b[id].n + extra;
+    const mult = 1.15 ** Math.min(n, STEEP) * growth(id) ** Math.max(0, n - STEEP);
     for (const [k, q] of Object.entries(B[id].cost)) out[k] = Math.ceil(q * mult);
     return out;
   }
@@ -158,6 +161,36 @@
     for (const [k, q] of Object.entries(c)) {
       if (k === 'credits') s.credits -= q; else s.res[k] = Math.max(0, s.res[k] - q);
     }
+  }
+
+  // Per second, with every machine that is switched on running flat out: what the factory makes and needs.
+  function flows(s, status = {}) {
+    const out = {};
+    for (const id in RES) out[id] = { make: 0, use: 0 };
+    for (const id in B) {
+      const d = B[id], b = s.b[id];
+      if (!b.n || !b.on) continue;
+      // Generators only burn what the grid asks of them, unless they are starved.
+      let load = 1;
+      const st = status[id];
+      if (d.cat === 'power' && !d.always && st && !st.why.startsWith('Needs')) load = st.r;
+      const rate = b.n * (d.cat === 'power' ? milestoneMult(b.n) * load : speed(s, id));
+      for (const [k, q] of Object.entries(d.inputs)) out[k].use += q * rate;
+      for (const [k, q] of Object.entries(d.outputs)) out[k].make += q * rate;
+    }
+    return out;
+  }
+  // How many more of the producing machine would cover a shortfall of one resource.
+  function toCover(s, res, short) {
+    const id = Object.keys(B).find(k => B[k].outputs[res] && B[k].era <= s.era);
+    if (!id) return null;
+    const n = s.b[id].n, q = B[id].outputs[res];
+    const unit = q * (B[id].cat === 'power' ? 1 : speed(s, id) / milestoneMult(n));
+    const have = s.b[id].on ? unit * n * milestoneMult(n) : 0;
+    for (let k = 1; k <= 500; k++) {
+      if (unit * (n + k) * milestoneMult(n + k) - have >= short - 1e-9) return { id, n: k };
+    }
+    return { id, n: null };
   }
 
   // count: number, or Infinity for "as many as possible"
@@ -295,7 +328,7 @@
 
   const Engine = {
     MILESTONES, BASE_POWER, newState, load, migrate, tick, offline, cap, price, speed, milestoneMult, nextMilestone,
-    cost, canPay, tooBig, have, build, sell, gatherable, gather, upCost, buyUpgrade, advanceCost, advance,
+    cost, flows, toCover, canPay, tooBig, have, build, sell, gatherable, gather, upCost, buyUpgrade, advanceCost, advance,
     projectCost, deliverProject, relaunch, fillContracts, deliver, coreMult
   };
   if (typeof module !== 'undefined') module.exports = Engine;

@@ -87,6 +87,7 @@
         <div class="head"><span class="ico">${b.icon}</span><div><h3>${b.name}</h3><small class="status"></small></div><b class="count"></b></div>
         <div class="meter"><i></i></div>
         <p class="recipe"></p>
+        <div class="supply"></div>
         <p class="milestone"></p>
         <div class="cost"></div>
         <div class="row"><button class="build" data-build="${b.id}">Build</button><button class="ghost pause" data-pause="${b.id}"></button></div>
@@ -144,6 +145,22 @@
     $('goal').innerHTML = `<div class="grow"><h2>${title}</h2><div class="cost" id="goalCost"></div></div>${button}`;
   }
 
+  // Made versus needed, for everything a machine takes in or puts out.
+  const short = f => f.use - f.make > Math.max(0.005, f.use * 0.001);
+  function supplyRows(d, f) {
+    const row = (k, isInput) => {
+      const x = f[k], gap = x.use - x.make, bad = short(x);
+      let note = bad ? `short ${rateNum(gap)}/s` : `spare ${rateNum(Math.max(0, -gap))}/s`;
+      if (bad && isInput) {
+        const fix = E.toCover(state, k, gap);
+        if (fix) note += fix.n ? ` · build ${fix.n} more ${B[fix.id].name}` : ` · more than 500 ${B[fix.id].name} needed`;
+      }
+      return `<li class="${bad ? 'down' : ''}"><span>${isInput ? 'In' : 'Out'} ${RES[k].icon} ${RES[k].name}</span><span>made ${rateNum(x.make)} / need ${rateNum(x.use)}</span><em>${note}</em></li>`;
+    };
+    const rows = Object.keys(d.inputs).map(k => row(k, true)).concat(Object.keys(d.outputs).map(k => row(k, false)));
+    return rows.length ? `<ul>${rows.join('')}</ul>` : '';
+  }
+
   // ---------- live numbers ----------
   function update() {
     $('eraName').textContent = `${ERAS[state.era].icon} ${ERAS[state.era].name}${state.cores ? ` · +${state.cores * 50}%` : ''}`;
@@ -160,6 +177,7 @@
       if (b) b.disabled = !E.canPay(state, goal);
     }
 
+    const flow = E.flows(state, out.status);
     document.querySelectorAll('[data-m]').forEach(el => {
       const id = el.dataset.m, d = B[id], m = state.b[id], st = out.status[id];
       const q = sel => el.querySelector(sel);
@@ -172,6 +190,7 @@
       const part = obj => Object.entries(obj).map(([k, v]) => `${rateNum(v * n * (d.cat === 'power' ? E.milestoneMult(m.n) : one))} ${RES[k].icon} ${RES[k].name}`).join(' + ');
       const ins = part(d.inputs), outs = d.cat === 'power' ? [`⚡ ${num(d.power * n * one)} MW`, part(d.outputs)].filter(Boolean).join(' + ') : part(d.outputs);
       set(q('.recipe'), `${ins ? ins + ' → ' : ''}<b>${outs}</b><small>/s${m.n > 1 ? ` · all ${m.n}` : ''}${d.power < 0 ? ` · uses ${num(-d.power * n * E.milestoneMult(m.n))} MW` : ''}</small>`);
+      set(q('.supply'), supplyRows(d, flow));
       const next = E.nextMilestone(m.n);
       set(q('.milestone'), next ? `×2 speed at ${next} (${next - m.n} more)` : 'Fully boosted');
       const count = amount === 'max' ? 1 : amount;
@@ -188,7 +207,7 @@
       const k = el.dataset.r, cap = E.cap(state, k), rate = out.rate[k] || 0;
       set(el.querySelector('.qty'), `${num(state.res[k])} / ${num(cap)}`);
       el.querySelector('.meter i').style.width = Math.min(100, (state.res[k] / cap) * 100) + '%';
-      set(el.querySelector('.flow'), `<em class="${rate > 0.0005 ? 'up' : rate < -0.0005 ? 'down' : ''}">${rate >= 0 ? '+' : ''}${rateNum(rate)}/s</em> · sells for 🪙 ${num(E.price(state, k))}`);
+      set(el.querySelector('.flow'), `<em class="${rate > 0.0005 ? 'up' : rate < -0.0005 ? 'down' : ''}">${rate >= 0 ? '+' : ''}${rateNum(rate)}/s</em> · made ${rateNum(flow[k].make)}/s, need ${rateNum(flow[k].use)}/s · sells for 🪙 ${num(E.price(state, k))}`);
       el.querySelector('[data-sell]').disabled = state.res[k] < 1;
     });
     document.querySelectorAll('[data-u]').forEach(el => {
