@@ -8,6 +8,7 @@ let S, tab = 'lot', speed = 0, queue = [], draft = { script: null, director: nul
 try { const raw = localStorage.getItem(KEY); S = raw ? JSON.parse(raw) : null; } catch (e) { S = null; }
 const fresh = !S;
 if (!S) S = E.newState();
+E.migrate(S);
 const save = () => localStorage.setItem(KEY, JSON.stringify(S));
 
 function money(n) {
@@ -25,6 +26,7 @@ const btn = (act, label, on, cls = '') => `<button class="${cls}" data-act="${ac
 
 /* ---------- views ---------- */
 function filmCard(f) {
+  if (f.stage === 'job') return `<div class="card"><h3>📺 Shooting a commercial</h3><div class="sub">Week ${f.done} of ${f.weeks} · pays ${money(f.pay)}</div>${bar(f.done / f.weeks)}</div>`;
   let body;
   if (f.stage === 'shoot') {
     body = `<div class="sub">${f.event != null ? '⚠️ Problem on set' : `Shooting, week ${f.done} of ${f.weeks}`}</div>${bar(f.done / f.weeks)}
@@ -41,12 +43,12 @@ function filmCard(f) {
 function viewLot() {
   const era = ERAS[S.era], n = E.nextEra(S);
   let h = '';
-  if (E.broke(S)) h += `<div class="card"><h3>The bank is calling</h3><small>You can't afford a proper film. An investor will top your cash up to ${money(E.market(S) * E.BACKING)}, for a little of your reputation.</small><div class="foot">${btn('bailout', 'Take the deal', true)}</div></div>`;
+  if (E.broke(S)) h += `<div class="card"><h3>📺 A soap company needs a commercial</h3><small>Money is tight. Four weeks of work pays ${money(E.market(S) * 1.5)}.</small><div class="foot">${btn('job', 'Take the job', true)}</div></div>`;
   if (n) {
     const chip = (ok, t) => `<span class="chip ${ok ? 'good' : ''}">${ok ? '✓ ' : ''}${t}</span>`;
     h += `<div class="card"><div class="row"><h3>${era.icon} ${era.name} era → ${n.era.icon} ${n.era.name}</h3></div>
-      <div class="chips">${chip(S.released >= n.films, `${S.released}/${n.films} films`)}${chip(S.fame >= n.fame, `${S.fame}/${n.fame} fame`)}${chip(S.cash >= n.cost, money(n.cost))}</div>
-      <div class="foot">${btn('advance', 'Enter the new era', n.ok)}<small>Bigger audiences and new genres, but everything costs about 4× more. Backers guarantee at least ${money(n.era.market * E.BACKING)} to start.</small></div></div>`;
+      <div class="chips">${chip(S.released >= n.films, `${S.released}/${n.films} films`)}${chip(S.fame >= n.fame, `${S.fame}/${n.fame} fame`)}${chip(S.cash >= n.cost, 'have ' + money(n.cost))}</div>
+      <div class="foot">${btn('advance', 'Enter the new era', n.ok)}<small>Free: you keep your money. Bigger audiences and new genres, and budgets grow about 4×.</small></div></div>`;
   } else h += `<div class="card"><h3>${era.icon} ${era.name} era</h3><small>You have reached the final era.</small></div>`;
   h += `<h2>Now showing and shooting · stages ${E.shooting(S)}/${E.slots(S)}</h2>`;
   h += S.films.length ? `<div class="grid">${S.films.map(filmCard).join('')}</div>` : `<p class="note">The lot is quiet.</p>`;
@@ -230,7 +232,7 @@ function act(str) {
   else if (a === 'sign') E.sign(S, id);
   else if (a === 'scout') E.scout(S, x);
   else if (a === 'build') E.build(S, x);
-  else if (a === 'bailout') E.bailout(S);
+  else if (a === 'job') { if (E.takeJob(S)) speed = speed || 1; }
   else if (a === 'advance') { if (E.advance(S)) show(`<h2>${ERAS[S.era].icon} The ${ERAS[S.era].name} era</h2><p>Audiences are bigger, budgets are bigger, and new genres have arrived: ${Object.values(GENRES).filter(g => g.era === S.era).map(g => g.icon + ' ' + g.name).join(', ')}.</p>${actions([['close', 'Onwards']])}`); }
   else if (a === 'sell') show(`<h2>Sell the studio?</h2><p>You start again in 1920 with +${E.legacyGain(S)} legacy. Films, cash and facilities are gone; achievements stay.</p>${actions([['sellyes', 'Sell it'], ['close', 'Keep it', '', true, 'ghost']])}`);
   else if (a === 'sellyes') { S = E.sell(S); queue = []; speed = 0; tab = 'lot'; dlg.close(); }

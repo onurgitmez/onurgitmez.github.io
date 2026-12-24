@@ -13,7 +13,7 @@ const genresOpen = s => Object.keys(GENRES).filter(g => GENRES[g].era <= s.era);
 const level = (s, k) => s.fac[k] || 0;
 
 function newState() {
-  const s = { v: 1, cash: 150e3, fame: 0, era: 0, week: 0, nextId: 1, fac: {}, talent: [], scripts: [], films: [], library: [], awards: [], log: [],
+  const s = { v: 2, cash: 150e3, fame: 0, era: 0, week: 0, nextId: 1, fac: {}, talent: [], scripts: [], films: [], library: [], awards: [], log: [],
     trend: { hot: 'comedy', cold: 'western' }, rivals: D.RIVALS.map(name => ({ name, year: 0, film: null })), totalGross: 0, released: 0, hits: 0,
     legacy: 0, achieved: [], yearGross: 0 };
   for (let i = 0; i < 7; i++) s.talent.push(person(s, 'actor'));
@@ -185,7 +185,9 @@ function tick(s) {
   const notes = [];
   s.week++;
   for (const f of [...s.films]) {
-    if (f.stage === 'shoot') {
+    if (f.stage === 'job') {
+      if (++f.done >= f.weeks) { s.cash += f.pay; s.films = s.films.filter(x => x !== f); }
+    } else if (f.stage === 'shoot') {
       if (f.event != null) continue;
       f.done++;
       if (f.done >= f.weeks) {
@@ -256,18 +258,22 @@ function nextEra(s) {
 function advance(s) {
   const n = nextEra(s);
   if (!n || !n.ok) return false;
-  s.cash -= n.cost; s.era++; newScripts(s);
-  s.cash = Math.max(s.cash, market(s) * BACKING);   // backers make sure the new era starts with a proper film
+  s.era++; newScripts(s);
   s.talent.push(person(s, 'actor'), person(s, 'director'));
   return true;
 }
 
-// a studio that cannot afford a proper film can take an investor's money
-const BACKING = 2;                 // in units of the era's market: a modest film with good talent and posters
+// old saves paid to enter each era: give that money back once
+function migrate(s) {
+  if (s.v < 2) { for (let i = 1; i <= s.era; i++) s.cash += ERAS[i].market * 2.5; s.v = 2; }
+  return s;
+}
+// a studio that runs out of money can always shoot a commercial and earn its way back
 const broke = s => !s.films.length && s.cash < market(s) * 1.2;
-function bailout(s) {
+function takeJob(s) {
   if (!broke(s)) return false;
-  s.cash = market(s) * BACKING; s.fame = Math.max(0, s.fame - 3); return true;
+  s.films.push({ id: s.nextId++, stage: 'job', done: 0, weeks: 4, pay: Math.round(market(s) * 1.5), castIds: [] });
+  return true;
 }
 
 const legacyGain = s => s.era < 4 ? 0 : Math.max(0, Math.floor(Math.sqrt(s.totalGross / 4e7)));
@@ -305,8 +311,8 @@ function checkAchievements(s) {
   return got;
 }
 
-const api = { newState, tick, greenlight, choose, release, build, sign, scout, advance, bailout, sell, refreshScripts,
+const api = { newState, tick, greenlight, choose, release, build, sign, scout, advance, takeJob, migrate, sell, refreshScripts,
   market, year, season, genresOpen, level, salary, fee, quality, cost, appeal, keep, demand, slots, shooting, marketingCost,
-  BACKING, rewriteCost, facCost, facLocked, scoutCost, nextEra, broke, legacyGain, royalties, ACHIEVEMENTS, checkAchievements };
+  rewriteCost, facCost, facLocked, scoutCost, nextEra, broke, legacyGain, royalties, ACHIEVEMENTS, checkAchievements };
 if (typeof module !== 'undefined') module.exports = api; else root.Engine = api;
 })(this);
