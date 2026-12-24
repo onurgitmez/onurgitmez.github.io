@@ -1,78 +1,301 @@
-import { DT } from './data.js';
-import { resources, resourceRates, gameState } from './state.js';
-import { updateUI } from './ui.js';
+// Game rules. No DOM access, so it can be tested in Node.
+(function (root) {
+  const D = typeof module !== 'undefined' ? require('./data.js') : root.DATA;
+  const { RES, B, ADVANCE, PROJECT, UP } = D;
+  const BASE_POWER = 10;          // the outpost's backup cell, so the grid can never deadlock
+  const MILESTONES = [10, 25, 50, 100, 150, 200]; // owning this many doubles that machine's speed
+  const KEEP = 0.95;              // auto-sell keeps storage this full
+  const RESERVE = 0.2;            // share of storage that lines leave for building
 
-export function gameLoop() {
-    if (!gameState.systemReady) return;
+  function newState(cores = 0) {
+    const s = {
+      v: 5, credits: 150, era: 0, res: {}, b: {}, up: {}, autosell: {}, project: 0,
+      cores, contracts: [], contractsDone: 0, earned: 0, launched: false
+    };
+    for (const id in RES) s.res[id] = 0;
+    for (const id in B) s.b[id] = { n: 0, on: true };
+    for (const id in UP) s.up[id] = 0;
+    s.b.drillIron.n = 1;
+    s.b.drillStone.n = 1;
+    return s;
+  }
 
-    for(const k in resources) resourceRates[k] = 0;
+  const cap = (s, id) => (RES[id].value >= 1000 ? 200 : 500) * 2 ** s.up.depot;
+  const milestoneMult = n => 2 ** MILESTONES.filter(m => n >= m).length;
+  const nextMilestone = n => MILESTONES.find(m => n < m) || null;
+  const upMult = (s, id) => 1 + s.up[id] * UP[id].step;
+  const coreMult = s => 1 + s.cores * 0.5;
+  const speed = (s, id) => {
+    const d = B[id];
+    return milestoneMult(s.b[id].n) * (d.cat === 'power' ? upMult(s, 'power') : upMult(s, d.cat) * coreMult(s));
+  };
+  const price = (s, id) => RES[id].value * upMult(s, 'price');
 
-    let gen = 0, drain = 0;
+  // Lines leave a building reserve in storage (and save up what the next goal asks for),
+  // but always get most of the fresh production, so nothing starves and nothing gets eaten.
+  function usable(s, id, stock, fresh, goal) {
+    const want = goal[id] || 0;
+    const floor = Math.max(want, cap(s, id) * RESERVE);
+    return Math.max(stock - floor, Math.min(stock, fresh * (stock < want ? 0.5 : 0.75)));
+  }
 
-    // Generators
-    for (const [key, b] of Object.entries(gameState.buildings)) {
-        if (b.count === 0 || !b.active) continue;
-        const def = b.def;
-        
-        if (def.power > 0) {
-            let fuelEff = 1.0;
-            for (const [res, qty] of Object.entries(def.inputs)) {
-                const needed = qty * b.count * DT;
-                if(resources[res] < needed) {
-                    const availablePct = resources[res] / needed;
-                    fuelEff = Math.min(fuelEff, availablePct);
-                }
-            }
-            if (fuelEff > 0) {
-                for (const [res, qty] of Object.entries(def.inputs)) {
-                    const consumption = (qty * b.count * DT * fuelEff);
-                    resources[res] -= consumption;
-                    resourceRates[res] -= (qty * b.count * fuelEff); 
-                }
-                gen += (def.power * b.count * fuelEff);
-            }
-            b.efficiency = fuelEff;
-        } else if (def.power < 0) {
-            drain += Math.abs(def.power) * b.count;
-        }
+  // Advance the factory by dt seconds. Returns rates, power and per-machine status.
+  function tick(s, dt) {
+    const rate = {}, status = {};
+    const move = (id, q) => { s.res[id] += q; rate[id] = (rate[id] || 0) + q / dt; };
+    const running = Object.keys(B).filter(id => s.b[id].n > 0 && s.b[id].on);
+
+    // What every line with somewhere to put its output would like to take, so shortages are shared fairly.
+    const wanted = {};
+    for (const id of running) {
+      const d = B[id];
+      if (d.cat === 'power') continue;
+      if (!Object.keys(d.outputs).some(k => s.autosell[k] || s.res[k] < cap(s, k) - 1e-6)) continue;
+      const m = s.b[id].n * speed(s, id) * dt;
+      for (const [k, q] of Object.entries(d.inputs)) wanted[k] = (wanted[k] || 0) + q * m;
+    }
+    const shareOf = (k, amount) => (wanted[k] ? Math.max(0, amount) / wanted[k] : 1);
+
+    // How hard could each consumer run, ignoring power?
+    let demand = 0;
+    const made = {};
+    const goal = advanceCost(s) || projectCost(s) || {};
+    for (const id of running) {
+      const d = B[id];
+      if (d.cat === 'power') continue;
+      const m = s.b[id].n * speed(s, id) * dt;
+      let r = 1;
+      for (const [k, q] of Object.entries(d.inputs)) {
+        r = Math.min(r, shareOf(k, usable(s, k, s.res[k] + (made[k] || 0), made[k] || 0, goal)));
+      }
+      let room = 0;
+      for (const [k, q] of Object.entries(d.outputs)) {
+        const free = s.autosell[k] ? Infinity : cap(s, k) - s.res[k];
+        room = Math.max(room, free / (q * m));
+      }
+      r = Math.max(0, Math.min(r, room));
+      for (const [k, q] of Object.entries(d.outputs)) made[k] = (made[k] || 0) + q * m * r;
+      demand += -d.power * s.b[id].n * milestoneMult(s.b[id].n) * r;
     }
 
-    gameState.power.produced = gen;
-    gameState.power.demanded = drain;
-    const gridEff = (drain === 0) ? 1.0 : (gen >= drain ? 1.0 : gen / drain);
-    gameState.power.efficiency = gridEff;
-
-    // Production
-    for (const [key, b] of Object.entries(gameState.buildings)) {
-        if (b.count === 0 || !b.active || b.def.type === 'milestone') continue;
-        const def = b.def;
-        if (def.power > 0) continue;
-
-        let opEff = gridEff; 
-        for (const [res, qty] of Object.entries(def.inputs)) {
-            const needed = qty * b.count * DT * opEff;
-            if (resources[res] < needed) {
-                const availablePct = resources[res] / needed;
-                opEff = Math.min(opEff, availablePct * opEff);
-            }
-        }
-
-        if (opEff > 0) {
-            for (const [res, qty] of Object.entries(def.inputs)) {
-                resources[res] -= (qty * b.count * DT * opEff);
-                resourceRates[res] -= (qty * b.count * opEff); 
-            }
-            for (const [res, qty] of Object.entries(def.outputs)) {
-                resources[res] += (qty * b.count * DT * opEff);
-                resourceRates[res] += (qty * b.count * opEff); 
-            }
-        }
-        b.efficiency = opEff;
+    // Power: free sources first, then fuelled generators only as far as they are needed.
+    let supply = BASE_POWER, capacity = BASE_POWER;
+    const gens = running.filter(id => B[id].cat === 'power')
+      .sort((a, b) => (Object.keys(B[a].inputs).length ? 1 : 0) - (Object.keys(B[b].inputs).length ? 1 : 0) || B[b].power - B[a].power);
+    for (const id of gens) {
+      const d = B[id], n = s.b[id].n;
+      const full = d.power * n * speed(s, id);
+      const burn = n * milestoneMult(n) * dt;
+      let fuel = 1;
+      for (const [k, q] of Object.entries(d.inputs)) fuel = Math.min(fuel, s.res[k] / (q * burn));
+      capacity += full * fuel;
+      let load = 1;
+      if (Object.keys(d.inputs).length) load = d.always ? fuel : Math.max(0, Math.min(fuel, (demand - supply) / full));
+      for (const [k, q] of Object.entries(d.inputs)) move(k, -q * burn * load);
+      for (const [k, q] of Object.entries(d.outputs)) move(k, Math.min(q * burn * load, Math.max(0, cap(s, k) - s.res[k])));
+      supply += full * load;
+      status[id] = fuel < 0.999
+        ? { r: fuel, why: 'Needs ' + RES[Object.keys(d.inputs).find(k => s.res[k] < d.inputs[k] * burn) || Object.keys(d.inputs)[0]].name }
+        : { r: load, why: load < 0.01 ? 'Standing by' : '' };
     }
 
-    for (const k in resources) {
-        if (resources[k] < 0) resources[k] = 0;
+    const eff = demand <= supply + 1e-9 ? 1 : supply / demand;
+
+    const fresh = {}, allow = {};
+    for (const id of running) {
+      const d = B[id];
+      if (d.cat === 'power') continue;
+      const m = s.b[id].n * speed(s, id) * dt;
+      let r = eff, why = eff < 0.999 ? 'Low power' : '';
+      for (const [k, q] of Object.entries(d.inputs)) {
+        if (!(k in allow)) allow[k] = shareOf(k, usable(s, k, s.res[k], fresh[k] || 0, goal));
+        const have = Math.min(allow[k], s.res[k] / (q * m));
+        if (have < r) { r = have; why = (s.res[k] > q * m ? 'Rationing ' : 'Needs ') + RES[k].name; }
+      }
+      let room = 0, full = '';
+      for (const [k, q] of Object.entries(d.outputs)) {
+        const free = s.autosell[k] ? Infinity : (cap(s, k) - s.res[k]) / (q * m);
+        if (free > room) room = free;
+        full = RES[k].name;
+      }
+      if (room < r) { r = room; why = full + ' storage full'; }
+      r = Math.max(0, r);
+      for (const [k, q] of Object.entries(d.inputs)) move(k, -q * m * r);
+      for (const [k, q] of Object.entries(d.outputs)) {
+        const add = s.autosell[k] ? q * m * r : Math.min(q * m * r, Math.max(0, cap(s, k) - s.res[k]));
+        fresh[k] = (fresh[k] || 0) + add;
+        move(k, add);
+      }
+      status[id] = { r, why };
     }
-    
-    updateUI();
-}
+
+    let sold = 0;
+    for (const id in RES) {
+      if (s.res[id] < 1e-9) s.res[id] = 0;
+      const limit = cap(s, id) * KEEP;
+      if (s.autosell[id] && s.res[id] > limit) {
+        sold += (s.res[id] - limit) * price(s, id);
+        s.res[id] = limit;
+      }
+    }
+    s.credits += sold;
+    s.earned += sold;
+    return { rate, status, supply, capacity, demand, eff, income: sold / dt };
+  }
+
+  function cost(s, id, extra = 0) {
+    const out = {};
+    const mult = 1.15 ** (s.b[id].n + extra);
+    for (const [k, q] of Object.entries(B[id].cost)) out[k] = Math.ceil(q * mult);
+    return out;
+  }
+  const have = (s, k) => (k === 'credits' ? s.credits : s.res[k]);
+  const canPay = (s, c) => Object.entries(c).every(([k, q]) => have(s, k) >= q - 1e-6);
+  const tooBig = (s, c) => Object.entries(c).some(([k, q]) => k !== 'credits' && q > cap(s, k));
+  function pay(s, c) {
+    for (const [k, q] of Object.entries(c)) {
+      if (k === 'credits') s.credits -= q; else s.res[k] = Math.max(0, s.res[k] - q);
+    }
+  }
+
+  // count: number, or Infinity for "as many as possible"
+  function build(s, id, count = 1) {
+    if (!B[id] || B[id].era > s.era) return 0;
+    let done = 0;
+    while (done < count && done < 500) {
+      const c = cost(s, id);
+      if (!canPay(s, c)) break;
+      pay(s, c);
+      s.b[id].n++;
+      done++;
+    }
+    return done;
+  }
+
+  function sell(s, id, amount) {
+    const q = Math.min(s.res[id], amount);
+    if (q <= 0) return 0;
+    s.res[id] -= q;
+    const gain = q * price(s, id);
+    s.credits += gain;
+    s.earned += gain;
+    return gain;
+  }
+
+  const gatherable = s => ['biomass', 'stone', 'ironOre', 'copperOre'].concat(s.era >= 1 ? ['coal'] : []);
+  function gather(s, id) {
+    if (!gatherable(s).includes(id)) return 0;
+    const q = Math.min(2 ** s.up.hand, Math.max(0, cap(s, id) - s.res[id]));
+    s.res[id] += q;
+    return q;
+  }
+
+  const upCost = (s, id) => Math.round(UP[id].base * UP[id].mult ** s.up[id]);
+  function buyUpgrade(s, id) {
+    if (s.up[id] >= UP[id].max || s.credits < upCost(s, id)) return false;
+    s.credits -= upCost(s, id);
+    s.up[id]++;
+    return true;
+  }
+
+  const advanceCost = s => ADVANCE[s.era] || null;
+  function advance(s) {
+    const c = advanceCost(s);
+    if (!c || !canPay(s, c)) return false;
+    pay(s, c);
+    s.era++;
+    return true;
+  }
+
+  const projectCost = s => (s.era >= 7 && PROJECT[s.project]) ? PROJECT[s.project].cost : null;
+  function deliverProject(s) {
+    const c = projectCost(s);
+    if (!c || !canPay(s, c)) return false;
+    pay(s, c);
+    s.project++;
+    if (s.project >= PROJECT.length) s.launched = true;
+    return true;
+  }
+  // Start over on a new world with a permanent bonus.
+  const relaunch = s => (s.launched ? newState(s.cores + 1) : null);
+
+  // Contracts: deliver goods you already make for a premium.
+  function makeContract(s, rng = Math.random) {
+    const made = new Set();
+    for (const id in B) if (s.b[id].n > 0) for (const k in B[id].outputs) made.add(k);
+    const taken = new Set(s.contracts.map(c => c.res));
+    const pool = [...made].filter(k => !taken.has(k) && k !== 'water' && k !== 'nuclearWaste');
+    if (!pool.length) return null;
+    const id = pool[Math.floor(rng() * pool.length)];
+    const qty = Math.max(10, Math.round(cap(s, id) * (0.2 + rng() * 0.4) / 10) * 10);
+    return { res: id, qty, reward: Math.round(qty * price(s, id) * (2 + rng())) };
+  }
+  function fillContracts(s, rng) {
+    while (s.contracts.length < 3) {
+      const c = makeContract(s, rng);
+      if (!c) break;
+      s.contracts.push(c);
+    }
+  }
+  function deliver(s, i) {
+    const c = s.contracts[i];
+    if (!c || s.res[c.res] < c.qty) return false;
+    s.res[c.res] -= c.qty;
+    s.credits += c.reward;
+    s.earned += c.reward;
+    s.contracts.splice(i, 1);
+    s.contractsDone++;
+    return true;
+  }
+
+  // Time away is simulated in coarse steps, capped at 8 hours.
+  function offline(s, seconds) {
+    const total = Math.min(seconds, 8 * 3600);
+    const before = { credits: s.credits, res: { ...s.res } };
+    const steps = Math.min(4000, Math.ceil(total));
+    for (let i = 0; i < steps; i++) tick(s, total / steps);
+    const gains = Object.keys(RES)
+      .map(k => [k, s.res[k] - before.res[k]])
+      .filter(([, q]) => Math.abs(q) >= 1)
+      .sort((a, b) => Math.abs(b[1]) * RES[b[0]].value - Math.abs(a[1]) * RES[a[0]].value);
+    return { seconds: total, credits: s.credits - before.credits, gains };
+  }
+
+  function load(saved) {
+    const s = newState(saved.cores || 0);
+    for (const k of ['credits', 'era', 'project', 'contractsDone', 'earned', 'launched', 'contracts']) {
+      if (saved[k] !== undefined) s[k] = saved[k];
+    }
+    for (const k of ['res', 'up', 'autosell']) Object.assign(s[k], saved[k]);
+    for (const id in saved.b) if (s.b[id]) Object.assign(s.b[id], saved.b[id]);
+    return s;
+  }
+
+  // Saves from the old version ('factoryOS_save') keep their machines and stock.
+  function migrate(old) {
+    const s = newState();
+    const eraMap = [0, 1, 2, 4, 5];
+    s.era = eraMap[old.stage || 0] || 0;
+    for (const [k, q] of Object.entries(old.resources || {})) {
+      if (k === 'credits') s.credits = q;
+      else if (k in s.res) s.res[k] = q;
+    }
+    for (const [id, b] of Object.entries(old.buildings || {})) {
+      if (s.b[id]) {
+        s.b[id].n = b.count || 0;
+        s.b[id].on = b.active !== false;
+        if (b.count) s.era = Math.max(s.era, B[id].era);
+      }
+    }
+    while (Object.keys(s.res).some(k => s.res[k] > cap(s, k)) && s.up.depot < UP.depot.max) s.up.depot++;
+    return s;
+  }
+
+  const Engine = {
+    MILESTONES, BASE_POWER, newState, load, migrate, tick, offline, cap, price, speed, milestoneMult, nextMilestone,
+    cost, canPay, tooBig, have, build, sell, gatherable, gather, upCost, buyUpgrade, advanceCost, advance,
+    projectCost, deliverProject, relaunch, fillContracts, deliver, coreMult
+  };
+  if (typeof module !== 'undefined') module.exports = Engine;
+  else root.Engine = Engine;
+})(this);
