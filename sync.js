@@ -33,7 +33,7 @@
     return null;
   }
   function gameOf(lsKey) { for (var g in GAMES) if (GAMES[g].indexOf(lsKey) > -1) return g; return null; }
-  function headers() { return { 'Content-Type': 'application/json', apikey: CFG.anon, Authorization: 'Bearer ' + CFG.anon }; }
+  function headers() { var h = { 'Content-Type': 'application/json', apikey: CFG.anon }; if (CFG.anon.indexOf('eyJ') === 0) h.Authorization = 'Bearer ' + CFG.anon; return h; }
   function url(fn) { return CFG.url.replace(/\/$/, '') + '/rest/v1/rpc/' + fn; }
 
   // blocking call, used only to pull before a game starts so it never loads a stale save
