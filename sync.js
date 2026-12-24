@@ -2,7 +2,7 @@
    Saves stay in localStorage as always; this copies them to Supabase under a private sync key,
    and brings newer ones back before the game starts. Inactive until a sync key is set. */
 (function () {
-  var CFG = window.GITMEZ_SYNC_CFG || { url: 'https://bhncvhsrwhujscltgydh.supabase.co', anon: 'sb_publishable_uF3xdajWxbmVk2Y-BuHE1A_lUJFqU3Z' };   // url and anon key of the Supabase project
+  var CFG = window.GITMEZ_SYNC_CFG || { url: 'https://ulzdwzdylorhfsxlgiom.supabase.co', anon: 'sb_publishable_vq31NfP_-7Oks0iXgGpDZA_OlFxcY14' };   // url and anon key of the Supabase project
 
   var GAMES = {
     civilization: ['civIdleSave'],
@@ -14,7 +14,7 @@
     catch: ['pokeCatcherSave']
   };
   var NAMES = { civilization: 'Civilization Clicker', factory: 'Factory OS', tycoon: 'Mega Tycoon', studio: 'Silver Screen Studio', music: 'Golden Groove Studio', farming: 'Farming', catch: 'PokéCatch' };
-  var KEY_LS = 'gitmez_sync_key', META_LS = 'gitmez_sync_meta';
+  var AUTH_LS = 'gitmez_auth', META_LS = 'gitmez_sync_meta', FLAG = 'gm_just_signed_in';
   var PUSH_EVERY = 15000;
 
   var ls = {
@@ -22,46 +22,80 @@
     set: function (k, v) { try { localStorage.setItem(k, v); return true; } catch (e) { return false; } },
     del: function (k) { try { localStorage.removeItem(k); } catch (e) {} }
   };
-  var syncKey = function () { return ls.get(KEY_LS) || ''; };
-  var enabled = function () { return !!(CFG.url && CFG.anon && syncKey().length >= 16); };
+  var now = function () { return Math.floor(Date.now() / 1000); };
   var meta = function () { try { return JSON.parse(ls.get(META_LS) || '{}'); } catch (e) { return {}; } };
   var saveMeta = function (m) { ls.set(META_LS, JSON.stringify(m)); };
   function hash(s) { var h = 5381; for (var i = 0; i < s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) | 0; return h + ':' + s.length; }
+  function tsn(t) { return new Date(t).getTime(); }
+  function when(ts) { try { return new Date(ts).toLocaleString(); } catch (e) { return ts; } }
   function here() {
     var seg = location.pathname.split('/').filter(Boolean);
     for (var i = 0; i < seg.length; i++) if (GAMES[seg[i]]) return seg[i];
     return null;
   }
-  function gameOf(lsKey) { for (var g in GAMES) if (GAMES[g].indexOf(lsKey) > -1) return g; return null; }
-  function headers() { var h = { 'Content-Type': 'application/json', apikey: CFG.anon }; if (CFG.anon.indexOf('eyJ') === 0) h.Authorization = 'Bearer ' + CFG.anon; return h; }
-  function url(fn) { return CFG.url.replace(/\/$/, '') + '/rest/v1/rpc/' + fn; }
+  var base = function () { return CFG.url.replace(/\/$/, ''); };
 
-  // blocking call, used only to pull before a game starts so it never loads a stale save
+  // ---- session (Supabase Auth, Google). Stored in localStorage; refreshed when close to expiry ----
+  function jwt(t) { try { var p = t.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'); return JSON.parse(decodeURIComponent(escape(atob(p + '==='.slice((p.length + 3) % 4))))); } catch (e) { return {}; } }
+  function sess() { try { return JSON.parse(ls.get(AUTH_LS)); } catch (e) { return null; } }
+  function store(a, r, exp) { var c = jwt(a); var s = { access: a, refresh: r, exp: exp || c.exp || now() + 3000, uid: c.sub, email: c.email || (c.user_metadata && c.user_metadata.email) || '' }; ls.set(AUTH_LS, JSON.stringify(s)); return s; }
+  function takeReturn() {   // back from Google: tokens arrive in the URL hash
+    if (!CFG.url || location.hash.indexOf('access_token=') < 0) return false;
+    var p = {}; location.hash.slice(1).split('&').forEach(function (x) { var i = x.indexOf('='); if (i > 0) p[x.slice(0, i)] = decodeURIComponent(x.slice(i + 1)); });
+    if (!p.access_token || !p.refresh_token) return false;
+    store(p.access_token, p.refresh_token, p.expires_at ? +p.expires_at : now() + (+p.expires_in || 3600));
+    try { history.replaceState(null, '', location.pathname + location.search); } catch (e) {}
+    try { sessionStorage.setItem(FLAG, '1'); } catch (e) {}
+    return true;
+  }
+  function refreshBody(s) { return JSON.stringify({ refresh_token: s.refresh }); }
+  function tokenSync() {
+    var s = sess(); if (!s) return null;
+    if (s.exp > now() + 60) return s.access;
+    try {
+      var x = new XMLHttpRequest(); x.open('POST', base() + '/auth/v1/token?grant_type=refresh_token', false);
+      x.setRequestHeader('Content-Type', 'application/json'); x.setRequestHeader('apikey', CFG.anon); x.send(refreshBody(s));
+      if (x.status === 200) { var j = JSON.parse(x.responseText); return store(j.access_token, j.refresh_token, j.expires_at).access; }
+    } catch (e) {}
+    return s.exp > now() ? s.access : null;
+  }
+  function tokenAsync() {
+    var s = sess(); if (!s) return Promise.resolve(null);
+    if (s.exp > now() + 60) return Promise.resolve(s.access);
+    return fetch(base() + '/auth/v1/token?grant_type=refresh_token', { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: CFG.anon }, body: refreshBody(s) })
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (j) { return j ? store(j.access_token, j.refresh_token, j.expires_at).access : (s.exp > now() ? s.access : null); })
+      .catch(function () { return s.exp > now() ? s.access : null; });
+  }
+  var enabled = function () { return !!(CFG.url && CFG.anon && sess()); };
+  function resetIfOtherUser() { var s = sess(), m = meta(); if (s && m.__uid !== s.uid) { m = { __uid: s.uid }; saveMeta(m); } }
+
+  function hdrs(tok) { return { 'Content-Type': 'application/json', apikey: CFG.anon, Authorization: 'Bearer ' + tok }; }
   function rpcSync(fn, body) {
     try {
-      var x = new XMLHttpRequest();
-      x.open('POST', url(fn), false);
-      var h = headers(); for (var k in h) x.setRequestHeader(k, h[k]);
+      var tok = tokenSync(); if (!tok) return null;
+      var x = new XMLHttpRequest(); x.open('POST', base() + '/rest/v1/rpc/' + fn, false);
+      var h = hdrs(tok); for (var k in h) x.setRequestHeader(k, h[k]);
       x.send(JSON.stringify(body));
       if (x.status >= 200 && x.status < 300) return JSON.parse(x.responseText);
     } catch (e) {}
     return null;
   }
   function rpcAsync(fn, body, keepalive) {
-    return fetch(url(fn), { method: 'POST', headers: headers(), body: JSON.stringify(body), keepalive: !!keepalive })
-      .then(function (r) { if (!r.ok) throw new Error('http ' + r.status); return r.json(); });
+    return tokenAsync().then(function (tok) {
+      if (!tok) throw new Error('no session');
+      return fetch(base() + '/rest/v1/rpc/' + fn, { method: 'POST', headers: hdrs(tok), body: JSON.stringify(body), keepalive: !!keepalive });
+    }).then(function (r) { if (!r.ok) throw new Error('http ' + r.status); return r.json(); });
   }
 
-  function tsn(t) { return new Date(t).getTime(); }
-  function when(ts) { try { return new Date(ts).toLocaleString(); } catch (e) { return ts; } }
-
-  // pull the cloud copy of the given games into localStorage. Returns a list of what changed.
+  // pull the cloud copy of the given games into localStorage. Returns what changed.
   function pull(games) {
     var out = { applied: [], kept: [], failed: false };
     if (!enabled()) return out;
+    resetIfOtherUser();
     var m = meta();
     games.forEach(function (g) {
-      var rows = rpcSync('gm_get', { p_key: syncKey(), p_games: GAMES[g] });
+      var rows = rpcSync('gm_user_get', { p_games: GAMES[g] });
       if (rows === null) { out.failed = true; return; }
       var byKey = {}; rows.forEach(function (r) { byKey[r.game] = r; });
       GAMES[g].forEach(function (k) {
@@ -82,7 +116,7 @@
     return out;
   }
 
-  var stale = false, pushing = false, timer = null;
+  var stale = false, pushing = false;
   function banner(text, actionText, action) {
     var b = document.getElementById('gm-sync-bar');
     if (!b) {
@@ -94,7 +128,7 @@
     if (actionText) { var a = document.createElement('button'); a.textContent = actionText; a.style.cssText = 'background:#ffcf33;color:#141414;border:0;padding:8px 12px;font:700 13px system-ui;cursor:pointer'; a.onclick = action; b.appendChild(a); }
   }
 
-  // push whatever changed since the last sync. Optimistic: refuses if another device saved in between.
+  // push what changed since the last sync. Refused if another device saved in between.
   function push(games, unloading) {
     if (!enabled() || stale || pushing) return Promise.resolve();
     var m = meta(), jobs = [];
@@ -102,16 +136,15 @@
       GAMES[g].forEach(function (k) {
         var v = ls.get(k); if (v === null) return;
         if (m[k] && m[k].h === hash(v)) return;
-        jobs.push({ g: g, k: k, v: v, base: m[k] ? m[k].ts : null });
+        jobs.push({ k: k, v: v, base: m[k] ? m[k].ts : null });
       });
     });
     if (!jobs.length) return Promise.resolve();
     pushing = true;
     return Promise.all(jobs.map(function (j) {
-      return rpcAsync('gm_put', { p_key: syncKey(), p_game: j.k, p_data: j.v, p_base: j.base }, unloading).then(function (r) {
+      return rpcAsync('gm_user_put', { p_game: j.k, p_data: j.v, p_base: j.base }, unloading).then(function (r) {
         var mm = meta();
-        if (r && r.ok) { mm[j.k] = { h: hash(j.v), ts: r.ts }; saveMeta(mm); }
-        else if (r) { stale = true; }
+        if (r && r.ok) { mm[j.k] = { h: hash(j.v), ts: r.ts }; saveMeta(mm); } else if (r) { stale = true; }
       }).catch(function () {});
     })).then(function () {
       pushing = false;
@@ -119,38 +152,26 @@
     });
   }
 
-  function start() {
-    var g = here();
-    if (!g || !enabled()) return;
-    pull([g]);
-    var go = function () { push([g]); };
-    timer = setInterval(go, PUSH_EVERY);
-    document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'hidden') push([g], true); });
-    window.addEventListener('pagehide', function () { push([g], true); });
-  }
-
-  function randomKey() {
-    var a = new Uint8Array(20), cs = 'abcdefghjkmnpqrstuvwxyz23456789', s = '';
-    (window.crypto || window.msCrypto).getRandomValues(a);
-    for (var i = 0; i < a.length; i++) { s += cs[a[i] % cs.length]; if (i % 5 === 4 && i < a.length - 1) s += '-'; }
-    return s;
-  }
   var all = Object.keys(GAMES);
+  takeReturn();
   window.GitmezSync = {
     configured: function () { return !!(CFG.url && CFG.anon); },
     enabled: enabled,
-    key: syncKey,
+    user: function () { var s = sess(); return s ? { email: s.email, id: s.uid } : null; },
+    justSignedIn: function () { try { var v = sessionStorage.getItem(FLAG); sessionStorage.removeItem(FLAG); return !!v; } catch (e) { return false; } },
     games: all,
     names: NAMES,
-    create: function () { var k = randomKey(); ls.set(KEY_LS, k); saveMeta({}); return k; },
-    connect: function (k) {
-      k = String(k || '').trim().toLowerCase();
-      if (k.replace(/-/g, '').length < 16) return null;
-      ls.set(KEY_LS, k); saveMeta({});
-      return pull(all);
-    },
-    disconnect: function () { ls.del(KEY_LS); ls.del(META_LS); },
+    signIn: function () { location.href = base() + '/auth/v1/authorize?provider=google&redirect_to=' + encodeURIComponent(location.origin + location.pathname); },
+    signOut: function () { ls.del(AUTH_LS); ls.del(META_LS); },
     syncNow: function () { var r = pull(all); stale = false; return push(all).then(function () { return r; }); }
   };
-  start();
+
+  (function start() {
+    var g = here();
+    if (!g || !enabled()) return;
+    pull([g]);
+    setInterval(function () { push([g]); }, PUSH_EVERY);
+    document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'hidden') push([g], true); });
+    window.addEventListener('pagehide', function () { push([g], true); });
+  })();
 })();
