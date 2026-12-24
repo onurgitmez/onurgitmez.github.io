@@ -4,32 +4,45 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Factory OS</title>
+  <meta name="description" content="Dig, smelt and assemble your way from a small outpost to a starship. Free, in your browser.">
+  <link rel="canonical" href="https://gitmez.com/factory/">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://gitmez.com/factory/">
+  <meta property="og:title" content="Factory OS">
+  <meta property="og:description" content="Dig, smelt and assemble your way from a small outpost to a starship. Free, in your browser.">
+  <meta property="og:image" content="https://gitmez.com/images/factory-share.jpg">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="theme-color" content="#0f141b">
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🏭</text></svg>">
-  <link rel="stylesheet" href="style.css?v=7">
+  <link rel="stylesheet" href="style.css?v=8">
 <script src="../sync.js?v=8"></script>
 </head>
 <body>
   <header>
-    <a class="back" href="../" aria-label="Back to home">←</a>
+    <a class="back" href="../games/" aria-label="Back to all games">←</a>
     <h1>Factory <small id="eraName"></small></h1>
     <div class="stat"><b id="credits">0</b><small id="income"></small></div>
     <div class="grid-power" title="Power drawn / available">
       <span id="powerText"></span>
       <div class="bar"><i id="powerBar"></i></div>
     </div>
-    <button class="ghost" id="helpBtn" aria-label="How to play">?</button>
-    <button class="ghost" id="resetBtn" aria-label="Erase save">⟲</button>
+    <button class="ghost" id="recordsBtn" aria-label="Records and achievements" title="Records and achievements">🏆</button>
+    <button class="ghost" id="muteBtn" aria-label="Sound on or off" title="Sound on or off">🔊</button>
+    <button class="ghost" id="helpBtn" aria-label="How to play" title="How to play">?</button>
   </header>
 
   <section id="goal"></section>
+  <div id="boosts"></div>
   <nav id="tabs"></nav>
   <main id="view"></main>
 
   <dialog id="dialog"></dialog>
   <div id="toast" role="status"></div>
 
-  <script src="js/data.js?v=7"></script>
-  <script src="js/engine.js?v=7"></script>
-  <script src="js/ui.js?v=7"></script>
+  <script src="js/data.js?v=8"></script>
+  <script src="js/engine.js?v=8"></script>
+  <script src="js/ui.js?v=8"></script>
 </body>
 </html>

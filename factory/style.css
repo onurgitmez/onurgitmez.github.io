@@ -90,6 +90,34 @@ dialog .row { justify-content: flex-end; margin-top: 14px; }
 #toast { position: fixed; left: 50%; bottom: 80px; transform: translate(-50%, 20px); background: var(--text); color: var(--bg); padding: 8px 16px; border-radius: 20px; font-size: 13px; font-weight: 600; opacity: 0; pointer-events: none; transition: .2s; white-space: nowrap; z-index: 9; }
 #toast.show { opacity: 1; transform: translate(-50%, 0); }
 
+#boosts { max-width: 1100px; margin: 0 auto; padding: 8px 14px 0; display: flex; gap: 6px; }
+#boosts:empty { display: none; }
+.note { color: var(--slow) !important; }
+.note:empty { display: none; }
+.flows { display: none; }
+.card.rare { border-color: var(--accent); }
+.bonus { font-size: 13px; color: var(--accent); }
+.tools { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; margin-top: 10px; font-size: 13px; color: var(--mute); }
+.tools .amounts { margin: 0; }
+select { font: inherit; font-size: 13px; background: var(--panel); color: var(--text); border: 1px solid var(--line); border-radius: 8px; padding: 6px 8px; }
+.sells { display: flex; flex-direction: column; gap: 4px; }
+.sells button { padding: 4px 9px; font-size: 12px; white-space: nowrap; }
+
+dialog { max-height: 86dvh; overflow-y: auto; }
+dialog h3 { font-size: 14px; margin: 14px 0 8px; }
+.stats { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-bottom: 10px; }
+.stats div { background: var(--panel2); border-radius: 8px; padding: 7px 10px; }
+.stats small, .awards small, .picks small { display: block; color: var(--mute); font-size: 12px; }
+.stats b { font-variant-numeric: tabular-nums; }
+.awards, .picks { display: grid; gap: 5px; }
+.awards > div, .picks label { display: flex; gap: 10px; align-items: center; background: var(--panel2); border-radius: 8px; padding: 7px 10px; font-size: 13px; }
+.awards > div { opacity: .45; }
+.awards > .got { opacity: 1; box-shadow: inset 3px 0 0 var(--accent); }
+.awards span, .picks span { font-size: 20px; }
+.picks label { cursor: pointer; border: 1px solid transparent; }
+.picks label:has(input:checked) { border-color: var(--accent); }
+.picks input { accent-color: var(--accent); }
+
 @media (max-width: 700px) {
   body { padding-bottom: 80px; }
   header { gap: 8px; flex-wrap: wrap; }
@@ -100,4 +128,17 @@ dialog .row { justify-content: flex-end; margin-top: 14px; }
   #tabs i { position: absolute; top: 4px; right: 8px; }
   #goal { margin-bottom: 10px; }
   .cards, .stock { grid-template-columns: 1fr; }
+  /* All tabs fit, so Contracts and its green dot are always in sight */
+  #tabs { gap: 2px; padding-left: 4px; padding-right: 4px; }
+  #tabs button { flex: 1 1 0; min-width: 0; font-size: 9px; padding: 5px 0; overflow: hidden; align-items: center; }
+  #tabs i { right: 4px; }
+  header .ghost { padding: 7px 9px; }
+  header h1 { font-size: 16px; }
+  /* Cards show shortages only; the rest of the flow list opens on tap */
+  .supply:not(.open) li:not(.down) { display: none; }
+  .supply:not(.open) ul:not(:has(.down)) { display: none; }
+  .supply:not(.open) li.down { border-bottom: 0; }
+  .flows { display: block; align-self: flex-start; border: 0; color: var(--mute); padding: 4px 0; font-size: 12px; min-height: 28px; }
+  .card { gap: 5px; padding: 11px 12px; }
+  .cards { gap: 9px; }
 }

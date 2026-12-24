@@ -130,7 +130,7 @@
   add('nanoVat', 'Nanobot Vat', '🐜', 6, 'tech', -1000, { aiCore: 0.01, carbonFiber: 0.5, silicon: 0.5 }, { nanobot: 0.1 }, { aiCore: 30, hull: 300 });
 
   // Era 7
-  add('isotopeTower', 'Isotope Tower', '🫧', 7, 'mine', -1500, { water: 5 }, { deuterium: 0.5 }, { credits: 300000000, aiCore: 20 });
+  add('isotopeTower', 'Isotope Tower', '🫧', 7, 'mine', -1500, { water: 5 }, { deuterium: 0.5 }, { credits: 80000000, aiCore: 20 });
   add('fusionForge', 'Fusion Forge', '☀️', 7, 'tech', -3000, { deuterium: 0.3, heliumThree: 0.3, superconductor: 0.1 }, { fusionCore: 0.03 }, { aiCore: 50, nanobot: 200, reactorCore: 50 });
   add('genFusion', 'Fusion Reactor', '🌟', 7, 'power', 100000, { deuterium: 0.5 }, {}, { fusionCore: 10, superconductor: 500, nanobot: 300 });
   add('collider', 'Particle Collider', '✨', 7, 'tech', -8000, { deuterium: 1, superconductor: 0.2 }, { antimatter: 0.01 }, { fusionCore: 20, quantumChip: 200 });
@@ -181,7 +181,55 @@
     hand: { name: 'Power Gloves', icon: '🧤', desc: 'Hand gathering gives double.', max: 8, base: 200, mult: 6 }
   };
 
-  const DATA = { ERAS, RES, CATS, B, ADVANCE, PROJECT, UP };
+  // Rare orders pay the normal price plus one of these.
+  const BOOSTS = {
+    speed: { name: 'Overdrive', icon: '🚀', desc: 'all machines 50% faster for 10 minutes', seconds: 600, mult: 1.5 },
+    market: { name: 'Hot Market', icon: '📈', desc: 'everything sells for double for 10 minutes', seconds: 600, mult: 2 },
+    crate: { name: 'Supply Crate', icon: '🎁', desc: '10% of what the current goal needs', share: 0.1 }
+  };
+
+  // Picked when the Ark launches. A founder's gift is permanent and stacks; a world lasts one run.
+  // Multipliers: mine, smelt, craft, tech = speed; power = generator output; price, contract = pay; cap = storage.
+  const PERKS = {
+    drills: { name: 'Miners’ Guild', icon: '⛏️', desc: 'Extraction +50%', mods: { mine: 1.5 } },
+    forges: { name: 'Master Smiths', icon: '🔥', desc: 'Smelting and Assembly +30%', mods: { smelt: 1.3, craft: 1.3 } },
+    labs: { name: 'Science Corps', icon: '📡', desc: 'High-Tech +40%', mods: { tech: 1.4 } },
+    grid: { name: 'Grid Engineers', icon: '⚡', desc: 'Generators +75%', mods: { power: 1.75 } },
+    traders: { name: 'Trade Guild', icon: '🤝', desc: 'Everything sells for 40% more', mods: { price: 1.4 } },
+    depots: { name: 'Quartermasters', icon: '📦', desc: 'Double storage', mods: { cap: 2 } }
+  };
+  const WORLDS = {
+    home: { name: 'Green World', icon: '🌍', desc: 'Nothing unusual.', mods: {} },
+    veins: { name: 'Rich Veins', icon: '⛰️', desc: 'Extraction ×2, but goods sell for 30% less.', mods: { mine: 2, price: 0.7 } },
+    storm: { name: 'Storm World', icon: '🌪️', desc: 'Wind Turbines ×5, other generators 25% weaker.', mods: { wind: 5, power: 0.75 } },
+    hub: { name: 'Trade Hub', icon: '🏙️', desc: 'Contracts pay double, but machines are 10% slower.', mods: { contract: 2, mine: 0.9, smelt: 0.9, craft: 0.9, tech: 0.9 } },
+    volcano: { name: 'Volcano World', icon: '🌋', desc: 'Smelting +80%, but storage is halved.', mods: { smelt: 1.8, cap: 0.5 } },
+    lowgrav: { name: 'Low Gravity', icon: '🪐', desc: 'Assembly and High-Tech +25%, Extraction 20% slower.', mods: { craft: 1.25, tech: 1.25, mine: 0.8 } }
+  };
+
+  // test(s, x): s = the factory, x = { machines, kinds, life }
+  const ACHIEVEMENTS = [
+    { id: 'plate', icon: '🔲', name: 'First Press', desc: 'Build a Plate Press', test: s => s.b.constPlate.n > 0 },
+    { id: 'm25', icon: '🏗️', name: 'Workshop', desc: 'Own 25 machines', test: (s, x) => x.machines >= 25 },
+    { id: 'm100', icon: '🏭', name: 'Factory Floor', desc: 'Own 100 machines', test: (s, x) => x.machines >= 100 },
+    { id: 'm300', icon: '🌆', name: 'Industrial City', desc: 'Own 300 machines', test: (s, x) => x.machines >= 300 },
+    { id: 'm600', icon: '🌐', name: 'World Factory', desc: 'Own 600 machines', test: (s, x) => x.machines >= 600 },
+    { id: 'ten', icon: '⏫', name: 'Up to Speed', desc: 'Own 10 of one machine', test: s => Object.values(s.b).some(b => b.n >= 10) },
+    { id: 'fifty', icon: '⏩', name: 'Mass Production', desc: 'Own 50 of one machine', test: s => Object.values(s.b).some(b => b.n >= 50) },
+    { id: 'kinds', icon: '🧰', name: 'One of Everything', desc: 'Own every kind of machine', test: (s, x) => x.kinds >= Object.keys(B).length },
+    ...ERAS.slice(1).map((era, i) => ({ id: 'era' + (i + 1), icon: era.icon, name: era.name, desc: `Reach the ${era.name} era`, test: s => s.era >= i + 1 })),
+    { id: 'c1', icon: '📜', name: 'Signed and Delivered', desc: 'Deliver a contract', test: (s, x) => x.life.contracts >= 1 },
+    { id: 'c25', icon: '🚚', name: 'Reliable Supplier', desc: 'Deliver 25 contracts', test: (s, x) => x.life.contracts >= 25 },
+    { id: 'c100', icon: '🏅', name: 'Household Name', desc: 'Deliver 100 contracts', test: (s, x) => x.life.contracts >= 100 },
+    { id: 'rare', icon: '💫', name: 'Special Delivery', desc: 'Deliver a rare order', test: (s, x) => x.life.rare >= 1 },
+    { id: 'e1m', icon: '💰', name: 'Millionaire', desc: 'Earn 1M in total', test: (s, x) => x.life.earned >= 1e6 },
+    { id: 'e1b', icon: '🏦', name: 'Billionaire', desc: 'Earn 1B in total', test: (s, x) => x.life.earned >= 1e9 },
+    { id: 'ark', icon: '🛰️', name: 'Laying the Keel', desc: 'Deliver the first Ark phase', test: s => s.project >= 1 },
+    { id: 'launch', icon: '🚀', name: 'Liftoff', desc: 'Launch the Ark', test: (s, x) => s.launched || x.life.launches >= 1 },
+    { id: 'launch3', icon: '🌌', name: 'Interstellar', desc: 'Launch the Ark 3 times', test: (s, x) => x.life.launches >= 3 }
+  ];
+
+  const DATA = { ERAS, RES, CATS, B, ADVANCE, PROJECT, UP, BOOSTS, PERKS, WORLDS, ACHIEVEMENTS };
   if (typeof module !== 'undefined') module.exports = DATA;
   else root.DATA = DATA;
 })(this);
