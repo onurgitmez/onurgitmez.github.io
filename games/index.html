@@ -84,14 +84,13 @@ section{padding:48px 0}
 .cab-top{background:var(--ink);color:var(--yellow);font-family:var(--pixel);font-size:10px;padding:10px 14px;display:flex;justify-content:space-between}
 .screen{
   position:relative;margin:16px 16px 0;border:var(--b) solid var(--ink);aspect-ratio:16/10;overflow:hidden;
-  background:
-    repeating-linear-gradient(0deg,rgba(0,0,0,.14) 0 2px,transparent 2px 4px),
-    var(--screen,#0c1d3a);
+  background:var(--screen,#FFCF33);
   display:flex;align-items:center;justify-content:center
 }
-.screen img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.screen img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transition:transform .25s}
+.cab:hover .screen img{transform:scale(1.04)}
 .screen .ph .em{display:block;font-size:44px;margin-bottom:12px;line-height:1}
-.screen .ph{font-family:var(--pixel);font-size:12px;color:var(--mint);text-align:center;line-height:1.8;padding:12px}
+.screen .ph{font-family:var(--pixel);font-size:12px;color:var(--ink);text-align:center;line-height:1.8;padding:12px}
 .cab-body{padding:18px 18px 22px;display:flex;flex-direction:column;gap:12px;flex:1}
 .cab h3{font-family:var(--display);font-size:23px;line-height:1.05}
 .cab p{font-size:14px}
@@ -186,7 +185,7 @@ section{padding:48px 0}
   <div class="wrap">
     <div class="sec-head"><h2>All games</h2><span>6 CABINETS</span></div>
     <div class="cabs">
-      <article class="cab" style="--screen:#14264a">
+      <article class="cab" style="--screen:#2D5BFF">
         <div class="sticker">PLAY ME</div>
         <div class="cab-top"><span>IDLE / STRATEGY</span><span>1P</span></div>
         <div class="screen">
@@ -200,7 +199,7 @@ section{padding:48px 0}
           <a class="btn primary" href="../civilization/index.html">Insert coin &rarr;</a>
         </div>
       </article>
-      <article class="cab" style="--screen:#1d2a1f">
+      <article class="cab" style="--screen:#FFC91A">
         
         <div class="cab-top"><span>FACTORY / SIM</span><span>1P</span></div>
         <div class="screen">
@@ -214,7 +213,7 @@ section{padding:48px 0}
           <a class="btn primary" href="../factory/index.html">Insert coin &rarr;</a>
         </div>
       </article>
-      <article class="cab" style="--screen:#3a2a10">
+      <article class="cab" style="--screen:#5BE3A8">
         
         <div class="cab-top"><span>IDLE / BUSINESS</span><span>1P</span></div>
         <div class="screen">
@@ -228,7 +227,7 @@ section{padding:48px 0}
           <a class="btn primary" href="../tycoon/index.html">Insert coin &rarr;</a>
         </div>
       </article>
-      <article class="cab" style="--screen:#2a1236">
+      <article class="cab" style="--screen:#FF4A3D">
         <div class="sticker">NEW</div>
         <div class="cab-top"><span>SIM / MANAGEMENT</span><span>1P</span></div>
         <div class="screen">
@@ -242,7 +241,7 @@ section{padding:48px 0}
           <a class="btn primary" href="../studio/index.html">Insert coin &rarr;</a>
         </div>
       </article>
-      <article class="cab" style="--screen:#16301c">
+      <article class="cab" style="--screen:#FFF3D1">
         
         <div class="cab-top"><span>IDLE / FARMING</span><span>1P</span></div>
         <div class="screen">
@@ -256,7 +255,7 @@ section{padding:48px 0}
           <a class="btn primary" href="../farming/index.html">Insert coin &rarr;</a>
         </div>
       </article>
-      <article class="cab" style="--screen:#10304a">
+      <article class="cab" style="--screen:#2D6BFF">
         
         <div class="cab-top"><span>COLLECT / ADVENTURE</span><span>1P</span></div>
         <div class="screen">
