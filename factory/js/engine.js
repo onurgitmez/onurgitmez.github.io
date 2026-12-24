@@ -6,8 +6,6 @@
   const MILESTONES = [10, 25, 50, 100, 150, 200]; // owning this many doubles that machine's speed
   const KEEP = 0.95;              // auto-sell keeps storage this full
   const RESERVE = 0.2;            // share of storage that lines leave for building
-  const STEEP = 25;               // building prices climb 15% a copy up to here, then ease off
-  const growth = id => (B[id].cat === 'mine' || B[id].cat === 'power' ? 1.07 : 1.10);
 
   function newState(cores = 0) {
     const s = {
@@ -149,8 +147,7 @@
 
   function cost(s, id, extra = 0) {
     const out = {};
-    const n = s.b[id].n + extra;
-    const mult = 1.15 ** Math.min(n, STEEP) * growth(id) ** Math.max(0, n - STEEP);
+    const mult = 1.15 ** (s.b[id].n + extra);
     for (const [k, q] of Object.entries(B[id].cost)) out[k] = Math.ceil(q * mult);
     return out;
   }
