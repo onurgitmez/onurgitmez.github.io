@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Silver Screen Studio</title>
+<link rel="stylesheet" href="style.css?v=1">
+</head>
+<body>
+<header>
+  <a class="back" href="../" aria-label="Back">←</a>
+  <h1>Silver Screen Studio<small id="date"></small></h1>
+  <div class="stat"><b id="cash"></b><small id="fame"></small></div>
+</header>
+<div id="clock">
+  <button data-speed="0" aria-label="Pause">⏸</button>
+  <button data-speed="1" aria-label="Play">▶</button>
+  <button data-speed="3" aria-label="Fast">⏩</button>
+  <span id="trend"></span>
+</div>
+<nav id="tabs">
+  <button data-tab="lot">🎬 Studio<i></i></button>
+  <button data-tab="make">📝 New film</button>
+  <button data-tab="talent">⭐ Talent</button>
+  <button data-tab="build">🏗️ Lot</button>
+  <button data-tab="charts">📈 Charts</button>
+  <button data-tab="archive">🏆 Archive</button>
+</nav>
+<main id="main"></main>
+<dialog id="dlg"></dialog>
+<div id="toast"></div>
+<script src="js/data.js?v=1"></script>
+<script src="js/engine.js?v=1"></script>
+<script src="js/ui.js?v=1"></script>
+</body>
+</html>
