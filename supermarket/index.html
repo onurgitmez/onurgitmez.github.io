@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Super Bakkal</title>
+<meta name="description" content="Turn a corner shop in Ankara into the biggest supermarket chain in Turkey. 22 aisles, over 300 products, seasons and holidays. Free, in your browser.">
+<link rel="canonical" href="https://gitmez.com/supermarket/">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🛒</text></svg>">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://gitmez.com/supermarket/">
+<meta property="og:title" content="Super Bakkal">
+<meta property="og:description" content="Turn a corner shop in Ankara into the biggest supermarket chain in Turkey. Free, in your browser.">
+<meta name="twitter:card" content="summary">
+<meta name="theme-color" content="#0B6B43">
+<link rel="stylesheet" href="style.css?v=1">
+<script src="../sync.js?v=13"></script>
+</head>
+<body>
+<div id="top">
+  <header>
+    <a class="back" href="../games/" aria-label="Back to all games">←</a>
+    <h1><span id="name"></span><small id="date"></small></h1>
+    <div class="stat"><b id="cash"></b><small id="rep"></small></div>
+  </header>
+  <div id="clock">
+    <button data-speed="0" aria-label="Pause">⏸</button>
+    <button data-speed="1" aria-label="Play">▶</button>
+    <button data-speed="3" aria-label="Fast">⏩</button>
+    <button data-speed="9" aria-label="Very fast">⏩⏩</button>
+    <button id="skip">Close up ⏭</button>
+    <button id="mute" aria-label="Sound on or off">🔊</button>
+  </div>
+</div>
+<nav id="tabs">
+  <button data-tab="shop"><b>🏪</b><span>Shop</span></button>
+  <button data-tab="aisles"><b>🏷️</b><span>Aisles</span></button>
+  <button data-tab="buying"><b>🚚</b><span>Buying</span><i></i></button>
+  <button data-tab="team"><b>👥</b><span>Team</span></button>
+  <button data-tab="grow"><b>🏗️</b><span>Grow</span><i></i></button>
+  <button data-tab="books"><b>🧾</b><span>Books</span></button>
+</nav>
+<main id="main"></main>
+<dialog id="dlg"></dialog>
+<div id="toast" role="status"></div>
+<script src="js/data.js?v=1"></script>
+<script src="js/engine.js?v=1"></script>
+<script src="js/sound.js?v=1"></script>
+<script src="js/floor.js?v=1"></script>
+<script src="js/ui.js?v=1"></script>
+</body>
+</html>

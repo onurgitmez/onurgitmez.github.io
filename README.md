@@ -13,6 +13,7 @@ Ali Onur Gitmez's personal site: browser games and small tools, served by GitHub
 | [Harvest Manager](https://gitmez.com/farming/) | `farming/` | Crops, trees, animals and machines |
 | [PokéCatch](https://gitmez.com/catch/) | `catch/` | Explore biomes and fill your Pokédex |
 | [Golden Groove Studio](https://gitmez.com/music/) | `music/` | Run a record label from shellac to streaming |
+| [Super Bakkal](https://gitmez.com/supermarket/) | `supermarket/` | From a corner shop to the biggest supermarket chain |
 
 Game saves live in the browser. Signing in on the games page syncs them between devices (`sync.js`).
 
