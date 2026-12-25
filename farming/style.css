@@ -122,6 +122,26 @@ dialog > .btn { margin-top: 10px; width: 100%; }
 @keyframes pulse { 50% { box-shadow: 0 0 0 5px #f4b73155; } }
 @keyframes fall { to { background-position: -8px 30px; } }
 
+/* ---------- v5 ---------- */
+.kind { position: absolute; top: 2px; right: 4px; font-size: .95rem; line-height: 1.2; }
+.kind:empty { display: none; }
+/* Seeds and field buttons stay in reach however large the farm gets */
+.dock { position: sticky; bottom: 0; z-index: 5; background: var(--card); margin: 0 -12px -12px; padding: 0 12px 8px; border-radius: 0 0 16px 16px; box-shadow: 0 -6px 10px -8px #0005; }
+.seed small i, .choice small i { font-style: normal; color: #3b7a2b; font-weight: 600; }
+.seed { position: relative; width: 118px; }
+.seed u { position: absolute; top: 3px; left: 3px; background: var(--gold); border-radius: 7px; padding: 0 5px; font-size: .6rem; font-weight: 600; text-decoration: none; }
+.lock { border: 0; background: none; padding: 4px 2px; font-size: .9rem; opacity: .35; }
+.lock[aria-pressed="true"] { opacity: 1; }
+.row > .lock + span { flex: 1; min-width: 0; font-size: .88rem; }
+.choice .have { color: #3b7a2b; }
+.choice .miss { color: #b3402e; }
+.retire { width: 100%; margin-bottom: 8px; }
+.btn.danger { color: #b3402e; width: 100%; margin-top: 10px; }
+.stats { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.stats div { background: #fff; border: 2px solid var(--line); border-radius: 12px; padding: 5px 10px; }
+.stats small { display: block; color: var(--dim); font-size: .75rem; }
+dialog > .hint { margin: 0 0 8px; }
+
 @media (max-width: 1100px) {
     .layout { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
     aside { grid-column: 1 / -1; grid-row: auto; }
@@ -146,6 +166,16 @@ dialog > .btn { margin-top: 10px; width: 100%; }
     .layout[data-view="orders"] [data-pane="orders"], .layout[data-view="store"] [data-pane="store"],
     .layout[data-view="upgrades"] [data-pane="upgrades"] { display: block; }
     .farm, .yard, aside > section { padding: 10px; }
+    .dock { bottom: calc(50px + env(safe-area-inset-bottom)); margin: 0 -10px -10px; padding: 0 10px 6px; }
+    .fieldbar { flex-wrap: nowrap; gap: 5px; margin: 7px 0; }
+    .fieldbar .btn { flex: 1 1 auto; min-width: 0; padding: 6px 4px; font-size: .74rem; }
+    .toast { bottom: 200px; }
+    .fieldbar .btn span { display: none; }
+    .seeds { gap: 6px; padding-bottom: 2px; }
+    .seed { width: 104px; padding: 4px; }
+    .seed span { font-size: 1.15rem; }
+    .seed b { font-size: .7rem; line-height: 1.1; }
+    .seed small { font-size: .62rem; }
     .field { padding: 6px; }
     .grid { grid-template-columns: repeat(auto-fill, minmax(72px, 1fr)); gap: 6px; }
     #inventory, #upgrades { max-height: none; }

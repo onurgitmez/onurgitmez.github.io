@@ -48,8 +48,8 @@ const GAME_DATA = {
         pistachio: { id: 'pistachio', name: 'Pistachio Tree', type: 'tree', seedCost: 600000, sell: 14000, time: 720000, emoji: '🥜', reqLevel: 20, xp: 900 },
 
         walnut: { id: 'walnut', name: 'Walnut Tree', type: 'tree', seedCost: 1000000, sell: 22000, time: 1080000, emoji: '🌰', reqLevel: 23, xp: 1400 },
-        maple: { id: 'maple', name: 'Maple Tap', type: 'tree', seedCost: 2500000, sell: 55000, time: 1800000, emoji: '🍁', reqLevel: 27, xp: 2500 }, 
-        rubber: { id: 'rubber', name: 'Rubber Tree', type: 'tree', seedCost: 6000000, sell: 130000, time: 3600000, emoji: '🌳', reqLevel: 32, xp: 5000 } 
+        maple: { id: 'maple', name: 'Maple Tap', type: 'tree', seedCost: 700000, sell: 55000, time: 1800000, emoji: '🍁', reqLevel: 27, xp: 2500 }, 
+        rubber: { id: 'rubber', name: 'Rubber Tree', type: 'tree', seedCost: 1000000, sell: 130000, time: 3600000, emoji: '🌳', reqLevel: 32, xp: 5000 } 
     },
 
     animals: {
@@ -60,15 +60,15 @@ const GAME_DATA = {
         pig: { id: 'pig', name: 'Pig Pen', seedCost: 65000, output: 'pork_trimmings', time: 60000, emoji: '🐷', reqLevel: 9, xp: 140 },
         sheep: { id: 'sheep', name: 'Sheep Pasture', seedCost: 150000, output: 'wool', time: 120000, emoji: '🐑', reqLevel: 11, xp: 280 },
         goat: { id: 'goat', name: 'Goat Pen', seedCost: 400000, output: 'goat_milk', time: 240000, emoji: '🐐', reqLevel: 13, xp: 500 },
-        cow: { id: 'cow', name: 'Dairy Barn', seedCost: 1000000, output: 'milk', time: 480000, emoji: '🐄', reqLevel: 16, xp: 1000 },
+        cow: { id: 'cow', name: 'Dairy Barn', seedCost: 500000, output: 'milk', time: 480000, emoji: '🐄', reqLevel: 16, xp: 1000 },
         
         // NEW LUXURY ANIMALS
         silk_moth: { id: 'silk_moth', name: 'Silk Moth Enclosure', seedCost: 2500000, output: 'raw_silk', time: 720000, emoji: '🦋', reqLevel: 19, xp: 1800 },
-        civet: { id: 'civet', name: 'Civet Sanctuary', seedCost: 6000000, output: 'civet_coffee_beans', time: 1800000, emoji: '🐈', reqLevel: 24, xp: 4000 },
+        civet: { id: 'civet', name: 'Civet Sanctuary', seedCost: 2500000, output: 'civet_coffee_beans', time: 1800000, emoji: '🐈', reqLevel: 24, xp: 4000 },
 
         apiary: { id: 'apiary', name: 'Apiary (Bees)', seedCost: 12000000, output: 'honeycomb', time: 3600000, emoji: '🐝', reqLevel: 28, xp: 7000 },
         llama: { id: 'llama', name: 'Llama Trek', seedCost: 25000000, output: 'alpaca_fleece', time: 7200000, emoji: '🦙', reqLevel: 32, xp: 12000 }, 
-        truffle_pig: { id: 'truffle_pig', name: 'Truffle Boar', seedCost: 60000000, output: 'truffle', time: 14400000, emoji: '🐗', reqLevel: 36, xp: 25000 } 
+        truffle_pig: { id: 'truffle_pig', name: 'Truffle Boar', seedCost: 40000000, output: 'truffle', time: 14400000, emoji: '🐗', reqLevel: 36, xp: 25000 } 
     },
 
     machines: {
@@ -82,27 +82,27 @@ const GAME_DATA = {
         roaster: { id: 'roaster', name: 'Coffee Roaster', seedCost: 2000000, input: 'coffee', output: 'roasted_coffee', time: 300000, emoji: '🔥', reqLevel: 21, xp: 2500 },
         
         // NEW LUXURY ARTISAN MACHINES
-        chocolatier: { id: 'chocolatier', name: 'Gourmet Mixer', seedCost: 3500000, input: 'pistachio', output: 'pistachio_praline', time: 600000, emoji: '🍯', reqLevel: 22, xp: 3500 },
-        distillery: { id: 'distillery', name: 'Copper Still', seedCost: 6500000, input: 'barley', output: 'premium_whisky', time: 900000, emoji: '🥃', reqLevel: 24, xp: 5500 },
-        perfumery: { id: 'perfumery', name: 'Fragrance Lab', seedCost: 12000000, input: 'bergamot', output: 'fresh_cologne', time: 1800000, emoji: '🧪', reqLevel: 26, xp: 8000 },
+        chocolatier: { id: 'chocolatier', name: 'Gourmet Mixer', seedCost: 1200000, input: 'pistachio', output: 'pistachio_praline', time: 600000, emoji: '🍯', reqLevel: 22, xp: 3500 },
+        distillery: { id: 'distillery', name: 'Copper Still', seedCost: 2000000, input: 'barley', output: 'premium_whisky', time: 900000, emoji: '🥃', reqLevel: 24, xp: 5500 },
+        perfumery: { id: 'perfumery', name: 'Fragrance Lab', seedCost: 3000000, input: 'bergamot', output: 'fresh_cologne', time: 1800000, emoji: '🧪', reqLevel: 26, xp: 8000 },
 
         extractor: { id: 'extractor', name: 'Honey Extractor', seedCost: 20000000, input: 'honeycomb', output: 'honey', time: 2400000, emoji: '🍯', reqLevel: 29, xp: 12000 },
-        fermenter: { id: 'fermenter', name: 'Fermenting Tank', seedCost: 35000000, input: 'hops', output: 'beer', time: 3600000, emoji: '🍺', reqLevel: 31, xp: 18000 },
-        oil_press: { id: 'oil_press', name: 'Oil Press', seedCost: 60000000, input: 'olive', output: 'olive_oil', time: 7200000, emoji: '🛢️', reqLevel: 33, xp: 28000 },
-        cask: { id: 'cask', name: 'Oak Cask', seedCost: 120000000, input: 'grape', output: 'wine', time: 14400000, emoji: '🍷', reqLevel: 35, xp: 50000 } 
+        fermenter: { id: 'fermenter', name: 'Fermenting Tank', seedCost: 10000000, input: 'hops', output: 'beer', time: 900000, emoji: '🍺', reqLevel: 31, xp: 18000 },
+        oil_press: { id: 'oil_press', name: 'Oil Press', seedCost: 14000000, input: 'olive', output: 'olive_oil', time: 1800000, emoji: '🛢️', reqLevel: 33, xp: 28000 },
+        cask: { id: 'cask', name: 'Oak Cask', seedCost: 25000000, input: 'grape', output: 'wine', time: 3600000, emoji: '🍷', reqLevel: 35, xp: 50000 } 
     },
 
     products: {
         quail_egg: { sell: 20 }, egg: { sell: 60 }, feather: { sell: 120 }, rabbit_wool: { sell: 250 }, pork_trimmings: { sell: 600 }, 
-        wool: { sell: 1400 }, goat_milk: { sell: 3200 }, milk: { sell: 7500 }, honeycomb: { sell: 20000 }, 
+        wool: { sell: 1400 }, goat_milk: { sell: 3200 }, milk: { sell: 7500 }, honeycomb: { sell: 1600000 }, 
         
         // New Animal Outputs
         raw_silk: { sell: 42000 }, civet_coffee_beans: { sell: 110000 },
         
-        alpaca_fleece: { sell: 280000 }, truffle: { sell: 800000 },
+        alpaca_fleece: { sell: 4800000 }, truffle: { sell: 14000000 },
         
         mayo: { sell: 150 }, flour: { sell: 200 }, sugar: { sell: 105000 }, thread: { sell: 8000 }, cloth: { sell: 3500 }, 
-        jam: { sell: 5000 }, cheese: { sell: 18000 }, roasted_coffee: { sell: 25000 }, honey: { sell: 60000 }, 
+        jam: { sell: 5000 }, cheese: { sell: 18000 }, roasted_coffee: { sell: 25000 }, honey: { sell: 3200000 }, 
         
         // New Machine Outputs
         pistachio_praline: { sell: 45000 }, premium_whisky: { sell: 85000 }, fresh_cologne: { sell: 150000 },
@@ -126,9 +126,20 @@ const GAME_DATA = {
     },
 
     managers: {
-        auto_replant: { name: 'Field Hands', desc: 'Automatically pays for and replants crops', cost: 25000, reqLevel: 6 },
+        auto_replant: { name: 'Field Hands', desc: 'Replants crops for you, selling some of the harvest when gold runs out', cost: 25000, reqLevel: 6 },
         auto_route: { name: 'Logistics Network', desc: 'Auto-moves raw items into idle factory machines', cost: 250000, reqLevel: 14 },
-        auto_sell: { name: 'Wholesale Contracts', desc: 'Automatically sells finished/end products', cost: 5000000, reqLevel: 20 }
+        auto_sell: { name: 'Wholesale Contracts', desc: 'Sells everything your machines, orders and 🔒 locks do not need', cost: 5000000, reqLevel: 20 },
+        auto_wild: { name: 'Forest Ranger', desc: 'Empties full traps and picks a find every 30 seconds', cost: 2000000, reqLevel: 25 }
+    },
+
+    // Chosen when a level 100 farm is sold. Permanent, and they stack.
+    heirlooms: {
+        green_thumb: { name: 'Green Thumb', emoji: '🌱', desc: 'Crops and trees grow 25% faster', speed: { crop: 1.25, tree: 1.25 } },
+        herder: { name: 'Herder’s Whistle', emoji: '🐑', desc: 'Animals work 25% faster', speed: { pens: 1.25 } },
+        craftsman: { name: 'Master’s Toolbox', emoji: '🛠️', desc: 'Machines work 25% faster', speed: { machines: 1.25 } },
+        merchant: { name: 'Merchant’s Scale', emoji: '⚖️', desc: 'Everything sells for 20% more', price: 1.2 },
+        scholar: { name: 'Farmer’s Diary', emoji: '📔', desc: '30% more XP', xp: 1.3 },
+        deed: { name: 'Family Deed', emoji: '📜', desc: 'Start with 6 more fields and 5,000 more gold', fields: 6, gold: 5000 }
     }
 };
 

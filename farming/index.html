@@ -4,14 +4,25 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
     <title>Harvest Manager</title>
+    <link rel="canonical" href="https://gitmez.com/farming/">
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🌾</text></svg>">
+    <meta property="og:type" content="website">
+    <meta property="og:url" content="https://gitmez.com/farming/">
+    <meta property="og:title" content="Harvest Manager">
+    <meta property="og:description" content="Grow crops, raise animals, run a workshop and fill your neighbours' orders. Free, in your browser.">
+    <meta property="og:image" content="https://gitmez.com/images/farming-share.jpg">
+    <meta property="og:image:width" content="1200">
+    <meta property="og:image:height" content="630">
+    <meta name="twitter:card" content="summary_large_image">
+    <meta name="theme-color" content="#bfe4f5">
     <meta name="description" content="Grow crops, raise animals, run a workshop and fill your neighbours' orders.">
     <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="style.css?v=4">
+    <link rel="stylesheet" href="style.css?v=5">
 <script src="../sync.js?v=8"></script>
 </head>
 <body>
     <header>
-        <a class="round" href="../" aria-label="Back to portfolio">←</a>
+        <a class="round" href="../games/" aria-label="Back to all games">←</a>
         <div class="stat gold">🪙 <b id="gold">0</b></div>
         <div class="level">
             <span>Level <b id="level">1</b></span>
@@ -21,7 +32,6 @@
         <div class="stat" id="season"></div>
         <button class="round" id="bookBtn" aria-label="Almanac: everything you can unlock">📖</button>
         <button class="round" id="soundBtn" aria-label="Sound on or off">🔊</button>
-        <button class="round" id="resetBtn" aria-label="Start over">↺</button>
     </header>
 
     <button id="goal" class="goal"></button>
@@ -32,13 +42,15 @@
                 <div class="grid" id="plots"></div>
                 <div class="rain" aria-hidden="true"></div>
             </div>
+            <div class="dock">
             <div class="fieldbar">
-                <button class="btn" id="harvestAll">🧺 Harvest all</button>
-                <button class="btn" id="plantAll">🌱 Plant all</button>
+                <button class="btn" id="harvestAll">🧺 Harvest<span> all</span></button>
+                <button class="btn" id="plantAll">🌱 Plant<span> all</span></button>
                 <button class="btn" id="digBtn" aria-pressed="false">⛏️ Remove</button>
                 <button class="btn buy" id="expandPlots"></button>
             </div>
             <div class="seeds" id="seeds" aria-label="Choose a seed"></div>
+            </div>
         </section>
 
         <section class="yard" data-pane="yard">
@@ -61,8 +73,8 @@
 
         <aside>
             <section data-pane="orders"><h2>Orders</h2><div id="orders"></div></section>
-            <section data-pane="store"><h2>Storehouse <button class="btn buy" id="sellAll">Sell all</button></h2><div id="inventory"></div></section>
-            <section data-pane="upgrades"><h2>Upgrades</h2><div id="upgrades"></div></section>
+            <section data-pane="store"><h2>Storehouse <button class="btn buy" id="sellAll">Sell spare</button></h2><div id="inventory"></div></section>
+            <section data-pane="upgrades"><h2>Upgrades</h2><button class="btn buy retire" id="retire" hidden>🏡 Sell the farm and start a new one</button><div id="upgrades"></div></section>
         </aside>
     </div>
 
@@ -77,10 +89,10 @@
 
     <dialog id="dialog"></dialog>
     <div class="toast" id="toast" role="status"></div>
-    <script src="data.js?v=4"></script>
-    <script src="expansion.js?v=4"></script>
-    <script src="wild.js?v=4"></script>
-    <script src="engine.js?v=4"></script>
-    <script src="ui.js?v=4"></script>
+    <script src="data.js?v=5"></script>
+    <script src="expansion.js?v=5"></script>
+    <script src="wild.js?v=5"></script>
+    <script src="engine.js?v=5"></script>
+    <script src="ui.js?v=5"></script>
 </body>
 </html>
