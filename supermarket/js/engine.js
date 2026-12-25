@@ -420,9 +420,10 @@ const flyerSlots = s => s.tier < 1 ? 3 : s.tier < 3 ? 4 : 6;
 const flyerPull = (s, items) => Math.min(0.2, items.reduce((t, id) => { const g = GOOD[id], a = AISLE[g.aisle]; return t + 0.012 * a.kvi * Math.min(1.6, g.pop / 5) * Math.min(2, mult({ ...s, flyer: null }, g, s.day + 2)) * ((s.oldFlyer || []).includes(id) ? 0.4 : 1); }, 0) * 4 / Math.max(4, flyerSlots(s)) * 0.8);
 function flyerIdeas(s) {
   const seen = {};
-  return GOODS.filter(g => s.p[g.id].on).map(g => [g.id, flyerPull(s, [g.id]) / (1 + g.cost / 260), g.aisle]).sort((a, b) => b[1] - a[1]).filter(x => (seen[x[2]] = (seen[x[2]] || 0) + 1) <= 2).slice(0, flyerSlots(s)).map(x => x[0]);
+  return GOODS.filter(g => s.p[g.id].on && !AISLE[g.aisle].noad).map(g => [g.id, flyerPull(s, [g.id]) / (1 + g.cost / 260), g.aisle]).sort((a, b) => b[1] - a[1]).filter(x => (seen[x[2]] = (seen[x[2]] || 0) + 1) <= 2).slice(0, flyerSlots(s)).map(x => x[0]);
 }
 function printFlyer(s, items, tonight) {
+  items = items.filter(id => !AISLE[GOOD[id].aisle].noad);
   const c = flyerCost(s); if (s.flyer || !items.length || s.cash < c) return false;
   const pull = flyerPull(s, items); s.cash -= c; s.today.promo += c; s.flyer = { items, to: s.day + 5, pull }; s.flyers++;
   wipe(s); return true;

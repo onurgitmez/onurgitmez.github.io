@@ -231,10 +231,10 @@ function askEvent() {
 }
 function flyerDialog() {
   const slots = E.flyerSlots(S); if (!draft) draft = E.flyerIdeas(S);
-  const pool = GOODS.filter(g => S.p[g.id].on).map(g => [g, E.flyerPull(S, [g.id])]).sort((a, b) => b[1] - a[1]).slice(0, 24);
+  const pool = GOODS.filter(g => S.p[g.id].on && !AISLE[g.aisle].noad).map(g => [g, E.flyerPull(S, [g.id])]).sort((a, b) => b[1] - a[1]).slice(0, 24);
   for (const id of draft) if (!pool.some(x => x[0].id === id)) pool.push([GOOD[id], 0]);
   const y = dlg.scrollTop;
-  show(`<h2>📰 New flyer</h2><p>Choose up to ${slots} products. They sell at 20% off for five days. Everyday things and goods in season pull best. Repeating last week's flyer bores people.</p>
+  show(`<h2>📰 New flyer</h2><p>Choose up to ${slots} products. They sell at 20% off for five days. Everyday things and goods in season pull best. Repeating last week's flyer bores people. Alcohol and tobacco cannot be advertised.</p>
     <div class="row"><b>${draft.length} of ${slots} chosen</b><b class="good">${pct(E.flyerPull(S, draft))} customers</b></div>
     <div class="pickers">${pool.map(([g]) => `<button data-act="pick:${g.id}" class="${draft.includes(g.id) ? 'on' : ''}" ${!draft.includes(g.id) && draft.length >= slots ? 'disabled' : ''}>${g.icon} ${g.name}<small>${pr(E.tidy(E.usual(S, g)))} → ${pr(E.tidy(E.usual(S, g) * 0.8))}</small></button>`).join('')}</div>
     <div class="actions">${btn('print', `<span>Print it</span><span>${tl(E.flyerCost(S))}</span>`, draft.length > 0 && S.cash >= E.flyerCost(S))}${btn('close', 'Not now', true, 'ghost')}</div>`); dlg.scrollTop = y;

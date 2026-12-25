@@ -3,6 +3,7 @@
 // Every product: name | icon | normal wholesale price (₺) | popularity | shelf life in days (0 = keeps) | tags | size
 // tags, small letters = season (p spring, s summer, a autumn, w winter; doubled = stronger)
 // tags, capitals = which occasions people buy it for (see CALENDAR and RANDOM)
+// noad = the law does not allow advertising it, so it stays off the flyers
 // kvi = how well people remember the prices in this aisle (1 to 3). markup = normal retail price over wholesale.
 const RAW = {
   bakery: { name: 'Bakery', icon: '🥖', tier: 0, w: 15, markup: 1.38, kvi: 3, fit: 3000, color: '#D98E3F', goods: `
@@ -85,7 +86,10 @@ Maple syrup|🍁|240|1|0||1
 Peanut butter|🥜|110|3.5|0|K|1
 Orange marmalade|🍊|80|2|0||1
 Pancake mix|🥞|58|2|0||1
-Quail eggs|🥚|75|1|18||1` },
+Quail eggs|🥚|75|1|18||1
+Anzer honey|🍯|2600|0.15|0|wC|1
+Pine honey|🍯|290|1.4|0|w|1
+Truffle butter|🧈|310|0.5|30|V|1` },
   produce: { name: 'Fruit & veg', icon: '🍅', tier: 0, w: 17, markup: 1.46, kvi: 2, fit: 4000, fresh: 1, color: '#58B04C', goods: `
 Tomatoes|🍅|26|10|5|ssG|1
 Cucumbers|🥒|24|7|5|ssG|1
@@ -209,7 +213,11 @@ Baking chocolate|🍫|85|1.8|0|VYE|1
 Cake mix|🎂|62|2.5|0|D|1
 Coconut oil|🥥|220|1|0||1
 Balsamic vinegar|🍶|140|1.5|0||1
-Breadcrumbs|🍞|32|2|0|Q|1` },
+Breadcrumbs|🍞|32|2|0|Q|1
+Early harvest olive oil|🫒|620|1.8|0|a|1
+Aged balsamic, 12 years|🍶|980|0.3|0|YV|1
+Truffle pasta|🍝|290|0.6|0|V|1
+Squid ink pasta|🦑|210|0.5|0||1` },
   snacks: { name: 'Snacks & sweets', icon: '🍫', tier: 0, w: 14, markup: 1.36, kvi: 1, fit: 2500, color: '#B4553F', goods: `
 Chocolate bar|🍫|24|10|0|VK|1
 Potato crisps|🥔|32|9|0|sMGY|2
@@ -257,7 +265,11 @@ Seaweed crisps|🌿|70|1.2|0||1
 Prawn crackers|🦐|55|1.5|0|L|1
 Trail mix|🥜|130|2.5|0||1
 Mints|🌿|16|4|0||1
-Candy canes|🍭|45|0.7|0|YYYY|1` },
+Candy canes|🍭|45|0.7|0|YYYY|1
+Candied chestnuts|🌰|480|1|0|wwYY|1
+Antep pistachio paste|🌰|420|1.4|0|BR|1
+Pistachio chocolate|🍫|190|3|0|VB|1
+Single-origin chocolate|🍫|210|1|0|V|1` },
   drinks: { name: 'Drinks', icon: '🥤', tier: 0, w: 14, markup: 1.34, kvi: 2, fit: 3500, color: '#3E7FD1', goods: `
 Water 1.5 L|💧|9|10|0|ssHH|2
 Water 5 L|💧|28|6|0|sH|5
@@ -478,7 +490,13 @@ Beef brisket|🥩|480|1.4|4|G|2
 Beef burgers, 4|🍔|360|4.5|3|sGGM|1
 Oxtail|🥩|390|0.7|3|w|1
 Tripe|🥣|180|1|2||1
-Black pudding|⚫|170|0.8|10||1` },
+Black pudding|⚫|170|0.8|10||1
+Dry-aged ribeye|🥩|1650|0.6|6|VG|1
+Tomahawk steak|🥩|1900|0.35|5|VGG|2
+Picanha|🥩|990|0.7|4|GG|1
+Lokum steak|🥩|1100|1|3|VG|1
+Kokoreç|🌯|420|1.2|3|GM|1
+Rack of lamb|🍖|1200|0.7|4|EVG|1` },
   deli: { name: 'Deli & meze', icon: '🥓', tier: 2, w: 8, markup: 1.42, kvi: 1, fit: 10000, cold: 1, counter: 1, color: '#A8574A', goods: `
 Sucuk|🌭|280|7|25|RG|1
 Pastırma|🥓|690|2|25|RY|1
@@ -518,7 +536,27 @@ Sun-dried tomatoes|🍅|190|1.6|30||1
 Antipasti mix|🫒|230|1.4|10|V|1
 Kimchi|🥬|140|1.6|40|L|1
 Sauerkraut|🥬|75|1.4|40|w|1
-Scotch egg|🥚|65|1|4|G|1` },
+Scotch egg|🥚|65|1|4|G|1
+Bresaola|🥩|980|1.6|40|Y|1
+Coppa|🥓|720|1|40||1
+Speck|🥓|690|1|40||1
+Guanciale|🥓|640|0.7|30||1
+Lardo|🥓|560|0.4|30||1
+'Nduja|🌶️|580|0.8|40||1
+Culatello|🍖|1700|0.25|40|YY|1
+Finocchiona|🥓|540|0.6|35||1
+Soppressata|🥓|520|0.7|35||1
+Salchichón|🥓|480|0.8|35||1
+Truffle salami|🍄|760|0.6|40|YV|1
+Beef carpaccio|🥩|640|1|4|V|1
+Smoked beef|🥩|540|2.4|25|Y|1
+Smoked beef tongue|🥩|620|1|20||1
+Smoked duck breast|🦆|740|0.7|25|YY|1
+Smoked goose|🪿|980|0.3|25|YY|1
+Kayseri pastırma, sırt|🥓|1250|1.2|40|RY|1
+Afyon sucuk, aged|🌭|460|2|50|RG|1
+Kars smoked beef ribs|🍖|690|0.6|20|G|1
+Truffle paste|🍄|520|0.5|60|YV|1` },
   baby: { name: 'Baby', icon: '🍼', tier: 2, w: 5, markup: 1.2, kvi: 3, fit: 4000, color: '#F2B6C6', goods: `
 Nappies, big pack|👶|390|8|0||4
 Wet wipes|🧻|42|9|0|X|1
@@ -636,7 +674,14 @@ Caviar|⚫|2800|0.12|20|YYYV|1
 Salmon roe|🟠|580|0.6|14|Y|1
 Eel|🐍|690|0.3|2|L|1
 Cuttlefish|🦑|330|0.8|2||1
-Seafood mix|🦐|310|2|3||1` },
+Seafood mix|🦐|310|2|3||1
+Turbot|🐟|1300|0.5|2|wY|2
+Grouper|🐟|980|0.6|2||2
+Lakerda|🐟|680|1|20|a|1
+Bottarga|🟠|2400|0.15|60|Y|1
+King crab legs|🦀|2900|0.12|3|VYY|2
+Langoustines|🦞|1500|0.25|2|VY|1
+Anchovy fillets in oil|🐟|260|1.2|60||1` },
   school: { name: 'Stationery & toys', icon: '✏️', tier: 3, w: 5, markup: 1.55, kvi: 1, fit: 3500, color: '#F0C02E', goods: `
 Notebook|📓|32|7|0|KKK|1
 Pens, 10 pack|🖊️|48|6|0|KKK|1
@@ -897,7 +942,19 @@ Kars gravyer|🧀|520|1.8|40||1
 String cheese|🧀|180|3.5|25|K|1
 Smoked cheese|🧀|270|2.4|40||1
 Truffle cheese|🍄|780|0.4|30|YV|1
-Cheese board|🧀|690|0.7|10|YYY|2` },
+Cheese board|🧀|690|0.7|10|YYY|2
+Ezine cheese|🧀|340|3.5|60|R|1
+Divle cave cheese|🧀|690|1|60||1
+Bergama tulum|🧀|460|1.6|60||1
+Van herbed cheese|🧀|380|1.6|45|R|1
+Aged Kars kaşar|🧀|540|1.8|60||1
+Buffalo mozzarella|🐃|320|1.6|8|s|1
+Grana Padano|🧀|520|1.8|60||1
+Comté|🧀|720|0.8|50||1
+Stilton|🔵|640|0.6|25|YY|1
+Taleggio|🧀|560|0.5|20||1
+Aged gouda|🧀|480|1.4|60||1
+Tête de Moine|🌼|890|0.25|40|YY|1` },
   ready: { name: 'Ready to eat', icon: '🍱', tier: 2, w: 7, markup: 1.5, kvi: 1, fit: 9000, cold: 1, color: '#D9752B', goods: `
 Club sandwich|🥪|85|7|2||1
 Ham & cheese sandwich|🥪|72|6|2||1
@@ -979,7 +1036,109 @@ Jump leads|🔋|480|0.4|0|wwC|2
 Car wax|✨|290|0.8|0|ps|1
 Phone holder for car|📱|190|1.8|0||1
 Ice scraper|🧊|55|0.7|0|wwwCC|1
-Snow chains|⛓️|1100|0.2|0|wwwCC|3` }
+Snow chains|⛓️|1100|0.2|0|wwwCC|3` },
+  tobacco: { name: 'Tobacco', icon: '🚬', tier: 1, w: 5, markup: 1.1, kvi: 1, fit: 3000, noad: 1, color: '#6E6259', goods: `
+Cigarettes, red|🚬|94|10|0||1
+Cigarettes, blue|🚬|94|9|0||1
+Cigarettes, long|🚬|98|6|0||1
+Cigarettes, slim|🚬|96|6|0||1
+Menthol-style cigarettes|🚬|97|3|0||1
+Premium cigarettes|🚬|112|5|0||1
+Imported cigarettes|🚬|118|3|0||1
+Rolling tobacco|🍂|240|3.5|0||1
+Adıyaman tobacco|🍂|190|2.5|0||1
+Rolling papers|📄|14|4|0||1
+Filter tips|⚪|18|3.5|0||1
+Lighters|🔥|22|7|0|G|1
+Matches|🔥|9|3|0|G|1
+Cigarillos|🚬|160|2|0||1
+Dominican cigar|🚬|420|0.7|0|Y|1
+Cuban-style cigar|🚬|890|0.35|0|YV|1
+Cigar box, 10|📦|5200|0.05|0|YY|1
+Pipe tobacco|🍂|380|0.6|0||1
+Pipe|🚬|950|0.1|0|Y|1
+Hookah tobacco, apple|🍏|130|1.6|0|s|1
+Hookah charcoal|⚫|75|1.4|0|s|2
+Cigar cutter|✂️|340|0.12|0|Y|1
+Ashtray|🥣|85|0.8|0||1` },
+  alcohol: { name: 'Beer & spirits', icon: '🍺', tier: 1, w: 8, markup: 1.22, kvi: 2, fit: 5000, noad: 1, color: '#C98A1B', goods: `
+Lager, bottle|🍺|58|9|0|sHMG|1
+Lager, can|🍺|56|10|0|sHMG|1
+Lager, 6 pack|🍻|330|5|0|sHMMG|3
+Malt beer|🍺|64|4|0|sM|1
+Wheat beer|🍺|82|3.5|0|sG|1
+Pilsner|🍺|78|3|0|sG|1
+IPA|🍺|110|2.5|0||1
+Stout|🍺|105|2|0|w|1
+Belgian ale|🍺|135|1.5|0||1
+Craft beer|🍺|125|2.5|0||1
+Fruit cider|🍎|98|2.5|0|sH|1
+Rakı 35 cl|🍶|620|4|0|GM|1
+Rakı 70 cl|🍶|1120|3.5|0|GYM|2
+Aged rakı|🍶|1450|0.9|0|Y|2
+Blended whisky|🥃|1250|2|0|Y|2
+Single malt whisky|🥃|3200|0.5|0|YYV|2
+Bourbon|🥃|1650|0.9|0|Y|2
+Irish whiskey|🥃|1500|0.8|0|Y|2
+Japanese whisky|🥃|4200|0.12|0|YV|2
+Vodka|🍸|820|2.2|0|Y|2
+Premium vodka|🍸|1500|0.6|0|YY|2
+Gin|🍸|980|1.8|0|sY|2
+Craft gin|🍸|1700|0.5|0|sV|2
+White rum|🍹|940|1|0|sY|2
+Dark rum|🍹|1150|0.7|0|wY|2
+Tequila|🌵|1300|1|0|sMY|2
+Mezcal|🌵|2300|0.15|0||2
+Cognac|🥃|3600|0.25|0|YYV|2
+Brandy|🥃|1100|0.6|0|wY|2
+Coffee liqueur|☕|1050|0.6|0|wY|2
+Orange liqueur|🍊|1150|0.5|0|sY|2
+Irish cream|🥛|990|0.9|0|wYY|2
+Bitter aperitif|🍹|1080|0.9|0|ss|2
+Vermouth|🍸|760|0.7|0|Y|2
+Sake|🍶|890|0.4|0|LL|1
+Absinthe|🟢|1900|0.08|0|O|2
+Canned gin & tonic|🍸|130|2.5|0|ssH|1
+Canned mojito|🍹|130|2|0|ssH|1` },
+  wine: { name: 'Wine cellar', icon: '🍷', tier: 2, w: 6, markup: 1.38, kvi: 1, fit: 12000, noad: 1, color: '#7A1F3D', goods: `
+House red|🍷|260|6|0|w|1
+House white|🥂|260|5|0|s|1
+House rosé|🌸|270|4|0|ss|1
+Öküzgözü|🍷|380|3|0|w|1
+Boğazkere|🍷|420|2.4|0|w|1
+Kalecik Karası|🍷|440|3|0||1
+Narince|🥂|390|2.2|0|s|1
+Emir|🥂|370|1.6|0|s|1
+Bornova Misketi|🥂|350|1.6|0|s|1
+Çal Karası rosé|🌸|360|1.6|0|ss|1
+Old vine reserve|🍷|980|0.8|0|YV|1
+Cabernet Sauvignon|🍷|460|2.6|0||1
+Merlot|🍷|440|2.4|0||1
+Shiraz|🍷|450|2|0||1
+Pinot Noir|🍷|620|1.2|0||1
+Malbec|🍷|640|1.3|0|G|1
+Tempranillo|🍷|560|1.1|0||1
+Chianti|🍷|720|1|0||1
+Barolo|🍷|2400|0.2|0|YV|1
+Bordeaux|🍷|1600|0.5|0|YY|1
+Burgundy|🍷|2900|0.15|0|YY|1
+Chardonnay|🥂|470|2.2|0||1
+Sauvignon Blanc|🥂|480|2.2|0|s|1
+Riesling|🥂|590|0.9|0||1
+Pinot Grigio|🥂|520|1.2|0|s|1
+Provence rosé|🌸|890|0.8|0|sss|1
+Prosecco|🍾|780|1.8|0|VYY|1
+Turkish sparkling wine|🍾|620|1.4|0|VYY|1
+Champagne|🍾|3400|0.5|0|VVYYY|1
+Vintage champagne|🍾|9500|0.05|0|VYYY|1
+Dessert wine|🍯|680|0.6|0|Y|1
+Port|🍷|1200|0.4|0|wY|1
+Sherry|🍷|980|0.25|0|w|1
+Sangria|🍹|340|1.6|0|ssG|1
+Mulled wine|🍷|320|0.8|0|wwYY|1
+Boxed wine 3 L|📦|720|1.4|0|G|4
+Magnum red, 1.5 L|🍷|1400|0.3|0|YYV|3
+Corkscrew|🍾|180|0.8|0|Y|1` }
 };
 const slug = t => t.toLowerCase().replace(/[^a-zçğıöşü0-9]+/g, '-').replace(/^-|-$/g, '');
 const AISLES = [], AISLE = {}, GOODS = [], GOOD = {};
@@ -1135,7 +1294,7 @@ const STEPS = [
   { t: 'Reach 60 reputation', k: 'rep', at: 60 }, { t: 'Run ten aisles', k: 'aisles', at: 10 }, { t: 'Move into a market', k: 'tier', at: 2 },
   { t: 'Take ₺500,000 in one day', k: 'best', at: 5e5 }, { t: 'Open a branch', k: 'branches', at: 1 }, { t: 'Move into a supermarket', k: 'tier', at: 3 },
   { t: 'Launch an own brand', k: 'own', at: 1 }, { t: 'Open five branches', k: 'branches', at: 5 }, { t: 'Move into a hypermarket', k: 'tier', at: 4 },
-  { t: 'Run every aisle', k: 'aisles', at: 27 }, { t: 'Overtake Marmara Center', k: 'rank', at: 4 }, { t: 'Become the biggest chain in Turkey', k: 'rank', at: 1 }
+  { t: 'Run every aisle', k: 'aisles', at: 30 }, { t: 'Overtake Marmara Center', k: 'rank', at: 4 }, { t: 'Become the biggest chain in Turkey', k: 'rank', at: 1 }
 ];
 const data = { AISLES, AISLE, GOODS, GOOD, MONTHS, DAYS, WEEK, MLEN, YLEN, CALENDAR, RANDOM, TIERS, BAY, SLOTS, PRICES, COVER, SHOPPERS, STAFF, UPGRADES, HELPERS, FORMATS, PLACES, RIVALS, EVENTS, STEPS };
 if (typeof module !== 'undefined') module.exports = data; else root.Data = data;
