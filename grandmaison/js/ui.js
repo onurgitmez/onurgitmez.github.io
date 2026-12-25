@@ -81,7 +81,7 @@ const harvest = v => v > 5 ? 'magnificent' : v > 1 ? 'good' : v > -4 ? 'ordinary
 function street() {
   const q = E.quarter(S), best = h => Object.values(h.lines).flatMap(l => E.live(l)).sort((a, b) => (b.icon - a.icon) || b.score - a.score);
   return `<div class="street" style="--sky:${Scene.sky(q)}">${S.houses.map((h, i) => { const b = best(h); return `<button class="shop" data-act="house:${h.id}">${Scene.shop(h, { season: q, art: b[0] && pic(b[0], h.color), art2: b[1] && pic(b[1], h.color), wait: Math.max(...Object.values(h.lines).map(l => l.wait)), works: Object.keys(h.works).length })}<span><b>${esc(h.name)}</b><small>Desirability ${Math.round(h.D)}${h.last ? ' · ' + (h.last.profit >= 0 ? 'earned ' : 'lost ') + money(Math.abs(h.last.profit)) : ''}</small></span></button>${i % 2 === 0 ? `<i class="tree">${Scene.tree(q)}</i>` : ''}`; }).join('')}
-    ${S.houses.length < 12 ? `<button class="shop" data-act="found">${Scene.empty()}<span><b>Found a house</b><small>${money(E.foundCost(S))}</small></span></button>` : ''}</div>`;
+    ${S.houses.length < 20 ? `<button class="shop" data-act="found">${Scene.empty()}<span><b>Found a house</b><small>${money(E.foundCost(S))}</small></span></button>` : ''}</div>`;
 }
 function viewGroup() {
   const r = E.ranking(S), me = r.findIndex(x => x.you), st = STEPS.find((_, i) => !S.done.includes(i)), ad = advice(), ahead = r[me - 1];
@@ -334,8 +334,8 @@ function viewRivals() {
   const buys = S.brands.filter(b => b.owner !== 'you' && E.B[b.i][5][mcat] >= 0.3).map(b => ({ b, a: E.askPrice(S, b, m) })).sort((x, y) => (y.a.open - x.a.open) || (x.a.price - y.a.price));
   const row = (r, i) => `<tr class="${r.you ? 'you' : ''}" ${r.c ? `style="${tint(r.c)}"` : ''}><td style="width:34px">${i + 1}</td><td>${esc(r.name)}<div class="share" style="width:${Math.max(0.5, r.v / max * 100)}%"></div></td><td>${money(r.v)}</td></tr>`;
   return `${bosses(rk)}<div class="cols" style="margin-top:30px"><div><h2>Who sells the most</h2><div class="chips slide">${CAT.map(c => btn('mcat:' + c, CATS[c].name, true, c === mcat ? 'on' : '')).join('')}</div><table>${top.map(row).join('')}${mine.map(r => row(r, rows.indexOf(r))).join('')}</table>
-    <h2>Houses you could buy in ${CATS[mcat].name.toLowerCase()}</h2><p class="sub" style="margin:-6px 0 8px">Independents sell for a fair premium. Groups ask double. The proudest families wait until you are somebody.${S.houses.length >= 12 ? ' <b>You own twelve houses. Sell one before you buy another.</b>' : ''}</p>
-    <table>${buys.slice(0, 14).map(({ b, a }) => `<tr><td><b>${E.nameOf(b)}</b><br><small>${b.owner ? 'Owned by ' + b.owner : a.proud ? 'A proud family' : 'Independent'} · desirability ${Math.round(b.D)} · ${CAT.filter(c => E.B[b.i][5][c] >= 0.3).map(c => CATS[c].name.toLowerCase()).join(', ')}${a.ask ? '<br>' + a.ask : ''}</small></td><td>${a.open ? btn('buy:' + b.i, money(a.price), S.cash >= a.price && S.houses.length < 12, 'ghost') : `<small>${money(a.price)}<br>${a.feud ? 'not to you, not after that' : a.ask ? 'has a condition' : 'won’t talk to you yet'}</small>`}</td></tr>`).join('')}</table></div>
+    <h2>Houses you could buy in ${CATS[mcat].name.toLowerCase()}</h2><p class="sub" style="margin:-6px 0 8px">Independents sell for a fair premium. Groups ask double. The proudest families wait until you are somebody.${S.houses.length >= 20 ? ' <b>You own twenty houses. Sell one before you buy another.</b>' : ''}</p>
+    <table>${buys.slice(0, 14).map(({ b, a }) => `<tr><td><b>${E.nameOf(b)}</b><br><small>${b.owner ? 'Owned by ' + b.owner : a.proud ? 'A proud family' : 'Independent'} · desirability ${Math.round(b.D)} · ${CAT.filter(c => E.B[b.i][5][c] >= 0.3).map(c => CATS[c].name.toLowerCase()).join(', ')}${a.ask ? '<br>' + a.ask : ''}</small></td><td>${a.open ? btn('buy:' + b.i, money(a.price), S.cash >= a.price && S.houses.length < 20, 'ghost') : `<small>${money(a.price)}<br>${a.feud ? 'not to you, not after that' : a.ask ? 'has a condition' : 'won’t talk to you yet'}</small>`}</td></tr>`).join('')}</table></div>
   <div><h2>The biggest groups</h2><table>${rk.slice(0, 12).map((r, i) => `<tr class="${r.you ? 'you' : ''}"><td style="width:34px">${i + 1}</td><td>${esc(r.name)}</td><td>${money(r.value)}</td></tr>`).join('')}${me >= 12 ? `<tr class="you"><td>${me + 1}</td><td>${esc(rk[me].name)}</td><td>${money(rk[me].value)}</td></tr>` : ''}</table><p class="sub" style="margin-top:10px">Real names, invented numbers.</p></div></div>`;
 }
 /* ---------- records ---------- */
@@ -406,7 +406,7 @@ function verdict() {
 }
 function questionBox() {
   const q = E.question(S, S.pending[0]); if (!q) { S.pending.shift(); return next(); }
-  const h = E.houseOf(S, S.pending[0].hid), opt = (k, o) => `<button data-act="answer:${k}" class="${k === 'b' ? 'ghost' : ''}" ${k === 'a' && (o[1] > S.cash || S.pending[0].k === 'duel' && S.houses.length >= 12) ? 'disabled' : ''}><span>${o[0]}<small>${o[2] || ''}</small></span><span>${o[1] ? money(o[1]) : o[3] ? '+' + money(o[3]) : ''}</span></button>`;
+  const h = E.houseOf(S, S.pending[0].hid), opt = (k, o) => `<button data-act="answer:${k}" class="${k === 'b' ? 'ghost' : ''}" ${k === 'a' && (o[1] > S.cash || S.pending[0].k === 'duel' && S.houses.length >= 20) ? 'disabled' : ''}><span>${o[0]}<small>${o[2] || ''}</small></span><span>${o[1] ? money(o[1]) : o[3] ? '+' + money(o[3]) : ''}</span></button>`;
   show(`${h ? `<div style="width:74px;margin-bottom:12px">${A.box(h.name, h.color)}</div>` : ''}<h2>${q.title}</h2><p>${esc(q.text).replace('{price}', money(q.price || 0))}</p><div class="choices">${opt('a', q.a)}${opt('b', q.b)}</div>`);
 }
 function next() {

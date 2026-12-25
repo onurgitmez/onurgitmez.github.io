@@ -251,7 +251,7 @@ function extend(s, hid, cat) {
 const foundCost = s => Math.round(4e6 * infl(s) * s.houses.length);
 function found(s, o) {
   s.flags.founded = 1;
-  if (s.houses.length >= 12 || !OPENING.includes(o.cat) || !pay(s, foundCost(s))) return null;
+  if (s.houses.length >= 20 || !OPENING.includes(o.cat) || !pay(s, foundCost(s))) return null;
   return newHouse(s, { ...o, D: 38, A: 16, H: 2, craft: role(s) === 'artisan' ? 74 : 50 });
 }
 const crewTalent = (s, h) => h.designer ? h.designer.talent - (s ? stale(s, h.designer) : 0) : 34;
@@ -492,7 +492,7 @@ function askPrice(s, b, m) {
   return { price: v * (b.owner ? 2 - clamp(s.rivals[b.owner] ? s.rivals[b.owner].mood : 0, 0, 100) / 170 : proud ? 1.9 : 1.5) * (role(s) === 'financier' ? 0.8 : 1) * (fav ? 0.75 : 1), proud, ask, feud, open: !feud && !ask && (fav || groupValue(s) >= v * (b.owner ? 1 : proud ? 1.2 : 0.35)) };
 }
 function acquire(s, i, o = {}) {
-  const b = s.brands[i]; if (!b || b.owner === 'you' || s.houses.length >= 12) return null;
+  const b = s.brands[i]; if (!b || b.owner === 'you' || s.houses.length >= 20) return null;
   const a = askPrice(s, b), st = brandStats(s, b); if (o.price == null && !a.open || !pay(s, o.price ?? a.price)) return null;
   if (b.owner) s.flags.stolen = 1; s.flags.bought = (s.flags.bought || 0) + 1; b.hot = null;
   const R = B[b.i], h = { id: s.nextId++, name: R[0], color: pick(D.COLORS.filter(c => !s.houses.some(x => x.color === c)).concat(s.houses.length > 9 ? D.COLORS : [])), D: b.D, A: b.A, H: clamp(b.D - 15, 10, 95), lines: {}, stores: {}, works: {}, mk: 2, unsold: 0, designer: null, style: pick(Object.keys(STYLES)), buzz: 0, licence: null, last: null, hist: [], real: true, k: {} };
@@ -589,7 +589,7 @@ function answer(s, key) {
   const h = houseOf(s, e.hid);
   if (e.k === 'bid') { if (key === 'a' && h && s.houses.length > 1) { s.cash += e.price; const v = houseValue(s, h); s.cash -= v; sellHouse(s, h.id); } }
   else if (e.k === 'raid') { if (key === 'a') { if (!pay(s, e.price)) return false; } else s.stake -= 10; checkOver(s); }
-  else if (e.k === 'duel') { const b = s.brands[e.i]; if (b && b.owner !== 'you') { if (key === 'a') { if (s.cash < e.price || s.houses.length >= 12) return false; const n = acquire(s, e.i, { price: e.price }); if (!n) return false; feel(s, e.by, -22); s.news.unshift({ q: s.q, t: `You bought ${n.name} from under the nose of ${e.by}.` }); } else { b.owner = e.by; b.k = Math.min(2.4, b.k * 1.1); version++; s.news.unshift({ q: s.q, t: `${e.by} has bought ${nameOf(b)}.` }); } } }
+  else if (e.k === 'duel') { const b = s.brands[e.i]; if (b && b.owner !== 'you') { if (key === 'a') { if (s.cash < e.price || s.houses.length >= 20) return false; const n = acquire(s, e.i, { price: e.price }); if (!n) return false; feel(s, e.by, -22); s.news.unshift({ q: s.q, t: `You bought ${n.name} from under the nose of ${e.by}.` }); } else { b.owner = e.by; b.k = Math.min(2.4, b.k * 1.1); version++; s.news.unshift({ q: s.q, t: `${e.by} has bought ${nameOf(b)}.` }); } } }
   else if (e.k === 'war') { if (key === 'a') { if (!pay(s, e.price)) return false; if (h) h.buzz += 3; } else if (h && h.lines[e.cat]) h.lines[e.cat].hurt = 4; }
   else if (e.k === 'copy') { const p = h && Object.values(h.lines).flatMap(l => l.products).find(x => x.id === e.pid); if (key === 'a') { if (!pay(s, e.price)) return false; feel(s, e.by, -12); } else if (p && p.icon) { p.glow = Math.max(1, p.glow - 16); p.score = iconScore(p); } }
   else if (e.k === 'bank') { if (key === 'a') { if (!pay(s, e.price)) return false; s.loan = Math.max(0, s.loan - e.price); } else { s.stake -= 10; s.loan *= 0.67; checkOver(s); } }
@@ -740,7 +740,7 @@ function rivalsAct(s, notes) {
     const act = choose(WEIGHTS[GROUPS[g].nature]), busy = s.pending.length > 0 || friend || s.q < 10, mine = pick(s.houses);
     if (act === 'buy') {
       const prey = s.brands.filter(b => !b.owner && b.D < 88 && !PROMISES[nameOf(b)]?.ask); if (prey.length < 8) continue; const b = pick(prey), price = askPrice(s, b).price * 1.12;
-      if (!busy && s.houses.length < 12 && price < s.cash) s.pending.push({ k: 'duel', i: b.i, by: g, price: Math.round(price), hid: s.houses[0].id });
+      if (!busy && s.houses.length < 20 && price < s.cash) s.pending.push({ k: 'duel', i: b.i, by: g, price: Math.round(price), hid: s.houses[0].id });
       else if (Math.random() < 0.45) { b.owner = g; version++; say(`${g} has bought ${nameOf(b)}.`); }
     } else if (act === 'poach' && !busy && mine.designer && !mine.designer.self && mine.designer.talent > 62) s.pending.push({ k: 'poach', hid: mine.id, by: g });
     else if (act === 'copy' && !busy) {
@@ -872,7 +872,7 @@ function load(x) {
   s.stones = num(x.stones, 0.5, 2, 1); s.harvest = whole(x.harvest, -9, 9, 0);
   const life = (p, c) => ({ sold: num(p.sold), last: num(p.last), ...(T.digits(c, p.d) ? { d: T.mend(c, p.d) } : {}), ...(T.AUD[p.aud] ? { aud: p.aud } : {}), ...(p.heat ? { heat: num(p.heat, -10, 18, 0) } : {}), ...(p.trend ? { trend: num(p.trend, -1, 1, 0) } : {}), ...(p.kin ? { kin: num(p.kin, 0, 5) } : {}), ...(Number.isInteger(p.tag) ? { tag: whole(p.tag, 0, 2, 1), run: whole(p.run, 0, 2, 1) } : {}), ...(Array.isArray(p.n) ? { n: [0, 1, 2].map(i => whole(p.n[i], 0, 99)) } : {}), ...(p.next ? { next: whole(p.next) } : {}), ...(p.fam ? { fam: whole(p.fam) } : {}),
     ...(Number.isInteger(p.flaw) && T.KIT[c].trouble[p.flaw] ? { flaw: p.flaw, ...(p.flawAt ? { flawAt: whole(p.flawAt) } : {}) } : {}), ...(Array.isArray(p.say) ? { say: [0, 1, 2].map(i => whole(p.say[i], 0, 100)) } : {}), ...(Array.isArray(p.log) ? { log: p.log.filter(z => Array.isArray(z) && typeof z[1] === 'string').slice(-9).map(z => [whole(z[0]), z[1].slice(0, 200)]) } : {}), ...(Array.isArray(p.hist) ? { hist: p.hist.slice(-16).map(v => num(v)) } : {}) });
-  s.houses = arr(x.houses).slice(0, 12).map(h => {
+  s.houses = arr(x.houses).slice(0, 20).map(h => {
     const o = { id: whole(h.id), name: text(h.name, 'Maison'), color: /^#[0-9a-f]{6}$/i.test(h.color) ? h.color : D.COLORS[0], D: num(h.D, 1, 100, 30), A: num(h.A, 1, 100, 10), H: num(h.H, 0, 100), lines: {}, stores: {}, works: {}, mk: whole(h.mk, 0, 3, 1), unsold: whole(h.unsold, 0, 2),
       designer: h.designer && typeof h.designer === 'object' ? person(h.designer) : null, style: from(h.style, styles, 'classic'), buzz: num(h.buzz, -60, 60, 0), licence: h.licence && typeof h.licence === 'object' ? { cash: num(h.licence.cash), left: whole(h.licence.left, 1, 20), image: 8 } : null,
       last: h.last && typeof h.last === 'object' ? Object.fromEntries(['rev', 'profit', 'goods', 'mk', 'shops', 'des', 'office', 'lic'].map(k => [k, num(h.last[k], -1e15, 1e15, 0)])) : null, hist: arr(h.hist).slice(-12).map(i => ({ r: num(i.r), p: num(i.p, -1e15, 1e15, 0) })), real: !!h.real, auto: !!h.auto, mgr: h.mgr && typeof h.mgr === 'object' ? boss(h.mgr) : null, soul: num(h.soul, 0, 60), broken: whole(h.broken, 0, 400), wide: whole(h.wide, 1, 15, 5), pop: whole(h.pop, 0, 4), bench: !!h.bench, online: num(h.online, 1, 1.2, 1) };
