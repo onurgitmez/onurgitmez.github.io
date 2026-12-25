@@ -110,6 +110,26 @@ function autoRange(s, id, lead = 0) {
   for (const g of AISLE[id].items) if (!best.includes(g)) setOn(s, g, false);
   for (const g of best) setOn(s, g, true);
 }
+// what a product would need to get going, and putting it on the shelf with that first order
+const free = (s, a) => slotsOf(s, a) - listed(s, a).length;
+function firstOrder(s, g) {
+  const life = lifeOf(s, g), day = guess(s, g, s.day + 1) * 0.9, q = Math.max(2, Math.round(day * Math.min(2, life ? Math.max(1, life * 0.6) : 2))), c = wholesale(s, g);
+  return { q, day, c, cost: Math.round(q * c) };
+}
+function addGood(s, id) {
+  const g = GOOD[id], p = s.p[id]; if (p.on || !s.a[g.aisle] || free(s, g.aisle) < 1) return false;
+  const o = firstOrder(s, g); setOn(s, g, true);
+  if (o.cost <= s.cash && o.q * g.size <= storeCap(s) - volume(s)) { s.cash -= o.cost; addStock(s, g, o.q, o.c); }   // otherwise it comes with tonight's order
+  fill(s); wipe(s); return true;
+}
+function dropGood(s, id) { if (!s.p[id].on) return false; setOn(s, GOOD[id], false); fill(s); wipe(s); return true; }
+const earns = (s, g) => firstOrder(s, g).day * (price(s, g) - wholesale(s, g));
+const ideas = (s, a) => AISLE[a].items.filter(g => !s.p[g.id].on).sort((x, y) => earns(s, y) - earns(s, x));
+function fillEmpty(s, only) {
+  let n = 0;
+  for (const a of open(s)) if (bays(s, a.id) && (!only || a.id === only)) for (const g of ideas(s, a.id).sort((x, y) => y.pop * mult(s, y, s.day + 2) - x.pop * mult(s, x, s.day + 2)).slice(0, free(s, a.id))) if (addGood(s, g.id)) n++;
+  return n;
+}
 function toggle(s, id) {
   const g = GOOD[id], a = s.a[g.aisle]; if (!a) return false;
   if (!s.p[id].on && listed(s, g.aisle).length >= slotsOf(s, g.aisle)) return false;
@@ -127,7 +147,7 @@ function setBays(s, id, n) {
     if (c > s.cash) return false;
     s.cash -= c; s.today.invest += c;
   }
-  if (!s.a[id]) s.a[id] = { bays: 0, price: 1, cover: 1, fix: 0, own: 0, pick: 0, paid: 0 };
+  if (!s.a[id]) s.a[id] = { bays: 0, price: 1, cover: 1, fix: 0, own: 0, pick: 1, paid: 0 };
   s.a[id].bays = n; s.a[id].paid = Math.max(s.a[id].paid, n);
   if (s.a[id].pick) { const l = listed(s, id).sort((x, y) => x.pop - y.pop); while (l.length > slotsOf(s, id)) setOn(s, l.shift(), false); }
   else autoRange(s, id);
@@ -319,7 +339,7 @@ function closeDay(s) {
   if (s.cash < 0) { const need = Math.ceil(-s.cash / 1e3) * 1e3 + Math.round(takings(s) * 0.4); s.loan += need; s.cash += need; say(s, '🏦', 'The bank covered your bills with a loan.'); }
 
   market(s); wx(s);
-  if (has(s, 'planner') && doy(s.day + 1) % MLEN === 0) applyPlan(s);
+  if (has(s, 'planner') && doy(s.day + 1) % MLEN === 0 && applyPlan(s)) fillEmpty(s);
   if ((s.day + 1) % 3 === 0) for (const a of open(s)) if (bays(s, a.id)) autoRange(s, a.id);
   if (has(s, 'foreman')) Object.assign(s.staff, needStaff(s));
   if (s.flyer && s.day + 1 > s.flyer.to) { const f = s.flyer; s.flyer = null; if (has(s, 'adman')) printFlyer(s, flyerIdeas(s), true); else say(s, '📰', 'Your flyer has ended.'); s.oldFlyer = f.items; }
@@ -369,6 +389,7 @@ function prep(s, e, size) {
   const list = []; let cost = 0, vol = 0;
   for (const a of open(s)) if (bays(s, a.id)) for (const g of a.items) {
     const n = count(g, e.tag); if (!n || (g.life && lifeOf(s, g) < e.in + 2)) continue;
+    if (!s.p[g.id].on && s.a[a.id].pick) continue;   // you choose what is on the shelves
     const p = s.p[g.id], days = Math.min(e.len, g.life ? lifeOf(s, g) - e.in : 99);
     const base = p.on ? p.e / Math.max(0.05, p.mu) * mult(s, g, s.day + e.in) : guess(s, g, s.day + e.in) * 0.9;
     const q = Math.round(base * days * size + (p.on ? p.e * e.in * 0.5 : 0)) - p.n;
@@ -501,6 +522,9 @@ function newState(name) {
   for (const g of GOODS) s.p[g.id] = { on: false, n: 0, sh: 0, b: [], e: 0, mu: 1, w: 0, s: 0, l: 0, m: rand(0.94, 1.06), ms: 1, c: g.cost };
   const lay = { bakery: 1, dairy: 1, produce: 2, pantry: 1, snacks: 1, drinks: 1 };
   for (const id in lay) { s.a[id] = { bays: lay[id], price: 1, cover: 1, fix: 0, own: 0, pick: 0, paid: lay[id] }; autoRange(s, id); }
+  // the last owner left some places empty: those are yours to fill
+  for (const id in lay) { listed(s, id).sort((x, y) => y.pop - x.pop).slice(3 * lay[id]).forEach(g => s.p[g.id].on = false); s.a[id].pick = 1; }
+  s.cards = 1;
   for (const g of GOODS) if (s.p[g.id].on) { s.p[g.id].e = guess(s, g, s.day + 5) * 0.8; const c = wholesale(s, g); addStock(s, g, Math.max(2, Math.round(s.p[g.id].e * Math.min(2, g.life ? g.life * 0.6 : 2))), c); }
   fill(s); dealsOf(s); return s;
 }
@@ -509,9 +533,10 @@ function restore(o) {
   const f = newState(o.name), s = { ...f, ...o };
   for (const g of GOODS) if (!s.p[g.id]) s.p[g.id] = f.p[g.id].on ? { ...f.p[g.id], on: false, n: 0, sh: 0, b: [] } : f.p[g.id];
   for (const k in s.p) if (!GOOD[k]) delete s.p[k];
+  if (!o.cards) for (const k in s.a) s.a[k].pick = 1;   // saves from before you could fill the places yourself
   s.today = { ...blank(), ...o.today }; s.staff = { ...f.staff, ...o.staff };
   return s;
 }
-const api = { TICKS, HOURS, newState, restore, tick, today, tier, up, date, bays, usedBays, open, has, takings, occasions, mult, cal, wholesale, usual, price, onFlyer, tidy, image, slotsOf, listed, shelfCap, storeCap, volume, lifeOf, toggle, setPick, bayCost, setBays, plan, planCost, applyPlan, footfall, variety, counters, tills, needStaff, hire, wages, helperWage, rent, profitOf, orders, wanted, dealLot, buyDeal, DEAL_DAYS, prep, doPrep, flyerCost, flyerSlots, flyerPull, flyerIdeas, printFlyer, upCost, buyUp, helper, fixCost, buyFix, ownCost, buyOwn, canMove, move, loanMax, borrow, repay, depots, depotRoom, depotCost, fits, branchCost, branchOf, openBranch, lvlCost, levelBranch, refit, buyDepot, revenue, table, rank, progress, eventCost, choose, wipe, fill };
+const api = { TICKS, HOURS, newState, restore, tick, today, tier, up, date, bays, usedBays, open, has, takings, occasions, mult, cal, wholesale, usual, price, onFlyer, tidy, image, slotsOf, listed, shelfCap, free, firstOrder, addGood, dropGood, earns, ideas, fillEmpty, storeCap, volume, lifeOf, toggle, setPick, bayCost, setBays, plan, planCost, applyPlan, footfall, variety, counters, tills, needStaff, hire, wages, helperWage, rent, profitOf, orders, wanted, dealLot, buyDeal, DEAL_DAYS, prep, doPrep, flyerCost, flyerSlots, flyerPull, flyerIdeas, printFlyer, upCost, buyUp, helper, fixCost, buyFix, ownCost, buyOwn, canMove, move, loanMax, borrow, repay, depots, depotRoom, depotCost, fits, branchCost, branchOf, openBranch, lvlCost, levelBranch, refit, buyDepot, revenue, table, rank, progress, eventCost, choose, wipe, fill };
 if (typeof module !== 'undefined') module.exports = api; else root.Engine = api;
 })(this);

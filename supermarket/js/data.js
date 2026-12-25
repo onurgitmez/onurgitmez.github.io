@@ -389,7 +389,7 @@ const TIERS = [
   { name: 'Supermarket', icon: '🏢', bays: 56, reg: 11, store: 58e3, rent: 165e3, foot: 1500, items: 10, cost: 8e6, rep: 58 },
   { name: 'Hypermarket', icon: '🏟️', bays: 88, reg: 20, store: 130e3, rent: 400e3, foot: 2400, items: 11.5, cost: 32e6, rep: 66 }
 ];
-const BAY = 260, SLOTS = 5;       // a bay holds 260 units and up to 5 products
+const BAY = 260, SLOTS = 5;       // one shelf holds 260 units and up to 5 products
 const PRICES = [
   { name: 'Low', f: 0.96, feel: 0.88 }, { name: 'Normal', f: 1, feel: 1 }, { name: 'High', f: 1.07, feel: 1.16 }
 ];
@@ -432,7 +432,7 @@ const HELPERS = {
   scout:   { name: 'Deal scout', icon: '🕵️', tier: 1, wage: 700, text: 'Buys good wholesale deals for you' },
   foreman: { name: 'Shift manager', icon: '📋', tier: 1, wage: 900, text: 'Hires and lets go staff to match the number of customers' },
   adman:   { name: 'Flyer designer', icon: '🎨', tier: 1, wage: 700, text: 'Prints a new flyer whenever the old one ends' },
-  planner: { name: 'Aisle planner', icon: '📐', tier: 2, wage: 900, text: 'Rearranges the bays every month to fit what people buy' }
+  planner: { name: 'Aisle planner', icon: '📐', tier: 2, wage: 900, text: 'Rearranges the shelves every month to fit what people buy, and fills empty places' }
 };
 
 // Branches: each place wants a certain kind of shop

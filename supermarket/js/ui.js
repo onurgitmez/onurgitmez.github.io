@@ -1,8 +1,8 @@
 (function () {
-const E = window.Engine, D = window.Data, M = window.Sound, F = window.Floor;
+const E = window.Engine, D = window.Data, M = window.Sound;
 const { AISLES, AISLE, GOODS, GOOD, MONTHS, DAYS, CALENDAR, RANDOM, TIERS, PRICES, COVER, SHOPPERS, STAFF, UPGRADES, HELPERS, FORMATS, PLACES, EVENTS, STEPS } = D;
 const KEY = 'superbakkal_v1', $ = q => document.querySelector(q);
-let S, tab = 'shop', speed = 0, aisle = null, draft = null, pressing = false, stale = false, bag = 0, chosen = {};
+let S, tab = 'shop', speed = 0, aisle = null, picking = null, draft = null, pressing = false, stale = false, bag = 0, chosen = {};
 try { const raw = localStorage.getItem(KEY); S = raw ? E.restore(JSON.parse(raw)) : null; } catch (e) { S = null; }
 const fresh = !S; if (!S) S = E.newState();
 let gone = false;
@@ -28,12 +28,12 @@ const own = id => S.a[id] && S.a[id].bays > 0;
 /* ---------- shop ---------- */
 function nowBar() {
   const t = S.today, w = S.queue / (58 * E.tills(S));
-  return `<div><b>${num(t.seen)}</b>customers</div><div><b>${tl(t.sales)}</b>sales</div><div><b>${tl(t.sales - t.cogs)}</b>margin</div><div><b class="${w > 1.2 ? 'bad' : ''}" ${w > 1.2 ? 'style="color:#FF8A8F"' : ''}>${w < 0.5 ? 'None' : Math.round(w * 10) + ' min'}</b>queue</div>`;
+  return `<div><b>${num(t.seen)}</b>customers</div><div><b>${tl(t.sales)}</b>sales</div><div><b>${tl(t.sales - t.cogs)}</b>margin</div><div><b class="${w > 1.2 ? 'bad' : ''}" ${w > 1.2 ? '' : ''}>${w < 0.5 ? 'None' : Math.round(w * 10) + ' min'}</b>queue</div>`;
 }
 function receipt(t) {
-  if (!t) return `<div class="receipt"><h3>No receipt yet</h3><p class="sub">Press play. When the shop closes at 22:00 you get the first one.</p></div>`;
+  if (!t) return `<div class="card"><h3>No receipt yet</h3><p class="sub">Press play. When the shop closes at 22:00 you get the first one.</p></div>`;
   const r = (a, v, c = '') => v ? `<div class="row ${c}"><span>${a}</span><span>${tl(v)}</span></div>` : '', p = E.profitOf(t);
-  return `<div class="receipt"><h3>${dateText(t.day)}</h3><div class="sub">${num(t.seen)} customers, ${t.seen ? (t.items / t.seen).toFixed(1) : 0} items each</div>
+  return `<div class="card receipt"><h3>${dateText(t.day)}</h3><div class="sub">${num(t.seen)} customers, ${t.seen ? (t.items / t.seen).toFixed(1) : 0} items each</div>
     ${r('Sales', t.sales)}${r('Cost of goods', -t.cogs)}${r('Thrown away', -t.waste)}${r('Wages', -t.wages)}${r('Rent and energy', -t.rent)}${r('Flyers', -t.promo)}${r('Other', t.other)}${r('Loan interest', -t.interest)}${r('Branches', t.branch)}
     <div class="row sum"><span>Profit</span><span class="${p < 0 ? 'bad' : 'good'}">${tl(p)}</span></div></div>`;
 }
@@ -42,14 +42,14 @@ function soonCard(e) {
   if (!goods.length) return '';
   const ready = S.ready && S.ready.tag === e.tag && S.ready.day >= S.day, c = [0.5, 1, 1.6].map(k => E.prep(S, e, k));
   const auto = E.has(S, 'buyer');
-  return `<div class="card soon"><div class="row"><h3>${e.icon} ${e.name}</h3><span class="when ${e.in === 1 ? 'now1' : ''}">${days(e.in)}</span></div>
+  return `<div class="card soon"><div class="row"><h3>${e.icon} ${e.name}</h3><span class="chip ${e.in <= 2 ? 'hot' : ''}">${days(e.in)}</span></div>
     <div class="sub">${e.len} day${e.len > 1 ? 's' : ''}. People will want ${e.hint}.</div>
-    ${ready ? '<div class="good">Extra stock is in the back.</div>' : auto && e.in > 2 ? '<div class="sub">Your buyer will order for this.</div>' : e.in > 5 ? '<div class="sub">Too early to stock up.</div>' : !c[1].list.length ? '<div class="sub">You already have enough of what keeps.</div>'
+    ${ready ? '<div class="good">Extra stock is in the back.</div>' : auto && e.in > 2 ? '<div class="sub">Your buyer will order for this.</div>' : e.in > 5 ? '<div class="sub">Too early to stock up.</div>' : !c[1].list.length ? `<div class="sub">${goods.some(g => S.p[g.id].on) ? 'You already have enough of what keeps.' : 'None of your products are for this. Add some in Shop.'}</div>`
       : `<div class="lots">${c.map((x, i) => btn(`prep:${e.tag}:${i}`, `${['A little', 'Enough', 'Plenty'][i]}<small>${x.list.length ? tl(x.cost) : 'have it'}</small>`, x.list.length && x.cost <= S.cash && x.fits, i === 1 ? '' : 'ghost')).join('')}</div>${c[1].fits ? '' : '<div class="sub bad">The stockroom is too full for this.</div>'}`}</div>`;
 }
 function flyerCard() {
   const f = S.flyer;
-  if (f) return `<div class="card"><div class="row"><h3>📰 This week's flyer</h3><span class="when">${f.to - S.day + 1} day${f.to > S.day ? 's' : ''} left</span></div><div>${f.items.map(id => `${GOOD[id].icon} ${GOOD[id].name}`).join(', ')}</div><div class="sub">20% off these. It brings in ${pct(f.pull)} customers.</div></div>`;
+  if (f) return `<div class="card"><div class="row"><h3>📰 This week's flyer</h3><span class="chip">${f.to - S.day + 1} day${f.to > S.day ? 's' : ''} left</span></div><div>${f.items.map(id => `${GOOD[id].icon} ${GOOD[id].name}`).join(', ')}</div><div class="sub">20% off these. It brings in ${pct(f.pull)} customers.</div></div>`;
   const i = E.flyerIdeas(S);
   return `<div class="card"><h3>📰 No flyer running</h3><div class="sub">Put a few popular products on offer for five days and more people come in.</div><div class="foot">${btn('flyer', `Make a flyer, ${tl(E.flyerCost(S))}`, i.length > 0)}</div></div>`;
 }
@@ -61,7 +61,7 @@ function hints() {
   const need = E.needStaff(S); if (S.staff.cashier < need.cashier && t.left) out.push('The checkouts cannot keep up. Hire a cashier.');
   if (S.staff.counter < need.counter) out.push('The butcher, deli or fish counter needs more staff.');
   if (S.clean < 45) out.push('The floor is getting dirty. A cleaner would help.');
-  if (E.usedBays(S) < E.tier(S).bays) { const n = E.tier(S).bays - E.usedBays(S); out.push(`${n === 1 ? 'One bay is' : n + ' bays are'} empty. Fill ${n === 1 ? 'it' : 'them'} in Aisles.`); };
+  if (E.usedBays(S) < E.tier(S).bays) { const n = E.tier(S).bays - E.usedBays(S); out.push(`You have room for ${n} more shel${n > 1 ? 'ves' : 'f'}. Add ${n > 1 ? 'them' : 'it'} in Shop.`); };
   const bin = Object.entries(t.bin).sort((a, b) => b[1] * GOOD[b[0]].cost - a[1] * GOOD[a[0]].cost)[0]; if (bin && t.waste > t.sales * 0.025) out.push(`Most went in the bin from: ${GOOD[bin[0]].name} (${num(bin[1])}). Leaner stock in that aisle would help.`);
   return out.length ? `<div class="card"><h3>On the floor</h3>${out.slice(0, 4).map(x => `<div>${x}</div>`).join('')}</div>` : '';
 }
@@ -73,51 +73,66 @@ function goalCard() {
 function moveCard() {
   const m = E.canMove(S); if (!m) return '';
   return `<div class="card"><div class="row"><h3>${m.n.icon} ${m.n.name}</h3><span class="big">${tl(m.n.cost)}</span></div>
-    <div class="sub">${m.n.bays} bays instead of ${E.tier(S).bays}, about ${m.n.foot} customers a day, rent ${tl(m.n.rent)} a day. New aisles: ${AISLES.filter(a => a.tier === S.tier + 1).map(a => a.name).join(', ')}.</div>
+    <div class="sub">${m.n.bays} shelves instead of ${E.tier(S).bays}, about ${m.n.foot} customers a day, rent ${tl(m.n.rent)} a day. New aisles: ${AISLES.filter(a => a.tier === S.tier + 1).map(a => a.name).join(', ')}.</div>
     <div>${m.cash ? '<span class="good">✓ Money</span>' : `Money: ${tl(S.cash)}`} · ${m.rep ? '<span class="good">✓ Reputation</span>' : `Reputation: ${Math.floor(S.rep)} of ${m.n.rep}`}</div><div class="foot">${btn('move', 'Move in', m.ok)}</div></div>`;
 }
-const viewShop = () => `<div class="shop"><div class="stack"><div class="floor"><canvas id="cv" aria-label="Your shop from above. Tap an aisle to open it."></canvas><div class="now" id="now">${nowBar()}</div></div>${goalCard()}${hints()}
-  ${E.canMove(S) && E.canMove(S).ok ? moveCard() : ''}</div>
-  <div class="stack">${E.occasions(S, S.day).map(e => `<div class="card"><div class="row"><h3>${e.icon} ${e.name}</h3><span class="when now1">now</span></div><div class="sub">People want ${e.hint}.</div></div>`).join('')}${E.cal(S, S.day, 8).slice(0, 2).map(soonCard).join('')}${flyerCard()}${receipt(S.last)}
-  <div class="card"><h3>News</h3><ul class="news">${S.news.slice(0, 7).map(n => `<li><span>${n[1]}</span><span>${esc(n[2])}</span><time>${n[0] === S.day ? 'today' : n[0] === S.day - 1 ? 'yesterday' : S.day - n[0] + ' days ago'}</time></li>`).join('') || '<li>Quiet so far.</li>'}</ul></div></div></div>`;
+const soonOpen = () => E.cal(S, S.day, 5).filter(e => !E.has(S, 'buyer') && !(S.ready && S.ready.tag === e.tag) && E.prep(S, e, 1).list.length);
+const viewToday = () => `<div class="two"><div class="stack">${hints()}${E.occasions(S, S.day).map(e => `<div class="card"><div class="row"><h3>${e.icon} ${e.name}</h3><span class="chip hot">now</span></div><div class="sub">People want ${e.hint}.</div></div>`).join('')}${E.cal(S, S.day, 10).slice(0, 3).map(e => soonCard(e)).join('')}${flyerCard()}</div>
+  <div class="stack">${receipt(S.last)}<div class="card"><h3>News</h3><ul class="news">${S.news.slice(0, 8).map(n => `<li><span>${n[1]}</span><span>${esc(n[2])}</span><time>${n[0] === S.day ? 'today' : n[0] === S.day - 1 ? 'yesterday' : S.day - n[0] + ' days ago'}</time></li>`).join('') || '<li>Quiet so far.</li>'}</ul></div></div></div>`;
 
 /* ---------- aisles ---------- */
 const MEM = ['', 'Few people remember prices here', 'Some people remember prices here', 'Everybody remembers prices here'];
 const perDay = id => { const r = S.last && S.last.by[id]; return r ? r : [0, 0]; };
-function aisleCard(a) {
-  const n = E.bays(S, a.id), free = E.tier(S).bays - E.usedBays(S), paid = S.a[a.id] ? S.a[a.id].paid : 0, cost = n < paid ? 0 : E.bayCost(S, a.id), r = perDay(a.id), short = E.listed(S, a.id).filter(g => S.p[g.id].sh < 1).length;
-  return `<div class="card" style="--c:${a.color}"><div class="row"><button class="ttl" data-act="open:${a.id}"><span class="sign">${a.icon}</span><span><h3>${a.name}</h3><span class="sub">${n ? `${E.listed(S, a.id).length} of ${a.items.length} products${short ? ` · <span class="bad">${short} sold out</span>` : ''}` : `${a.items.length} products${a.cold ? ', needs fridges' : ''}`}</span></span></button>${step('bay:' + a.id, n, n > 0, free > 0 && S.cash >= cost)}</div>
-    ${n ? `<div class="row"><span>${r[0] ? `${tl(r[0])} <span class="sub">sold, ${tl(r[1])} margin</span>` : '<span class="sub">No sales yet</span>'}</span></div><div class="row">${seg('price:' + a.id, PRICES.map(p => p.name), S.a[a.id].price)}${btn('open:' + a.id, 'Products', true, 'ghost')}</div>` : `<div class="sub">First bay ${tl(cost)}</div>`}</div>`;
+const low = p => p.sh < 1 ? 'out' : p.sh < p.e * 0.3 ? 'few' : '';
+const level = (g, p) => Math.min(100, p.sh / Math.max(3, Math.min(E.shelfCap(S, g), p.e * 1.8)) * 100);
+// one row of five places is one shelf
+function places(a) {
+  const on = E.listed(S, a.id), n = E.slotsOf(S, a.id), x = S.a[a.id];
+  return `<div class="places">${on.map(g => { const p = S.p[g.id]; return `<button class="place ${low(p)} ${E.onFlyer(S, g.id) ? 'offer' : ''}" data-act="good:${g.id}" data-g="${g.id}"><span class="em">${g.icon}</span><em>${g.name}</em><b>${pr(E.price(S, g))}</b><span class="bar"><i style="width:${level(g, p)}%"></i></span></button>`; }).join('')}${Array.from({ length: Math.max(0, n - on.length) }, () => x.pick ? `<button class="place empty" data-act="picker:${a.id}" aria-label="Add a product to ${a.name}"><span class="em">+</span><em>Add</em></button>` : '').join('')}</div>`;
 }
-function viewAisles() {
+function aisleCard(a) {
+  const n = E.bays(S, a.id), free = E.tier(S).bays - E.usedBays(S), paid = S.a[a.id] ? S.a[a.id].paid : 0, cost = n < paid ? 0 : E.bayCost(S, a.id), r = perDay(a.id);
+  if (!n) return `<div class="card closed"><div class="row"><div><h3>${a.icon} ${a.name}</h3><div class="sub">${a.items.length} products to choose from</div></div>${btn(`bay:${a.id}:1`, `Open, ${tl(cost)}`, free > 0 && S.cash >= cost)}</div></div>`;
+  return `<div class="card aisle"><div class="row"><button class="ttl" data-act="open:${a.id}"><h3>${a.icon} ${a.name}</h3><span class="sub">${r[0] ? `${tl(r[1])} margin yesterday` : 'No sales yet'}</span></button><span class="chip ${E.free(S, a.id) ? 'hot' : ''}">${E.listed(S, a.id).length}/${E.slotsOf(S, a.id)}</span><button class="ghost gear" data-act="open:${a.id}" aria-label="${a.name} settings">⚙️</button></div>${places(a)}
+    <div class="row">${seg('price:' + a.id, PRICES.map(p => p.name), S.a[a.id].price)}<span class="foot tight">${free > 0 && E.slotsOf(S, a.id) < a.items.length ? btn(`bay:${a.id}:1`, `+5 places${cost ? ` ${tl(cost)}` : ''}`, S.cash >= cost, 'ghost') : ''}</span></div></div>`;
+}
+function viewShop() {
   if (aisle) return viewAisle();
-  const w = E.plan(S), c = E.planCost(S, w), same = w.every(x => x.n === E.bays(S, x.id)), t = E.tier(S), img = E.image(S), next = AISLES.filter(a => a.tier === S.tier + 1);
-  return `<h2>Aisles</h2><div class="card"><div class="row"><span><span class="big">${E.usedBays(S)} of ${t.bays}</span> bays in use</span>${btn('plan', same ? 'Layout fits demand' : `Fit to demand${c ? `, ${tl(c)}` : ''}`, !same && c <= S.cash)}</div>
-    <div>People find you <b>${img < 0.95 ? 'cheap' : img < 1.03 ? 'fairly priced' : img < 1.09 ? 'a bit expensive' : 'expensive'}</b>. Shelf prices follow wholesale prices by themselves, you only choose how high to aim in each aisle.</div></div>
-  <div class="grid" style="margin-top:10px">${E.open(S).slice().sort((a, b) => (E.bays(S, b.id) > 0) - (E.bays(S, a.id) > 0)).map(aisleCard).join('')}</div>${next.length ? `<p class="note" style="margin-top:14px">In the next shop: ${next.map(a => `${a.icon} ${a.name}`).join(', ')}.</p>` : ''}`;
+  const t = E.tier(S), left = t.bays - E.usedBays(S), all = E.open(S), on = all.filter(a => own(a.id)), off = all.filter(a => !own(a.id)), empty = on.reduce((n, a) => n + E.free(S, a.id), 0), next = AISLES.filter(a => a.tier === S.tier + 1), img = E.image(S), w = E.plan(S), c = E.planCost(S, w), same = w.every(x => x.n === E.bays(S, x.id));
+  const m = E.canMove(S);
+  return `<div class="now" id="now">${nowBar()}</div>${goalCard()}${m && m.ok ? `<div style="margin-top:10px">${moveCard()}</div>` : ''}
+  <h2>Your aisles</h2><div class="card"><div class="chips"><span class="chip">${E.usedBays(S)}/${t.bays} shelves used</span><span class="chip ${empty ? 'hot' : ''}">${empty ? `${empty} empty place${empty > 1 ? 's' : ''}` : 'Every place filled'}</span><span class="chip">People find you ${img < 0.95 ? 'cheap' : img < 1.03 ? 'fair' : img < 1.09 ? 'a bit expensive' : 'expensive'}</span></div>
+    <div class="sub">A shelf has five places. Tap an empty place to add a product, or tap a product to see it or take it off.${left ? ` You have room for ${left} more shel${left > 1 ? 'ves' : 'f'}.` : ''}</div>
+    ${empty || !same ? `<div class="foot">${empty ? btn('fillall', 'Fill empty places for me') : ''}${!same ? btn('plan', `Arrange shelves by demand${c ? `, ${tl(c)}` : ''}`, c <= S.cash, 'ghost') : ''}</div>` : ''}</div>
+  <div class="grid wide" style="margin-top:10px">${on.map(aisleCard).join('')}</div>${off.length ? `<h2>Aisles you can open</h2>${left ? '' : '<p class="note">All shelves are in use. Take one from another aisle first, or move to a bigger shop.</p>'}<div class="grid">${off.map(aisleCard).join('')}</div>` : ''}
+  ${next.length ? `<p class="note" style="margin-top:14px">In the next shop: ${next.map(a => `${a.icon} ${a.name}`).join(', ')}.</p>` : ''}`;
+}
+// how a product looks when you are choosing
+const about = g => { const near = E.cal(S, S.day, 12).find(e => g.tags.includes(e.tag)), now = E.occasions(S, S.day).find(e => g.tags.includes(e.tag)); return now ? `${now.icon} wanted now for ${now.name}` : near ? `${near.icon} ${near.name} ${days(near.in)}` : ''; };
+function pickerDialog() {
+  const a = AISLE[picking], n = E.free(S, a.id), y = dlg.open ? dlg.scrollTop : 0;
+  show(`<div class="row"><h2>${a.icon} ${a.name}</h2><span class="chip ${n ? 'hot' : ''}">${n} place${n === 1 ? '' : 's'} left</span></div><p class="sub">Best earners first. The price is for the first delivery, which comes right away.</p>
+    <div class="list">${E.ideas(S, a.id).map(g => { const o = E.firstOrder(S, g), x = about(g); return `<button data-act="add:${g.id}" ${n ? '' : 'disabled'}><span class="em">${g.icon}</span><span><b>${g.name}</b><small>About ${o.day < 1 ? 'one every few days' : num(o.day) + ' a day'}, ${tl(E.price(S, g) - o.c)} margin each${g.life ? `, keeps ${E.lifeOf(S, g)} days` : ''}</small>${x ? `<small class="gold">${x}</small>` : ''}</span><span class="cost">${tl(o.cost)}</span></button>`; }).join('') || '<p>Everything in this aisle is already on sale.</p>'}</div>
+    <div class="actions">${n ? btn('fillone:' + a.id, 'Fill the rest for me', true, 'ghost') : ''}${btn('close', 'Done')}</div>`); dlg.scrollTop = y;
+}
+function goodDialog(id) {
+  const g = GOOD[id], p = S.p[id], w = E.wholesale(S, g), s = E.price(S, g), y = p.y || [0, 0, 0], x = about(g), seas = seasons(g), r = (a, b, c = '') => `<div class="row line"><span class="sub">${a}</span><span class="${c}">${b}</span></div>`;
+  show(`<h2>${g.icon} ${g.name}</h2>${r('You pay', pr(w), w > g.cost * 1.06 ? 'bad' : w < g.cost * 0.94 ? 'good' : '')}${r('Customers pay', pr(s) + (E.onFlyer(S, id) ? ', on offer' : ''))}${r('Margin', `${tl(s - w)}, ${Math.round((s - w) / s * 100)}%`)}${r('On the shelf', num(p.sh))}${r('In the back', num(p.n - p.sh))}${r('Sold yesterday', num(y[1]))}${y[2] ? r('Asked for but missing', num(y[2]), 'bad') : ''}${r('Keeps for', g.life ? `${E.lifeOf(S, g)} days` : 'as long as you like')}${seas ? r('Best in', seas) : ''}${x ? `<p class="gold" style="margin-top:8px">${x}</p>` : ''}
+    <div class="actions">${btn('swap:' + id, 'Swap for something else')}${btn('off:' + id, `<span>Take it off the shelf</span><span>${p.n ? `${tl(p.n * p.c * 0.7)} back` : ''}</span>`, true, 'ghost')}${btn('close', 'Close', true, 'ghost')}</div>`);
 }
 const TAGNAME = {}; CALENDAR.forEach(e => TAGNAME[e.tag] = e); for (const k in RANDOM) TAGNAME[k] = { ...RANDOM[k], tag: k };
-function goodLabel(g, manual, room) {
-  const p = S.p[g.id], cap = E.shelfCap(S, g), w = E.wholesale(S, g), norm = g.cost, d = w / norm - 1, sale = E.price(S, g), offer = E.onFlyer(S, g.id), y = p.y || [0, 0, 0];
-  const tags = [...new Set(g.tags)].filter(t => TAGNAME[t]).map(t => `<span title="${TAGNAME[t].name}">${TAGNAME[t].icon}</span>`).join(' ');
-  const seas = ['p', 's', 'a', 'w'].filter(c => g.tags.includes(c)).map(c => ({ p: 'spring', s: 'summer', a: 'autumn', w: 'winter' }[c])).join(', ');
-  return `<div class="label ${p.on ? offer ? 'offer' : '' : 'off'}"><div class="l"><h3>${g.icon} ${g.name}</h3>
-    <div class="sub">Costs ${pr(w)} <span class="${d > 0.06 ? 'bad' : d < -0.06 ? 'good' : ''}">${Math.abs(d) > 0.03 ? pct(d) : ''}</span>${g.life ? ` · keeps ${E.lifeOf(S, g)} days` : ''}</div>
-    ${p.on ? `<div class="bar" title="On the shelf and in the back"><i class="${p.sh < p.e * 0.3 ? 'low' : ''}" style="width:${Math.min(100, p.sh / Math.max(3, Math.min(cap, p.e * 2.2)) * 70)}%"></i><i class="two" style="width:${Math.min(30, (p.n - p.sh) / cap * 30)}%"></i></div><div class="sub">${num(p.sh)} on the shelf, ${num(p.n - p.sh)} in the back. Sold ${num(y[1])} yesterday${y[2] ? `, <span class="bad">missed ${num(y[2])}</span>` : ''}</div>` : ''}
-    ${tags || seas ? `<div class="sub">${seas ? `Best in ${seas} ` : ''}${tags}</div>` : ''}${manual ? `<div>${btn('list:' + g.id, p.on ? 'Stop selling' : 'Sell this', p.on || room, 'ghost mini')}</div>` : ''}</div>
-    <div class="p"><b>${pr(sale)}</b>${p.on ? offer ? 'on offer' : `${Math.round((sale - w) / sale * 100)}% margin` : 'not sold'}</div></div>`;
-}
+const seasons = g => ['p', 's', 'a', 'w'].filter(c => g.tags.includes(c)).map(c => ({ p: 'spring', s: 'summer', a: 'autumn', w: 'winter' }[c])).join(' and ');
 function viewAisle() {
-  const a = AISLE[aisle], x = S.a[a.id]; if (!x || !x.bays) { aisle = null; return viewAisles(); }
-  const on = E.listed(S, a.id), room = on.length < E.slotsOf(S, a.id), sh = S.shock[a.id];
-  return `<div class="row" style="padding-top:12px">${btn('back', '← All aisles', true, 'ghost')}${step('bay:' + a.id, x.bays, true, E.usedBays(S) < E.tier(S).bays)}</div>
-  <h2>${a.icon} ${a.name}</h2>${sh ? `<p class="note"><b>Wholesale prices are ${pct(sh.f - 1)} for ${sh.to - S.day} more days.</b></p>` : ''}
-  <div class="grid"><div class="card"><h3>Price level</h3>${seg('price:' + a.id, PRICES.map(p => p.name), x.price)}<div class="sub">${MEM[a.kvi]}, so ${a.kvi === 3 ? 'low prices here make the whole shop look cheap' : a.kvi === 2 ? 'normal is a safe choice' : 'you can usually charge a little more'}.</div></div>
-    <div class="card"><h3>Stock to keep</h3>${seg('cover:' + a.id, COVER.map(c => c.name), x.cover)}<div class="sub">${COVER[x.cover].days} days of sales${a.items.some(g => g.life && g.life < 5) ? '. Food that spoils quickly is ordered day by day' : ''}. ${COVER[x.cover].note[0].toUpperCase() + COVER[x.cover].note.slice(1)}.</div></div>
-    <div class="card"><h3>What to sell</h3>${seg('range:' + a.id, ['Best sellers', 'I choose'], x.pick)}<div class="sub">${on.length} of ${E.slotsOf(S, a.id)} places used. ${x.pick ? 'Pick the products below.' : 'The list follows the season by itself.'}</div></div>
+  const a = AISLE[aisle], x = S.a[a.id]; if (!x || !x.bays) { aisle = null; return viewShop(); }
+  const sh = S.shock[a.id], free = E.tier(S).bays - E.usedBays(S);
+  return `<div class="row" style="padding-top:10px">${btn('back', '← All aisles', true, 'ghost')}<span class="chip ${E.free(S, a.id) ? 'hot' : ''}">${E.listed(S, a.id).length}/${E.slotsOf(S, a.id)} products</span></div>
+  <h2>${a.icon} ${a.name}</h2>${sh ? `<p class="note"><b>Wholesale prices are ${pct(sh.f - 1)} for ${sh.to - S.day} more days.</b></p>` : ''}<div class="card aisle">${places(a)}${x.pick && E.free(S, a.id) ? `<div class="foot">${btn('picker:' + a.id, 'Add products')}</div>` : ''}</div>
+  <div class="grid" style="margin-top:10px"><div class="card"><div class="row"><h3>Shelves</h3>${step('bay:' + a.id, x.bays, x.bays > 1, free > 0)}</div><div class="sub">Five products each. ${free} spare in the shop.${x.bays >= x.paid && free ? ` The next one costs ${tl(E.bayCost(S, a.id))}.` : ''}</div>${x.bays === 1 ? `<div class="foot">${btn(`bay:${a.id}:-1`, 'Close this aisle', true, 'ghost')}</div>` : ''}</div>
+    <div class="card"><h3>Price level</h3>${seg('price:' + a.id, PRICES.map(p => p.name), x.price)}<div class="sub">${MEM[a.kvi]}, so ${a.kvi === 3 ? 'low prices here make the whole shop look cheap' : a.kvi === 2 ? 'normal is a safe choice' : 'you can usually charge a little more'}.</div></div>
+    <div class="card"><h3>Stock to keep</h3>${seg('cover:' + a.id, COVER.map(c => c.name), x.cover)}<div class="sub">${COVER[x.cover].days} days of sales. ${COVER[x.cover].note[0].toUpperCase() + COVER[x.cover].note.slice(1)}.</div></div>
+    <div class="card"><h3>Who fills the places</h3>${seg('range:' + a.id, ['Best sellers', 'I choose'], x.pick)}<div class="sub">${x.pick ? 'Only you change what is sold here.' : 'The best sellers of the season go on the shelves by themselves.'}</div></div>
     <div class="card"><h3>Shelving, level ${x.fix + 1} of 3</h3><div class="sub">Better shelves hold 30% more and sell a little more.</div><div class="foot">${x.fix < 2 ? btn('fix:' + a.id, `Improve, ${tl(E.fixCost(S, a.id))}`, S.cash >= E.fixCost(S, a.id)) : '<span class="good">Finished</span>'}</div></div>
-    ${S.tier >= 3 ? `<div class="card"><h3>Own brand</h3><div class="sub">Sell these under your own name: goods cost 6% less and every branch earns more.</div><div class="foot">${x.own ? '<span class="good">On the shelves</span>' : btn('own:' + a.id, `Launch, ${tl(E.ownCost(S, a.id))}`, S.cash >= E.ownCost(S, a.id))}</div></div>` : ''}</div>
-  <h2>Products</h2><div class="goods">${a.items.slice().sort((m, n) => S.p[n.id].on - S.p[m.id].on).map(g => goodLabel(g, x.pick, room)).join('')}</div>`;
+    ${S.tier >= 3 ? `<div class="card"><h3>Own brand</h3><div class="sub">Sell these under your own name: goods cost 6% less and every branch earns more.</div><div class="foot">${x.own ? '<span class="good">On the shelves</span>' : btn('own:' + a.id, `Launch, ${tl(E.ownCost(S, a.id))}`, S.cash >= E.ownCost(S, a.id))}</div></div>` : ''}</div>`;
 }
 
 /* ---------- buying ---------- */
@@ -133,7 +148,7 @@ function viewBuying() {
     <div class="card"><div class="row"><h3>Space for stock</h3><span>${Math.round(v / cap * 100)}% full</span></div><div class="bar"><i class="${v > cap * 0.9 ? 'low' : ''}" style="width:${Math.min(100, v / cap * 100)}%"></i></div><div class="sub">Shelves and stockroom together. Racks in Team add more.</div></div></div>
   <h2>Wholesale deals today</h2><p class="note">One-off lots, cheaper than usual. Good for things that keep.</p><div class="grid">${deals || '<div class="card">No deals left today. New ones come every morning.</div>'}</div>
   <h2>Coming up</h2><div class="year">${MONTHS.map((m, i) => `<div class="${i === now ? 'on' : ''}">${m[0]}${CALENDAR.filter(e => Math.floor(e.from / 10) === i).map(e => `<b title="${e.name}">${e.icon}</b>`).join('')}</div>`).join('')}</div>
-  <div class="grid">${E.cal(S, S.day, 30).slice(0, 4).map(e => soonCard(e) || `<div class="card"><div class="row"><h3>${e.icon} ${e.name}</h3><span class="when">${days(e.in)}</span></div><div class="sub">People will want ${e.hint}. You have no aisle for that.</div></div>`).join('')}</div>
+  <div class="grid">${E.cal(S, S.day, 30).slice(0, 4).map(e => soonCard(e) || `<div class="card"><div class="row"><h3>${e.icon} ${e.name}</h3><span class="chip">${days(e.in)}</span></div><div class="sub">People will want ${e.hint}. You have no aisle for that.</div></div>`).join('')}</div>
   <h2>Wholesale prices</h2><table><tr><th>Product</th><th>Now</th><th>Against normal</th></tr>${list.map(([g, d]) => `<tr><td>${g.icon} ${g.name}</td><td>${pr(E.wholesale(S, g))}</td><td class="${d > 0 ? 'bad' : 'good'}">${pct(d)}</td></tr>`).join('') || '<tr><td colspan="3">All close to normal.</td></tr>'}</table>`;
 }
 
@@ -171,40 +186,40 @@ function chart() {
   const d = S.hist.slice(-60); if (d.length < 2) return '<div class="chart sub">The chart starts after two days.</div>';
   const w = 600, hh = 150, max = Math.max(...d.map(x => x[0])), min = Math.min(0, ...d.map(x => x[1])), X = i => i / (d.length - 1) * w, Y = v => 6 + (max - v) / (max - min) * (hh - 12);
   const line = (k, c) => `<polyline points="${d.map((x, i) => `${X(i).toFixed(1)},${Y(x[k]).toFixed(1)}`).join(' ')}" fill="none" stroke="${c}" stroke-width="3" vector-effect="non-scaling-stroke"/>`;
-  return `<div class="chart"><div class="row"><span><b style="color:#0B6B43">Sales</b> and <b style="color:#B07A00">profit</b>, last ${d.length} days</span><span class="sub">top ${tl(max)}</span></div><svg viewBox="0 0 ${w} ${hh}" preserveAspectRatio="none" role="img" aria-label="Sales and profit by day"><line x1="0" x2="${w}" y1="${Y(0)}" y2="${Y(0)}" stroke="#C8D4CD" vector-effect="non-scaling-stroke"/>${line(0, '#0B6B43')}${line(1, '#D99A00')}</svg></div>`;
+  return `<div class="chart"><div class="row"><span><b style="color:#4fd08b">Sales</b> and <b style="color:#ffd02e">profit</b>, last ${d.length} days</span><span class="sub">top ${tl(max)}</span></div><svg viewBox="0 0 ${w} ${hh}" preserveAspectRatio="none" role="img" aria-label="Sales and profit by day"><line x1="0" x2="${w}" y1="${Y(0)}" y2="${Y(0)}" stroke="#2c4a39" vector-effect="non-scaling-stroke"/>${line(0, '#4fd08b')}${line(1, '#ffd02e')}</svg></div>`;
 }
 function viewBooks() {
   const t = S.last, room = E.loanMax(S) - S.loan, amt = Math.round(E.loanMax(S) / 2e3) * 1e3, rows = t ? Object.entries(t.by).sort((a, b) => b[1][1] - a[1][1]) : [];
   return `<h2>Books</h2><div class="two">${chart()}${receipt(t)}</div>
-  <h2>Aisles yesterday</h2><table><tr><th>Aisle</th><th>Sales</th><th>Margin</th><th>Per bay</th></tr>${rows.map(([id, r]) => `<tr><td>${AISLE[id].icon} ${AISLE[id].name}</td><td>${tl(r[0])}</td><td>${tl(r[1])}</td><td>${tl(r[1] / Math.max(1, E.bays(S, id)))}</td></tr>`).join('') || '<tr><td colspan="4">Nothing yet.</td></tr>'}</table>
+  <h2>Aisles yesterday</h2><table><tr><th>Aisle</th><th>Sales</th><th>Margin</th><th>Per shelf</th></tr>${rows.map(([id, r]) => `<tr><td>${AISLE[id].icon} ${AISLE[id].name}</td><td>${tl(r[0])}</td><td>${tl(r[1])}</td><td>${tl(r[1] / Math.max(1, E.bays(S, id)))}</td></tr>`).join('') || '<tr><td colspan="4">Nothing yet.</td></tr>'}</table>
   <div class="two" style="margin-top:22px"><div class="card"><div class="row"><h3>🏦 Bank</h3><span>${S.loan ? `You owe ${tl(S.loan)}` : 'No loan'}</span></div><div class="sub">Interest is 0.15% a day. You can borrow up to ${tl(E.loanMax(S))} in total.</div><div class="foot">${btn('borrow', `Borrow ${tl(Math.max(0, Math.min(amt, room)))}`, room > 0, 'ghost')}${btn('repay', `Pay back ${tl(Math.min(S.loan, Math.max(0, S.cash)))}`, S.loan > 0 && S.cash > 0)}</div></div>
   <div class="card"><h3>Records</h3><div class="row"><span>Best day</span><span>${tl(S.best)}</span></div><div class="row"><span>Best profit</span><span>${tl(S.bestProfit)}</span></div><div class="row"><span>Customers served</span><span>${num(S.served)}</span></div><div class="row"><span>Sold in total</span><span>${tl(S.total)}</span></div></div>
   <div class="card"><h3>This game</h3><div class="sub">It saves by itself in this browser, and to the cloud if you signed in on the games page.</div><div class="foot">${btn('rename', 'Rename the shop', true, 'ghost')}${btn('reset', 'Start over', true, 'ghost')}</div></div></div>`;
 }
 
 /* ---------- drawing ---------- */
-const VIEWS = { shop: viewShop, aisles: viewAisles, buying: viewBuying, team: viewTeam, grow: viewGrow, books: viewBooks };
+const VIEWS = { shop: viewShop, today: viewToday, buying: viewBuying, team: viewTeam, grow: viewGrow, books: viewBooks };
 function head() {
   $('#name').textContent = S.name; $('#date').textContent = `${dateText(S.day)}, year ${E.date(S.day).year} · ${clock()}`;
   $('#cash').textContent = tl(S.cash); $('#rep').textContent = `Reputation ${Math.floor(S.rep)}`;
   const n = $('#now'); if (n) n.innerHTML = nowBar();
+  // the bars go down while people shop
+  for (const el of document.querySelectorAll('#main .place[data-g]')) { const g = GOOD[el.dataset.g], p = S.p[g.id], k = low(p); el.querySelector('i').style.width = level(g, p) + '%'; el.classList.toggle('out', k === 'out'); el.classList.toggle('few', k === 'few'); }
 }
 function draw() {
   if (pressing) { stale = true; return; } stale = false;
   head(); $('#main').innerHTML = VIEWS[tab]();
   document.querySelectorAll('#tabs button').forEach(b => { b.classList.toggle('on', b.dataset.tab === tab); });
-  $('[data-tab=buying] i').classList.toggle('show', S.deals.some(d => d.off >= 0.3) || E.cal(S, S.day, 3).some(e => !E.has(S, 'buyer') && !(S.ready && S.ready.tag === e.tag)));
+  $('[data-tab=buying] i').classList.toggle('show', S.deals.some(d => d.off >= 0.3)); $('[data-tab=today] i').classList.toggle('show', soonOpen().length > 0);
   const m = E.canMove(S); $('[data-tab=grow] i').classList.toggle('show', !!m && m.ok);
   document.querySelectorAll('#clock [data-speed]').forEach(b => b.classList.toggle('on', +b.dataset.speed === speed)); $('#mute').textContent = M.muted ? '🔇' : '🔊';
-  const cv = $('#cv'); if (cv) F.attach(cv, S, id => { M.play('tap'); aisle = id && own(id) ? id : null; go('aisles'); });
-  F.redraw();
 }
 function go(t) { tab = t; draw(); scrollTo(0, 0); }
 let toastT; function toast(t) { const e = $('#toast'); e.textContent = t; e.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => e.classList.remove('show'), 3200); }
-function setSpeed(v) { speed = v; F.setSpeed(v); document.querySelectorAll('#clock [data-speed]').forEach(b => b.classList.toggle('on', +b.dataset.speed === v)); }
+function setSpeed(v) { speed = v; document.querySelectorAll('#clock [data-speed]').forEach(b => b.classList.toggle('on', +b.dataset.speed === v)); }
 const dlg = $('#dlg'); let back = 0;
 function show(html, sticky) { dlg.innerHTML = html; dlg.dataset.sticky = sticky ? 1 : ''; if (!dlg.open) { back = speed; setSpeed(0); dlg.showModal(); } }
-function hide() { dlg.close(); setSpeed(back); }
+function hide() { picking = null; dlg.close(); setSpeed(back); }
 dlg.addEventListener('cancel', e => { e.preventDefault(); if (!dlg.dataset.sticky) hide(); });
 
 function askEvent() {
@@ -241,21 +256,23 @@ setInterval(() => {
   bag += dt * speed; let n = 0, seen = [];
   while (bag >= 240 && n < 6 && !S.event && !S.done) { bag -= 240; n++; seen = seen.concat(advance()); }
   if (n >= 6) bag = 0;
-  if (n) { if (tab === 'shop') { const show1 = seen.length > 5 ? seen.filter(() => Math.random() < 5 / seen.length) : seen; for (const v of show1) F.enter(v); beat += n; F.redraw(); if (speed === 1 && seen.some(v => v.spent) && Math.random() < 0.35) M.play('beep'); } head(); after(); }
+  if (n) { if (speed === 1 && seen.some(v => v.spent) && Math.random() < 0.2) M.play('beep'); head(); after(); }
 }, 40);
-function closeUp() { const d = S.day; let n = 0; while (S.day === d && !S.event && n++ < 90) E.tick(S); F.clear(); draw(); save(); after(); if (S.day !== d) M.play('day'); }
+function closeUp() { const d = S.day; let n = 0; while (S.day === d && !S.event && n++ < 90) E.tick(S); draw(); save(); after(); if (S.day !== d) M.play('day'); }
 
 /* ---------- buttons ---------- */
 const no = t => { toast(t); };
 const ACT = {
-  open: id => { if (own(id)) { aisle = id; go('aisles'); } else no('Give this aisle a bay first.'); return 1; }, back: () => { aisle = null; go('aisles'); return 1; },
-  bay: (id, d) => { if (!E.setBays(S, id, E.bays(S, id) + +d)) no('No free bay or not enough money.'); else if (+d > 0) M.play('buy'); },
+  open: id => { if (own(id)) { aisle = id; go('shop'); } else no('Open this aisle first.'); return 1; }, back: () => { aisle = null; go('shop'); return 1; },
+  bay: (id, d) => { if (!E.setBays(S, id, E.bays(S, id) + +d)) no('No spare shelf, or not enough money.'); else if (+d > 0) M.play('buy'); },
   price: (id, v) => { S.a[id].price = +v; E.wipe(S); }, cover: (id, v) => { S.a[id].cover = +v; }, coverall: v => { for (const k in S.a) S.a[k].cover = +v; }, range: (id, v) => E.setPick(S, id, +v),
-  list: id => { if (!E.toggle(S, id)) no('No room. Stop selling something else first.'); E.wipe(S); }, fix: id => { if (E.buyFix(S, id)) M.play('buy'); }, own: id => { if (E.buyOwn(S, id)) { M.play('goal'); toast(`${S.name} ${AISLE[id].name.toLowerCase()} is on the shelves.`); } },
+  picker: id => { picking = id; pickerDialog(); return 1; }, add: id => { if (E.addGood(S, id)) M.play('buy'); draw(); if (E.free(S, GOOD[id].aisle)) pickerDialog(); else { hide(); toast(`${AISLE[GOOD[id].aisle].name} is full.`); } return 1; },
+  good: id => { goodDialog(id); return 1; }, off: id => { E.dropGood(S, id); hide(); }, swap: id => { E.dropGood(S, id); picking = GOOD[id].aisle; draw(); pickerDialog(); return 1; },
+  fillone: id => { if (E.fillEmpty(S, id)) M.play('buy'); hide(); }, fillall: () => { const n = E.fillEmpty(S); M.play('buy'); toast(`${n} product${n === 1 ? '' : 's'} added.`); }, fix: id => { if (E.buyFix(S, id)) M.play('buy'); }, own: id => { if (E.buyOwn(S, id)) { M.play('goal'); toast(`${S.name} ${AISLE[id].name.toLowerCase()} is on the shelves.`); } },
   plan: () => { if (E.applyPlan(S)) { M.play('buy'); toast('The shelves are rearranged.'); } }, deal: (i, j) => { if (E.buyDeal(S, S.deals[+i], +j)) { M.play('buy'); toast('It is in your stockroom.'); } },
   prep: (t, i) => { const e = E.cal(S, S.day, 30).find(x => x.tag === t); if (e && E.doPrep(S, e, [0.5, 1, 1.6][+i])) { M.play('buy'); toast(`Ready for ${e.name}.`); } else no('That did not fit or cost too much.'); },
   hire: (k, d) => { E.hire(S, k, +d); }, help: k => { E.helper(S, k); }, up: k => { if (E.buyUp(S, k)) M.play('buy'); },
-  move: () => { if (E.move(S)) { M.play('goal'); F.clear(); tab = 'aisles'; aisle = null; toast(`Welcome to your ${E.tier(S).name.toLowerCase()}. Fill the new bays.`); scrollTo(0, 0); } },
+  move: () => { if (E.move(S)) { M.play('goal'); tab = 'shop'; aisle = null; toast(`Welcome to your ${E.tier(S).name.toLowerCase()}. Fill the new shelves.`); scrollTo(0, 0); } },
   fmt: (id, f) => { chosen[id] = f; }, branch: (id, f) => { if (E.openBranch(S, +id, f)) { M.play('goal'); toast(`${PLACES[id].name} is open.`); } }, lvl: i => { if (E.levelBranch(S, S.branches[+i])) M.play('buy'); }, depot: () => { if (E.buyDepot(S)) M.play('buy'); },
   refit: i => { const b = S.branches[+i], p = PLACES[b.id]; show(`<h2>${p.name}</h2><p>${p.about}. Which shop suits this place better?</p><div class="actions">${Object.entries(FORMATS).filter(([k]) => k !== b.f).map(([k, x]) => { const c = Math.round(E.branchCost(S, p, k) * 0.35); return btn(`refitto:${i}:${k}`, `<span>${x.icon} ${x.name}</span><span>${tl(c)}</span>`, S.cash >= c, 'ghost'); }).join('')}${btn('close', 'Leave it', true, 'ghost')}</div>`); return 1; },
   refitto: (i, f) => { if (E.refit(S, S.branches[+i], f)) M.play('buy'); hide(); }, borrow: () => { E.borrow(S, Math.round(E.loanMax(S) / 2e3) * 1e3); }, repay: () => { E.repay(S, S.loan); },
@@ -268,7 +285,7 @@ const ACT = {
 document.addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b || b.disabled) return;
   if (b.dataset.speed !== undefined) { setSpeed(+b.dataset.speed); M.play('tap'); return; }
-  if (b.dataset.tab) { if (b.dataset.tab === 'aisles') aisle = null; M.play('tap'); go(b.dataset.tab); return; }
+  if (b.dataset.tab) { aisle = null; M.play('tap'); go(b.dataset.tab); return; }
   if (b.id === 'skip') { closeUp(); return; } if (b.id === 'mute') { M.toggle(); $('#mute').textContent = M.muted ? '🔇' : '🔊'; return; }
   if (!b.dataset.act) return;
   const [a, ...r] = b.dataset.act.split(':'); if (!ACT[a](...r)) draw(); save(); after();
@@ -278,8 +295,8 @@ const press = () => { pressing = true; }, lift = () => { setTimeout(() => { pres
 $('#main').addEventListener('pointerdown', press); for (const t of ['pointerup', 'pointercancel']) document.addEventListener(t, lift);
 document.addEventListener('keydown', e => { if (e.target.tagName === 'INPUT') { if (e.key === 'Enter' && dlg.open) { const b = dlg.querySelector('.actions button'); if (b) b.click(); } return; } if (e.key === ' ' && !dlg.open && e.target.tagName !== 'BUTTON') { e.preventDefault(); setSpeed(speed ? 0 : 1); } });
 document.addEventListener('visibilitychange', () => { if (document.hidden) save(); }); window.addEventListener('pagehide', save); setInterval(save, 10000);
-draw(); if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => F.redraw());
-if (!S.named) show(`<h2>Your first shop</h2><p>Eight shelves, one till and a street full of neighbours. Make it the biggest supermarket chain in Turkey.</p><p>Orders and shelf prices run by themselves. You decide what gets space, how cheap to be, when to stock up for heatwaves and holidays, and when to move somewhere bigger.</p><label for="nm"><b>Name of the shop</b></label><input type="text" id="nm" maxlength="24" value="Super Bakkal"><div class="actions">${btn('begin', 'Open the shop')}</div>`, true);
+draw();
+if (!S.named) show(`<h2>Your first shop</h2><p>Eight shelves, one till and a street full of neighbours. Make it the biggest supermarket chain in Turkey.</p><p>Orders and shelf prices run by themselves. You fill the shelves with the products you like, set how cheap to be, stock up for heatwaves and holidays, and move somewhere bigger.</p><label for="nm"><b>Name of the shop</b></label><input type="text" id="nm" maxlength="24" value="Super Bakkal"><div class="actions">${btn('begin', 'Open the shop')}</div>`, true);
 else if (S.event) askEvent();
 window.__game = { get S() { return S; }, draw, E };
 })();
