@@ -11,9 +11,10 @@
     studio: ['silverscreen_v1'],
     music: ['goldengroove_v2'],
     farming: ['farm_v8'],
+    grandmaison: ['grandmaison_v1'],
     catch: ['pokeCatcherSave']
   };
-  var NAMES = { civilization: 'Civilization Clicker', factory: 'Factory OS', tycoon: 'Mega Tycoon', studio: 'Silver Screen Studio', music: 'Golden Groove Studio', farming: 'Farming', catch: 'PokéCatch' };
+  var NAMES = { civilization: 'Civilization Clicker', factory: 'Factory OS', tycoon: 'Mega Tycoon', studio: 'Silver Screen Studio', music: 'Golden Groove Studio', farming: 'Farming', grandmaison: 'Grand Maison', catch: 'PokéCatch' };
   var AUTH_LS = 'gitmez_auth', META_LS = 'gitmez_sync_meta', FLAG = 'gm_just_signed_in';
   var PUSH_EVERY = 15000;
 

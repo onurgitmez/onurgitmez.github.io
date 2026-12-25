@@ -1,0 +1,288 @@
+(function () {
+const E = window.Engine, D = window.Data, A = window.Art;
+const { CATS, CAT, ROLES, REGIONS, STORE, PRICES, VOLUMES, CHANNELS, CRAFTS, MARKETING, UNSOLD, STYLES, WATCHES, MOVEMENTS, BAGS, LEATHERS, FAMILIES, NOTES, SHOWS, STEPS } = D;
+const KEY = 'grandmaison_v1', $ = q => document.querySelector(q);
+let S = null, tab = 'group', hid = null, mcat = 'bags', openWhy = false, lcat = 'bags', make = null, queue = [], lastRep = null;
+const setup = { role: 'heir', cat: 'bags', name: D.HOUSES[Math.floor(Math.random() * D.HOUSES.length)], color: D.COLORS[Math.floor(Math.random() * 3)], style: 'classic' };
+try { S = E.load(JSON.parse(localStorage.getItem(KEY))); } catch (e) { S = null; }
+if (S) hid = S.houses[0].id;
+const save = () => { try { if (S) localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { /* private mode */ } };
+
+function money(n) {
+  const sign = n < 0 ? '−' : ''; n = Math.abs(n);
+  for (const [v, u] of [[1e12, 'T'], [1e9, 'B'], [1e6, 'M'], [1e3, 'K']]) if (n >= v * 0.9995) return sign + '$' + (n / v).toFixed(n / v >= 100 ? 0 : 1).replace(/\.0$/, '') + u;
+  return sign + '$' + Math.round(n);
+}
+const esc = t => String(t).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const btn = (act, label, on = true, cls = '') => `<button class="${cls}" data-act="${act}" ${on ? '' : 'disabled'}>${label}</button>`;
+const SEASON = ['Spring', 'Summer', 'Autumn', 'Winter'];
+const when = q => `${SEASON[q % 4]} ${1990 + Math.floor(q / 4)}`;
+const signed = n => `<span class="${n >= 0 ? 'good' : 'bad'}">${n >= 0 ? '+' : ''}${money(n)}</span>`;
+const tint = c => `--h:${c};--on:${A.on(c)}`;
+const cur = () => E.houseOf(S, hid) || S.houses[0];
+const pic = (p, c) => A.draw(p.cat, p.kind, c, p.leather);
+const kindName = p => ({ watches: () => WATCHES.find(w => w.id === p.kind).name, bags: () => BAGS.find(b => b.id === p.kind).name, fragrance: () => STYLE_F[p.kind], rtw: () => STYLES[p.kind] })[p.cat]();
+const STYLE_F = { fresh: 'Fresh', floral: 'Floral', warm: 'Warm', smoky: 'Smoky' };
+const left = q => { const n = Math.max(1, q - S.q); return n === 1 ? 'ready next quarter' : `ready in ${n} quarters`; };
+const quality = v => v >= 88 ? 'Extraordinary' : v >= 75 ? 'Excellent' : v >= 62 ? 'Good' : v >= 48 ? 'Fair' : 'Forgettable';
+
+/* ---------- start ---------- */
+function viewStart() {
+  const cols = [D.COLORS[2], D.COLORS[4], D.COLORS[0], D.COLORS[1], D.COLORS[3]], s = setup;
+  return `<div class="start"><a class="sub" href="../games/">← All games</a>
+    <div class="boxes">${['Aurelle', 'Kaya', 'Grand Maison', 'Orsini', 'Valcourt'].map((n, i) => `<span>${A.box(n, cols[i])}</span>`).join('')}</div>
+    <h1>Grand <i>Maison</i></h1><p class="lead" style="margin:10px 0 8px">It is 1990. You have one small house, one workshop and a long list of famous rivals. Make things people long for, and build the biggest luxury group in the world.</p>
+    <h2>Who are you?</h2><div class="roles">${Object.entries(ROLES).map(([k, r]) => `<button class="pick ${s.role === k ? 'on' : ''}" data-act="srole:${k}" aria-pressed="${s.role === k}"><b>${r.name}</b><small>${r.line}</small><span class="up">${r.perk}</span><span class="dn">${r.catch}</span></button>`).join('')}</div>
+    <h2>What do you make first?</h2><div class="roles">${CAT.map(c => `<button class="pick ${s.cat === c ? 'on' : ''}" data-act="scat:${c}" aria-pressed="${s.cat === c}"><span class="art">${A.draw(c, { watches: 'dress', bags: 'top', fragrance: 'warm', rtw: 'classic' }[c], s.color)}</span><b>${CATS[c].name}</b><small>${CATS[c].icon}</small></button>`).join('')}</div>
+    <h2>Your house</h2>${houseForm(s)}
+    <div class="acts" style="margin-top:26px">${btn('begin', 'Open the doors')}</div>
+    <p class="sub" style="margin-top:30px">A game for fun. The brand names belong to their owners, who have nothing to do with it. All figures and events are made up.</p></div>`;
+}
+const houseForm = s => `<div class="cols" style="align-items:center"><div><label class="label" for="nm">Name</label><input type="text" id="nm" maxlength="24" value="${esc(s.name)}" autocomplete="off">
+    <p class="label">Colour</p><div class="dots">${D.COLORS.map((c, i) => `<button style="background:${c}" class="${s.color === c ? 'on' : ''}" data-act="scol:${i}" aria-label="Colour ${i + 1}"></button>`).join('')}</div>
+    <p class="label">Style</p><div class="chips">${Object.entries(STYLES).map(([k, v]) => btn('sstyle:' + k, v, true, s.style === k ? 'on' : '')).join('')}</div></div><div id="boxview" style="max-width:220px;margin:0 auto;width:100%">${A.box(s.name, s.color)}</div></div>`;
+
+/* ---------- group ---------- */
+function advice() {
+  const t = [], add = (a, x) => t.length < 5 && t.push([a, x]);
+  for (const h of S.houses) {
+    const n = esc(h.name);
+    for (const l of Object.values(h.lines)) {
+      const best = E.live(l)[0], c = CATS[l.cat];
+      if (!l.project && l.cat === 'rtw' && (!best || best.score < 56)) add(`make:${h.id}:rtw`, `${n} needs a new collection`);
+      else if (!l.project && (!best || best.score < 52)) add(`make:${h.id}:${l.cat}`, `${n} could use a new ${c.one}`);
+      if (l.last && l.last.full && !l.build) add(`full:${h.id}:${l.cat}`, `The ${n} ${c.name.toLowerCase()} workshop can’t keep up`);
+    }
+    if (!h.designer) add(`people:${h.id}`, `${n} has no creative director`);
+    else if (E.stale(S, h.designer) > 6) add(`people:${h.id}`, `${esc(h.designer.name)} is running out of ideas at ${n}`);
+    if (E.desire(S, h).aim < h.D - 3) add(`why:${h.id}`, `${n} is losing its shine. See why`);
+  }
+  if (S.loan > 0 && S.cash > S.loan * 1.5) add('repay', 'You can pay back the bank');
+  return t;
+}
+function viewGroup() {
+  const r = E.ranking(S), me = r.findIndex(x => x.you), st = STEPS[S.steps], ad = advice(), ahead = r[me - 1];
+  const hist = S.hist, max = Math.max(...hist, 1);
+  const pts = hist.map((v, i) => `${(i / Math.max(1, hist.length - 1) * 300).toFixed(1)},${(70 - v / max * 66).toFixed(1)}`).join(' ');
+  return `<div class="cols"><div>
+    <h2>Your houses</h2><div class="shelf">${S.houses.map(h => `<button class="gift" data-act="house:${h.id}"><span class="art">${A.box(h.name, h.color)}</span><b>${esc(h.name)}</b><small>Desirability ${Math.round(h.D)}${h.last ? ' · ' + (h.last.profit >= 0 ? 'earned ' : 'lost ') + money(Math.abs(h.last.profit)) : ''}</small></button>`).join('')}
+      ${S.houses.length < 12 ? `<button class="gift add" data-act="found"><span class="art">+</span><b>Found a house</b><small>${money(E.foundCost(S))}</small></button>` : ''}</div>
+    ${ad.length ? `<h2>On your desk</h2><ul class="todo">${ad.map(([a, x]) => `<li>${btn(a, x)}</li>`).join('')}</ul>` : ''}
+    ${S.news.length ? `<h2>In the papers</h2>${S.news.slice(0, 5).map(n => `<p style="margin:6px 0"><small>${when(n.q)}</small><br>${esc(n.t)}</p>`).join('')}` : ''}
+  </div><div>
+    <div class="panel"><small>Your group is worth</small><div class="big">${money(S.value)}</div><p class="sub" style="margin-top:6px">Number ${me + 1} in the world${ahead ? `, behind ${esc(ahead.name)} at ${money(ahead.value)}` : ''}</p>
+      ${hist.length > 3 ? `<div class="spark"><svg viewBox="0 0 300 72" preserveAspectRatio="none" role="img" aria-label="Value of your group over time"><polyline points="${pts}" fill="none" stroke="#161b18" stroke-width="1.8" vector-effect="non-scaling-stroke"/></svg></div>` : ''}</div>
+    ${st ? `<div class="panel"><small>Next step</small><h3>${st.name}</h3><p>${st.text}</p></div>` : ''}
+    <div class="panel"><h3>The world</h3><p style="margin-top:6px">${{ normal: 'Business as usual.', boom: 'A boom. Everybody is spending.', slump: 'A slump. Luxury waits, watches most of all.' }[S.econ.phase]}<br>Fashion wants <b>${STYLES[S.mood].toLowerCase()}</b>.<br>Noses want <b>${FAMILIES[S.family]}</b>.<br>The bag of the year is a <b>${BAGS.find(b => b.id === S.bagMood).name.toLowerCase()}</b>.</p></div>
+    <div class="panel"><h3>Money</h3><table><tr><td>Cash</td><td>${money(S.cash)}</td></tr><tr><td>Bank loan<br><small>${(E.rate(S) * 100).toFixed(1)}% a quarter</small></td><td>${money(S.loan)}</td></tr><tr><td>You own</td><td>${S.stake}%</td></tr></table>
+      <div class="acts">${btn('borrow', 'Borrow ' + money(E.credit(S) / 2), E.credit(S) > 1e5, 'ghost')}${S.loan > 0 ? btn('repay', 'Repay ' + money(Math.min(S.loan, S.cash)), S.cash > 0, 'ghost') : ''}${btn('shares', `Sell 10% for ${money(E.sharePrice(S) * 0.92)}`, S.stake > 20, 'ghost')}${S.stake < 100 ? btn('buyback', `Buy back 10% for ${money(E.sharePrice(S) * 1.15)}`, S.cash >= E.sharePrice(S) * 1.15, 'ghost') : ''}</div>
+      <p class="sub" style="margin-top:9px">Below 50%, rivals can try to take your group from you.</p></div>
+  </div></div>`;
+}
+
+/* ---------- house ---------- */
+const meter = (n, v, aim) => `<div class="meter"><b>${Math.round(v)}</b><span>${n}</span><div class="track"><i style="width:${v}%"></i>${aim != null ? `<u style="left:${aim}%"></u>` : ''}</div></div>`;
+const seg = (act, list, on) => `<div class="seg">${list.map((x, i) => `<button class="${on === i ? 'on' : ''}" aria-pressed="${on === i}" data-act="${act}:${i}">${x.name}</button>`).join('')}</div>`;
+function viewHouse() {
+  const h = cur(); hid = h.id;
+  const d = E.desire(S, h), go = d.aim - h.D;
+  return `<div style="${tint(h.color)}">${S.houses.length > 1 ? `<div class="shelf mini">${S.houses.map(x => `<button class="gift ${x === h ? 'on' : ''}" data-act="house:${x.id}" aria-label="${esc(x.name)}"><span class="art">${A.box(x.name, x.color)}</span></button>`).join('')}</div>` : ''}
+    <section class="head"><div class="box">${A.box(h.name, h.color)}</div><div><h1>${esc(h.name)}</h1><p class="sub">${STYLES[h.style]} · worth ${money(E.houseValue(S, h))}${h.last ? ` · last quarter ${money(h.last.rev)} sales, ${h.last.profit >= 0 ? money(h.last.profit) + ' profit' : money(-h.last.profit) + ' loss'}` : ''}</p></div>
+      <div class="meters" style="grid-column:1/-1">${meter('Desirability', h.D, d.aim)}${meter('Fame', h.A)}${meter('Heritage', h.H)}</div></section>
+    <details class="panel" id="why" ${openWhy ? 'open' : ''}><summary><b>Desirability is ${go > 1.5 ? `<span class="good">rising towards ${Math.round(d.aim)}</span>` : go < -1.5 ? `<span class="bad">falling towards ${Math.round(d.aim)}</span>` : 'steady'}</b>. See why</summary>
+      <div class="why">${d.parts.map(([n, v]) => `<div><span>${n}</span><span class="b"><i class="${v < 0 ? 'neg' : ''}" style="left:${v < 0 ? 40 + v * 2 : 40}%;width:${Math.abs(v) * 2}%"></i></span><em>${v > 0 ? '+' : ''}${Math.round(v)}</em></div>`).join('')}</div></details>
+    <h2>What the house makes</h2>${lineTabs(h)}${lineCard(h, h.lines[lcat] ? lcat : Object.keys(h.lines)[0])}
+    ${CAT.some(c => !h.lines[c]) ? `<div class="acts">${CAT.filter(c => !h.lines[c]).map(c => btn(`extend:${c}`, `Start ${CATS[c].name.toLowerCase()} (${money(E.lineCost(S, h, c))})`, S.cash >= E.lineCost(S, h, c), 'ghost')).join('')}</div>` : ''}
+    <div class="cols" style="margin-top:32px"><div id="people"><h2>Creative director</h2>${people(h)}</div>
+      <div><h2>Advertising</h2><div class="panel">${seg('mk', MARKETING, h.mk)}<p class="sub">${MARKETING[h.mk].share ? `${Math.round(MARKETING[h.mk].share * 100)}% of sales plus ${money(MARKETING[h.mk].min * E.infl(S))} a quarter. Builds fame.` : 'Fame slowly fades.'}</p>
+      ${h.lines.rtw ? `<div class="ctl"><label>Clothes left at the end of the season</label>${seg('unsold', [{ name: 'Archive' }, { name: 'Private sale' }, { name: 'Outlet' }], h.unsold)}<p class="sub">${['You lose the money, not the image.', 'Friends of the house get 30% back into your till.', 'Half the money back, and everyone sees it.'][h.unsold]}</p></div>` : ''}
+      ${h.licence ? `<p style="margin-top:12px">Licence: ${money(h.licence.cash)} a quarter for ${h.licence.left} more.</p>` : ''}</div></div></div>
+    <h2>Boutiques</h2><p class="sub" style="margin:-6px 0 12px">Running costs ${money(E.storeUpkeep(S, h))} a quarter.</p><div class="regions">${Object.entries(REGIONS).map(([r, R]) => {
+      const l = h.stores[r], c = E.storeCost(S, h, r), w = h.works[r];
+      return `<div class="panel"><b>${R.name}</b><div class="pips">${[0, 1, 2, 3, 4].map(i => `<i class="${i < l ? 'on' : i === l && w ? 'wip' : ''}"></i>`).join('')}</div><small>${STORE.names[l]}${l >= 5 ? '. Any more would be too much.' : ''}</small>${w ? `<small>${STORE.names[l + 1]}: ${left(w)}</small>` : c ? btn('store:' + r, `${STORE.names[l + 1]}<br>${money(c)}`, S.cash >= c, 'ghost') : ''}</div>`;
+    }).join('')}</div>
+    ${S.houses.length > 1 ? `<p style="margin-top:30px">${btn('sellhouse', `Sell this house for ${money(E.houseValue(S, h))}`, true, 'link')}</p>` : ''}</div>`;
+}
+const needs = l => { const b = E.live(l)[0]; return !l.project && (!b || b.score < 54) || (l.last && l.last.full && !l.build); };
+function lineTabs(h) {
+  const k = CAT.filter(c => h.lines[c]), on = h.lines[lcat] ? lcat : Object.keys(h.lines)[0];
+  return k.length < 2 ? '' : `<div class="chips" style="margin-bottom:12px">${k.map(c => btn('line:' + c, CATS[c].name + (needs(h.lines[c]) ? '<i class="dot" title="Needs you"></i>' : ''), true, c === on ? 'on' : '')).join('')}</div>`;
+}
+function lineCard(h, c) {
+  const l = h.lines[c], p = E.plan(S, h, c), best = E.live(l)[0], frag = c === 'fragrance', C = CATS[c], list = frag ? CHANNELS : VOLUMES;
+  const cap = E.capCost(S, l), warn = PRICES[l.price].need > h.D + 6 ? `At desirability ${Math.round(h.D)}, few people accept this price.` : '';
+  return `<section class="line"><div class="top"><div class="pic">${best ? pic(best, h.color) + `<b>${esc(best.name)}</b><small>${best.icon ? 'Icon' : quality(best.score)}</small>` : ''}</div>
+    <div class="body"><div class="row"><h3>${C.name}</h3>${l.wait >= 1 ? `<small>${Math.round(l.wait)}-month waiting list</small>` : ''}</div>
+      <div class="ctl"><label>${frag ? 'Where it is sold' : 'How many you make'}</label>${seg(`set:${c}:vol`, list, l.vol)}<p class="sub">${frag ? CHANNELS[l.vol].note + (CHANNELS[l.vol].cut ? `, who keep ${Math.round(CHANNELS[l.vol].cut * 100)}%` : '') : VOLUMES[l.vol].note}</p></div>
+      <div class="ctl"><label>Price</label>${seg(`set:${c}:price`, PRICES, l.price)}${warn ? `<p class="sub bad">${warn}</p>` : ''}</div>
+      <div class="ctl"><label>Craft</label>${seg(`set:${c}:aim`, CRAFTS, l.aim)}<p class="sub">Now ${Math.round(l.craft)} of 100${c === 'watches' ? ` · ${MOVEMENTS[l.move].name.toLowerCase()}` : ''}</p></div>
+      <div class="fore"><div><small>People want</small><b>${money(p.want)}</b></div><div><small>You make</small><b>${money(p.make)}</b></div><div><small>Sales</small><b>${money(p.rev)}</b></div><div><small>After making it</small><b>${money(p.rev - p.cost)}</b></div></div>
+      ${p.full ? `<p class="sub bad" style="margin-top:8px">The workshop is full. It can make ${money(l.cap)} a quarter.</p>` : ''}
+      <div class="acts">${l.project ? `<span class="sub" style="align-self:center">${l.project.type === 'move' ? MOVEMENTS[l.move + 1].name : esc(l.project.o.name)}: ${left(l.project.done)}</span>` : btn(`make:${h.id}:${c}`, c === 'rtw' ? 'Prepare a show' : `Create a ${C.one}`)}${l.build ? `<span class="sub" style="align-self:center">Bigger workshop: ${left(l.build.done)}</span>` : btn(`expand:${c}`, `Bigger workshop (${money(cap)})`, S.cash >= cap, 'ghost')}</div>
+    </div></div>
+    ${c !== 'rtw' && l.products.length ? `<div class="goods">${E.live(l).map(x => `<div class="good1">${pic(x, h.color)}<b>${esc(x.name)}</b><br><small>${x.icon ? '★ Icon' : x.score < 48 && S.q - x.born > 8 ? 'Out of fashion' : quality(x.score) + ' ' + Math.round(x.score)}</small>${!x.icon && x.pts > 0.5 && x.score >= 58 && x === best ? `<div class="track" title="On the way to becoming an icon"><i style="width:${Math.min(100, x.pts / E.ICON_AT * 100)}%"></i></div><small>becoming an icon</small>` : ''}</div>`).join('')}</div>` : ''}</section>`;
+}
+function people(h) {
+  const d = h.designer, t = E.stale(S, d || { self: true, since: 0 });
+  return `<div class="panel">${d ? `<div class="row"><h3>${esc(d.name)}</h3><small>${STYLES[d.style]}</small></div><p>Talent ${d.talent}${t > 1 ? `, <span class="bad">${Math.round(t)} lost to routine</span>` : ''}${d.self ? '' : ` · ${money(E.designerFee(S, h, d))} a quarter`}</p>${d.self ? '' : `<div class="acts">${btn('fire', 'Part ways', true, 'ghost')}</div>`}` : '<p>The studio team is designing by itself, and it shows. A creative director makes every new creation better.</p>'}</div>
+    <p class="label" style="margin-bottom:4px">Looking for a house</p><table>${S.designers.map(x => `<tr><td><b>${esc(x.name)}</b><br><small>Talent ${x.talent} · ${STYLES[x.style]}${x.style === h.style ? ', like the house' : ''}${x.style === S.mood ? ', in fashion' : ''}</small></td><td>${btn('hire:' + x.id, `Hire<br><small style="color:inherit">${money(E.designerFee(S, h, x) * 2)}</small>`, S.cash >= E.designerFee(S, h, x) * 2, 'ghost')}</td></tr>`).join('')}</table>
+    <p class="sub">You pay two quarters to sign them. Then about ${S.designers.length ? money(Math.min(...S.designers.map(x => E.designerFee(S, h, x)))) + ' to ' + money(Math.max(...S.designers.map(x => E.designerFee(S, h, x)))) : ''} a quarter.</p>`;
+}
+
+/* ---------- creating ---------- */
+function openMake(id, cat) {
+  hid = id; lcat = cat; const h = cur(), l = h.lines[cat]; if (!l || l.project) return;
+  make = { cat, kind: cat === 'watches' ? 'dress' : S.bagMood, leather: 'calf', notes: ['Bergamot', 'Rose', 'Sandalwood'], theme: S.themes[0][0], scale: 0, name: '' };
+  drawMake();
+}
+function drawMake() {
+  const h = cur(), l = h.lines[make.cat], c = make.cat, cost = E.launchCost(S, h, c, make), ok = E.canLaunch(S, h, c, make);
+  const kind = c === 'fragrance' ? E.family(make.notes[2]) : c === 'rtw' ? S.themes.find(t => t[0] === make.theme)[1] : make.kind;
+  let body = '', time = 2;
+  if (c === 'watches') { time = WATCHES.find(w => w.id === make.kind).time; body = `<p class="label">The watch</p><div class="chips">${WATCHES.map(w => btn('mk1:kind:' + w.id, w.name, l.move >= w.need, make.kind === w.id ? 'on' : '')).join('')}</div>${WATCHES.some(w => w.need > l.move) ? `<p class="sub">Your ${MOVEMENTS[l.move].name.toLowerCase()} can’t do everything yet.</p>` : ''}${l.move < 3 ? `<div class="acts">${btn('move', `Develop instead: ${MOVEMENTS[l.move + 1].name.toLowerCase()} (${money(E.moveCost(S, h))}, ${MOVEMENTS[l.move + 1].time} quarters)`, S.cash >= E.moveCost(S, h), 'ghost')}</div>` : ''}`; }
+  if (c === 'bags') body = `<p class="label">The shape</p><div class="chips">${BAGS.map(b => btn('mk1:kind:' + b.id, b.name, true, make.kind === b.id ? 'on' : '')).join('')}</div><p class="sub">${make.kind === S.bagMood ? 'The shape of the year.' : BAGS.find(b => b.id === make.kind).icon > 1.2 ? 'Classic shapes like this one become icons fastest.' : 'Not the shape of the year.'}</p><p class="label">The leather</p><div class="chips">${LEATHERS.map(x => btn('mk1:leather:' + x.id, x.name, h.D >= x.need, make.leather === x.id ? 'on' : '')).join('')}</div>${h.D < 50 ? '<p class="sub">The best exotic tanneries only work with houses above 50 desirability.</p>' : ''}`;
+  if (c === 'fragrance') { const v = E.scent(S, make.notes); body = `<p>People want <b>${FAMILIES[S.family]}</b> this year.</p>${['top', 'heart', 'base'].map((k, i) => `<p class="label">${['First impression', 'The heart', 'What stays on the skin'][i]}</p><div class="chips">${NOTES[k].map(n => btn(`mk2:${i}:${n[0]}`, n[0], true, make.notes[i] === n[0] ? 'on' : '')).join('')}</div>`).join('')}<p style="margin-top:12px">On the paper strip: <b class="${v >= 7 ? 'good' : v < 0 ? 'bad' : ''}">${v >= 14 ? 'they sing together' : v >= 7 ? 'pleasant and balanced' : v >= 0 ? 'a little flat' : 'they fight each other'}</b></p>`; }
+  if (c === 'rtw') { time = E.quarter(S) % 2 === 0 ? 1 : 2; body = `<p>Fashion wants <b>${STYLES[S.mood].toLowerCase()}</b> right now. ${esc(h.name)} is ${STYLES[h.style].toLowerCase()} at heart.</p><p class="label">The theme</p><div class="chips">${S.themes.map(t => btn('mk1:theme:' + t[0], `${t[0]} <small style="color:inherit;opacity:.75">${STYLES[t[1]].toLowerCase()}</small>`, true, make.theme === t[0] ? 'on' : '')).join('')}</div><p class="label">The show</p>${seg('mk3', SHOWS, make.scale)}<p class="sub">${SHOWS[make.scale].note}</p>`; }
+  show(`<div style="${tint(h.color)}"><div class="wash"><div class="art">${A.draw(c, kind, h.color, make.leather)}</div></div><h2>${c === 'rtw' ? 'A new show' : `A new ${CATS[c].one}`}</h2>${body}
+    ${c === 'rtw' ? '' : `<label class="label" for="pn" style="display:block">Its name</label><input type="text" id="pn" maxlength="24" placeholder="Leave empty and we’ll find one" value="${esc(make.name)}" autocomplete="off">`}
+    <div class="acts" style="margin-top:20px">${btn('domake', `${c === 'rtw' ? 'Send out the invitations' : 'Create it'} (${money(cost)}, ${time} ${time === 1 ? 'quarter' : 'quarters'})`, ok && S.cash >= cost)}${btn('close', 'Not now', true, 'ghost')}</div></div>`);
+}
+
+/* ---------- rivals ---------- */
+function viewRivals() {
+  const m = E.allMass(S), n = CAT.indexOf(mcat), total = E.market(S, mcat);
+  const rows = [...S.brands.filter(b => b.owner !== 'you' && E.B[b.i][5][n]).map(b => ({ name: E.nameOf(b), v: total * E.brandPull(b, n) / m[mcat] })), ...S.houses.filter(h => h.lines[mcat]).map(h => ({ name: h.name, v: h.lines[mcat].last ? h.lines[mcat].last.rev : 0, you: true, c: h.color }))].sort((a, b) => b.v - a.v);
+  const top = rows.slice(0, 8), mine = rows.filter(r => r.you && !top.includes(r)), max = Math.max(top[0].v, 1);
+  const rk = E.ranking(S), me = rk.findIndex(x => x.you);
+  const buys = S.brands.filter(b => b.owner !== 'you').map(b => ({ b, a: E.askPrice(S, b, m) })).sort((x, y) => (y.a.open - x.a.open) || (x.a.price - y.a.price));
+  const row = (r, i) => `<tr class="${r.you ? 'you' : ''}" ${r.c ? `style="${tint(r.c)}"` : ''}><td style="width:34px">${i + 1}</td><td>${esc(r.name)}<div class="share" style="width:${Math.max(0.5, r.v / max * 100)}%"></div></td><td>${money(r.v)}</td></tr>`;
+  return `<div class="cols"><div><h2>Who sells the most</h2><div class="chips">${CAT.map(c => btn('mcat:' + c, CATS[c].name, true, c === mcat ? 'on' : '')).join('')}</div><table>${top.map(row).join('')}${mine.map(r => row(r, rows.indexOf(r))).join('')}</table>
+    <h2>Houses you could buy</h2><p class="sub" style="margin:-6px 0 8px">Independents sell for a fair premium. Groups ask double. The proudest families wait until you are somebody.</p>
+    <table>${buys.slice(0, 14).map(({ b, a }) => `<tr><td><b>${E.nameOf(b)}</b><br><small>${b.owner ? 'Owned by ' + b.owner : a.proud ? 'A proud family' : 'Independent'} · desirability ${Math.round(b.D)} · ${CAT.filter((c, i) => E.B[b.i][5][i] >= 0.3).map(c => CATS[c].name.toLowerCase()).join(', ')}</small></td><td>${a.open ? btn('buy:' + b.i, money(a.price), S.cash >= a.price && S.houses.length < 12, 'ghost') : `<small>${money(a.price)}<br>won’t talk to you yet</small>`}</td></tr>`).join('')}</table></div>
+  <div><h2>The biggest groups</h2><table>${rk.slice(0, 12).map((r, i) => `<tr class="${r.you ? 'you' : ''}"><td style="width:34px">${i + 1}</td><td>${esc(r.name)}</td><td>${money(r.value)}</td></tr>`).join('')}${me >= 12 ? `<tr class="you"><td>${me + 1}</td><td>${esc(rk[me].name)}</td><td>${money(rk[me].value)}</td></tr>` : ''}</table><p class="sub" style="margin-top:10px">Real names, invented numbers.</p></div></div>`;
+}
+/* ---------- records ---------- */
+function viewRecords() {
+  return `<div class="cols"><div><h2>The road to the top</h2><ol class="steps">${STEPS.map((t, i) => `<li class="${i < S.steps ? 'done' : ''}"><span><b>${t.name}</b><br><small>${t.text}</small></span></li>`).join('')}</ol></div>
+    <div><h2>You</h2><div class="panel"><h3>${ROLES[S.role].name}</h3><p class="sub">${ROLES[S.role].perk}. ${ROLES[S.role].catch}.</p><table style="margin-top:8px"><tr><td>Quarters played</td><td>${S.q}</td></tr><tr><td>Highest value</td><td>${money(Math.max(S.best, S.value))}</td></tr><tr><td>Icons created</td><td>${S.icons}</td></tr><tr><td>Shows</td><td>${S.shows}</td></tr>${S.first != null ? `<tr><td>Became number one</td><td>${when(S.first)}</td></tr>` : ''}</table></div>
+    <div class="acts">${btn('help', 'How to play', true, 'ghost')}${btn('reset', 'New game', true, 'ghost')}</div></div></div>
+    <h2>Achievements, ${S.achieved.length} of ${E.ACHIEVEMENTS.length}</h2><div class="medals">${E.ACHIEVEMENTS.map(a => `<div class="${S.achieved.includes(a[0]) ? '' : 'off'}"><b>${a[1]}</b><br><small>${a[2]}</small></div>`).join('')}</div>`;
+}
+
+/* ---------- drawing: patch in place, so scroll and focus survive ---------- */
+function morph(a, b) {
+  if (a.nodeType !== b.nodeType || a.nodeName !== b.nodeName) return a.replaceWith(b);
+  if (a.nodeType === 3) { if (a.data !== b.data) a.data = b.data; return; }
+  if (a.nodeName === 'svg') { if (a.outerHTML !== b.outerHTML) a.replaceWith(b); return; }
+  for (const n of [...a.attributes]) if (!b.hasAttribute(n.name)) a.removeAttribute(n.name);
+  for (const n of [...b.attributes]) if (a.getAttribute(n.name) !== n.value) a.setAttribute(n.name, n.value);
+  const x = [...a.childNodes], y = [...b.childNodes];
+  y.forEach((c, i) => x[i] ? morph(x[i], c) : a.appendChild(c));
+  x.slice(y.length).forEach(c => c.remove());
+}
+function draw() {
+  const next = $('#app').cloneNode(false);
+  if (!S) next.innerHTML = viewStart();
+  else next.innerHTML = `<header><div class="wrap"><a class="back" href="../games/" aria-label="Back to all games">←</a><div class="when"><b>${when(S.q)}</b><small>${S.houses.length > 1 ? `${S.houses.length} houses` : esc(S.houses[0].name)}</small></div>
+      <div class="fig"><b>${money(S.cash)}</b><small>cash${lastRep ? ' ' + signed(lastRep.profit) : ''}</small></div><div class="fig"><b>${money(S.value)}</b><small>worth</small></div></div>
+      <div id="bar"><div class="wrap"><nav>${[['group', 'Group'], ['house', S.houses.length > 1 ? 'Houses' : 'House'], ['rivals', 'Rivals'], ['records', 'Records']].map(([k, n]) => `<button class="${tab === k ? 'on' : ''}" data-act="tab:${k}">${n}</button>`).join('')}</nav><button id="end" data-act="end">End ${SEASON[E.quarter(S)].toLowerCase()} ${E.year(S)}</button></div></div></header><main>${{ group: viewGroup, house: viewHouse, rivals: viewRivals, records: viewRecords }[tab]()}</main>`;
+  morph($('#app'), next);
+}
+
+/* ---------- dialogs ---------- */
+const dlg = $('#dlg');
+function show(html) { const y = dlg.scrollTop, was = dlg.open; dlg.innerHTML = html; if (!was) { dlg.showModal(); dlg.scrollTop = 0; } else dlg.scrollTop = y; }
+const toasts = []; let toastT = 0;
+function toast(t) { if (toasts.length < 6) toasts.push(t); if (!toastT) nextToast(); }
+function nextToast() { const t = toasts.shift(), el = $('#toast'); el.classList.toggle('show', !!t); if (!t) { toastT = 0; return; } el.textContent = t; toastT = setTimeout(nextToast, toasts.length ? 1800 : 2800); }
+const onward = (label = 'Go on') => `<div class="acts" style="margin-top:20px">${btn('close', label)}</div>`;
+function note(n) {
+  const h = E.houseOf(S, n.hid), t = h ? tint(h.color) : '';
+  if (n.type === 'launch') return `<div style="${t}"><div class="wash"><div class="art">${pic(n.p, h ? h.color : '#161b18')}</div></div><small>${esc(n.house)} presents</small><h2>${esc(n.p.name)}</h2><p><span class="big">${n.p.score}</span> <b>${quality(n.p.score)}</b></p><p>${n.why}</p>${n.cat === 'rtw' ? '' : `<p class="sub">${n.p.score >= 58 ? 'Good enough to become an icon one day, if you keep it hard to get.' : ''}</p>`}${onward()}</div>`;
+  if (n.type === 'icon') return `<div style="${t}"><div class="wash"><div class="art">${pic(n.p, h ? h.color : '#161b18')}</div></div><h2>${esc(n.p.name)} is an icon</h2><p>Nobody calls it a ${kindName(n.p).toLowerCase()} any more. They just say its name. It will never go out of fashion, and ${esc(n.house)} is more desirable for as long as you own it.</p>${onward('Wonderful')}</div>`;
+  if (n.type === 'step') { const s = STEPS[n.i], x = STEPS[n.i + 1]; return `<h2>${s.name}</h2>${n.i === STEPS.length - 1 ? `<p>It is ${when(S.q)}. Nobody in the world of luxury is bigger than you. From one small workshop to the top, in ${S.q} quarters.</p><p>You can keep playing for as long as you like, or start again as someone else.</p>` : `<p>You did it: ${s.text.charAt(0).toLowerCase() + s.text.slice(1)}.</p><p><b>Next: ${x.name}.</b> ${x.text}.</p>`}${onward()}`; }
+  if (n.type === 'rescue') return `<h2>Out of money</h2><p>You couldn’t pay your people, and the bank said no. An investor stepped in and took 10% of your group. You now own ${S.stake}%.</p><p class="sub">Cheaper advertising, fewer shops or a cheaper designer would help. If you fall to 10%, it is over.</p>${onward('I understand')}`;
+  return '';
+}
+function questionBox() {
+  const q = E.question(S, S.pending[0]); if (!q) { S.pending.shift(); return next(); }
+  const h = E.houseOf(S, S.pending[0].hid), opt = (k, o) => `<button data-act="answer:${k}" class="${k === 'b' ? 'ghost' : ''}" ${o[1] > S.cash ? 'disabled' : ''}><span>${o[0]}<small>${o[2] || ''}</small></span><span>${o[1] ? money(o[1]) : o[3] ? '+' + money(o[3]) : ''}</span></button>`;
+  show(`${h ? `<div style="width:74px;margin-bottom:12px">${A.box(h.name, h.color)}</div>` : ''}<h2>${q.title}</h2><p>${esc(q.text).replace('{price}', money(q.price || 0))}</p><div class="choices">${opt('a', q.a)}${opt('b', q.b)}</div>`);
+}
+function next() {
+  if (dlg.open || !S) return;
+  if (S.over) return show(`<h2>The group is no longer yours</h2><p>Other people own the rest of the shares, and they have asked you to leave. It was worth ${money(S.over.value)} in ${when(S.over.q)}.</p><p>The names on the doors stay. You could start again, perhaps as someone else.</p><div class="acts">${btn('fresh', 'Start again')}</div>`);
+  while (queue.length) { const html = note(queue.shift()); if (html) return show(html); }
+  if (S.pending.length) questionBox();
+}
+const HELP = `<h2>How to play</h2><p><b>Each turn is one season.</b> Look at your house, change what you want, then end the season.</p><p><b>Desirability is everything.</b> It decides how many people want you and what they will pay. Craft, good creations, heritage and scarcity raise it. Selling everywhere, discounts and licences bring money now and lower it for years.</p><p><b>Make a little less than people want.</b> A waiting list makes them want it more, and good pieces that are hard to get become icons.</p><p><b>Then grow.</b> Create new pieces, find a good creative director, open boutiques, start new categories, found more houses, and one day buy the famous ones.</p>${onward('Let’s begin')}`;
+
+function endTurn() {
+  const r = E.endQuarter(S); if (!r) return next();
+  lastRep = r;
+  const order = { rescue: 0, launch: 1, icon: 2, step: 3 };
+  queue.push(...r.notes.filter(n => n.type in order).sort((a, b) => order[a.type] - order[b.type]));
+  r.notes.forEach(n => {
+    if (n.type === 'text') toast(n.text);
+    if (n.type === 'move') toast(`${n.house} has a new movement: ${MOVEMENTS[n.level].name.toLowerCase()}`);
+    if (n.type === 'built') toast(`${n.house}: the bigger ${CATS[n.cat].name.toLowerCase()} workshop is open`);
+    if (n.type === 'shop') toast(`${n.house} in ${REGIONS[n.region].name}: ${STORE.names[n.level].toLowerCase()}`);
+  });
+}
+function act(str) {
+  const [a, x, ...rest] = str.split(':'), y = rest.join(':'), id = +x;
+  if (a.startsWith('s') && a !== 'set' && a !== 'store' && a !== 'shares' && a !== 'sellhouse' && a !== 'sellyes') {
+    const f = $('#nm'); if (f) setup.name = f.value;
+    if (a === 'srole') setup.role = x; else if (a === 'scat') setup.cat = x; else if (a === 'scol') setup.color = D.COLORS[id]; else if (a === 'sstyle') setup.style = x;
+    if (dlg.open) return foundBox(); return draw();
+  }
+  if (a === 'begin') { S = E.newGame({ ...setup, name: ($('#nm').value.trim() || 'Maison').slice(0, 24) }); hid = S.houses[0].id; mcat = setup.cat; tab = 'house'; lastRep = null; queue = []; scrollTo(0, 0); show(HELP); }
+  else if (a === 'fresh') { S = null; queue = []; lastRep = null; try { localStorage.removeItem(KEY); } catch (e) { /* private mode */ } dlg.close(); scrollTo(0, 0); return draw(); }
+  if (!S) return draw();
+  const h = cur();
+  if (a === 'tab') { tab = x; scrollTo(0, 0); }
+  else if (a === 'house' || a === 'why' || a === 'people') { hid = id; tab = 'house'; openWhy = a === 'why'; draw(); scrollTo(0, a === 'people' ? $('#people').getBoundingClientRect().top + scrollY - 130 : 0); }
+  else if (a === 'full') { hid = id; lcat = y; tab = 'house'; scrollTo(0, 0); }
+  else if (a === 'end') endTurn();
+  else if (a === 'set') { const [k, v] = y.split(':'); E.setLine(S, h.id, x, k, +v); }
+  else if (a === 'mk' || a === 'unsold') E.set(S, h.id, a, id);
+  else if (a === 'make') return openMake(id, y);
+  else if (a === 'mk1' || a === 'mk2' || a === 'mk3') { const f = $('#pn'); if (f) make.name = f.value; if (a === 'mk1') make[x] = y; else if (a === 'mk2') make.notes[id] = y; else make.scale = id; return drawMake(); }
+  else if (a === 'domake') { const f = $('#pn'); make.name = f ? f.value : ''; if (E.launch(S, h.id, make.cat, make)) { dlg.close(); toast(make.cat === 'rtw' ? 'The invitations are out' : 'The workshop has started'); } }
+  else if (a === 'move') { if (E.develop(S, h.id)) dlg.close(); }
+  else if (a === 'expand') E.expand(S, h.id, x);
+  else if (a === 'extend') { if (E.extend(S, h.id, x)) lcat = x, toast(`${h.name} now makes ${CATS[x].name.toLowerCase()}`); }
+  else if (a === 'store') E.openStore(S, h.id, x);
+  else if (a === 'hire') { const d = S.designers.find(q => q.id === id); if (E.hire(S, h.id, id)) toast(`${d.name} joins ${h.name}`); }
+  else if (a === 'fire') E.fire(S, h.id);
+  else if (a === 'borrow') E.borrow(S, E.credit(S) / 2);
+  else if (a === 'repay') E.repay(S, S.loan);
+  else if (a === 'shares') show(`<h2>Sell 10% of your group?</h2><p>You get ${money(E.sharePrice(S) * 0.92)} now and keep ${S.stake - 10}%. Buying it back later costs more, the more you grow.</p><div class="acts">${btn('sharesyes', 'Sell 10%')}${btn('close', 'Keep it', true, 'ghost')}</div>`);
+  else if (a === 'sharesyes') { E.sellShares(S); dlg.close(); }
+  else if (a === 'buyback') E.buyShares(S);
+  else if (a === 'found') { setup.name = D.HOUSES.find(n => !S.houses.some(q => q.name === n)) || 'Maison'; setup.color = D.COLORS.find(c => !S.houses.some(q => q.color === c)) || D.COLORS[0]; foundBox(); }
+  else if (a === 'foundyes') { const n = E.found(S, { ...setup, name: ($('#nm').value.trim() || 'Maison').slice(0, 24) }); if (n) { hid = n.id; tab = 'house'; dlg.close(); scrollTo(0, 0); } }
+  else if (a === 'mcat') mcat = x;
+  else if (a === 'line') lcat = x;
+  else if (a === 'buy') { const b = S.brands[id], p = E.askPrice(S, b); show(`<h2>Buy ${E.nameOf(b)}?</h2><p>It costs ${money(p.price)}. The house, its workshops, boutiques and people become yours, and you decide what happens next.</p><div class="acts">${btn('buyyes:' + id, `Buy for ${money(p.price)}`, S.cash >= p.price)}${btn('close', 'Not now', true, 'ghost')}</div>`); }
+  else if (a === 'buyyes') { const n = E.acquire(S, id); if (n) { hid = n.id; tab = 'house'; dlg.close(); scrollTo(0, 0); toast(`${n.name} is yours`); } }
+  else if (a === 'sellhouse') show(`<h2>Sell ${esc(h.name)}?</h2><p>You get ${money(E.houseValue(S, h))}, and the house is gone from your group.</p><div class="acts">${btn('sellyes', 'Sell it')}${btn('close', 'Keep it', true, 'ghost')}</div>`);
+  else if (a === 'sellyes') { E.sellHouse(S, h.id); hid = S.houses[0].id; dlg.close(); }
+  else if (a === 'answer') { if (E.answer(S, x)) dlg.close(); }
+  else if (a === 'close') dlg.close();
+  else if (a === 'help') show(HELP);
+  else if (a === 'reset') show(`<h2>Start a new game?</h2><p>This closes your group for good. You can pick another role.</p><div class="acts">${btn('fresh', 'New game')}${btn('close', 'Keep playing', true, 'ghost')}</div>`);
+  if (!E.houseOf(S, hid)) hid = S.houses[0].id;
+  S.value = E.groupValue(S);
+  E.checkAchievements(S).forEach(g => toast(`${g[1]}: ${g[2]}`));
+  save(); draw(); next();
+}
+function foundBox() { show(`<h2>Found a new house</h2><p class="label">What does it make?</p><div class="chips">${CAT.map(c => btn('scat:' + c, CATS[c].name, true, setup.cat === c ? 'on' : '')).join('')}</div>${houseForm(setup)}<div class="acts" style="margin-top:20px">${btn('foundyes', `Found it (${money(E.foundCost(S))})`, S.cash >= E.foundCost(S))}${btn('close', 'Not now', true, 'ghost')}</div>`); }
+
+document.addEventListener('click', e => { const t = e.target.closest('[data-act]'); if (t && !t.disabled) act(t.dataset.act); });
+document.addEventListener('input', e => { if (e.target.id === 'nm') { setup.name = e.target.value; const b = $(dlg.open ? '#dlg #boxview' : '#boxview'); if (b) b.innerHTML = A.box(setup.name || 'M', setup.color); } });
+document.addEventListener('toggle', e => { if (e.target.id === 'why') openWhy = e.target.open; }, true);
+dlg.addEventListener('close', () => setTimeout(() => { draw(); next(); }, 0));
+draw(); next();
+window.maison = { get state() { return S; }, act, draw };
+})();
