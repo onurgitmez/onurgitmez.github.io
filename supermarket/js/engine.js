@@ -23,7 +23,8 @@ const takings = s => s.hist.length ? s.hist.slice(-7).reduce((t, h) => t + h[0],
 
 /* ---------- what people want today ---------- */
 const CENTER = { w: 5, p: 35, s: 65, a: 95 };
-const seasonPull = (g, d) => { let t = 0; for (const c of g.tags) if (CENTER[c] !== undefined) t += Math.cos(2 * Math.PI * (doy(d) - CENTER[c]) / YLEN); return t; };
+const WAVE = {}; for (const c in CENTER) WAVE[c] = Array.from({ length: YLEN }, (_, i) => Math.cos(2 * Math.PI * (i - CENTER[c]) / YLEN));
+const seasonPull = (g, d) => { let t = 0; const i = doy(d); for (const c of g.tags) { const w = WAVE[c]; if (w) t += w[i]; } return t; };
 const count = (g, tag) => { let n = 0; for (const c of g.tags) if (c === tag) n++; return n; };
 function occasions(s, d) {
   const o = CALENDAR.filter(e => doy(d) >= e.from && doy(d) <= e.to);
@@ -70,7 +71,11 @@ function image(s) {
 
 /* ---------- shelves ---------- */
 const slotsOf = (s, a) => Math.min(AISLE[a].items.length, bays(s, a) * SLOTS);
-const listed = (s, a) => AISLE[a].items.filter(g => s.p[g.id].on);
+const onSale = new WeakMap();     // what each aisle sells, worked out once until something is added or taken off
+function listed(s, a) {
+  let c = onSale.get(s); if (!c) onSale.set(s, c = {});
+  return (c[a] || (c[a] = AISLE[a].items.filter(g => s.p[g.id].on))).slice();
+}
 function shelfCap(s, g) {
   const a = s.a[g.aisle]; if (!a || !a.bays) return 0;
   return Math.max(4, Math.round(BAY * a.bays * (1 + 0.3 * a.fix) / Math.max(1, listed(s, g.aisle).length) / g.size ** 0.7));
@@ -97,7 +102,7 @@ const fill = s => { for (const g of GOODS) { const p = s.p[g.id]; p.sh = p.on ? 
 
 function setOn(s, g, on) {
   const p = s.p[g.id]; if (p.on === on) return;
-  p.on = on;
+  p.on = on; onSale.delete(s);
   if (on) { p.e = guess(s, g, s.day); p.mu = mult(s, g, s.day); }
   else if (p.n) { const back = p.n * p.c * 0.7; s.cash += back; s.today.other += back - p.n * p.c; s.today.back += p.n * p.c; drop(p, p.n); }
 }
@@ -212,7 +217,7 @@ const at = (cum, t) => { const r = Math.random() * t; for (let i = 0; i < cum.le
 function guess(s, g, d) {
   const all = open(s).reduce((t, a) => t + a.w * (bays(s, a.id) ? 1 : 0.2), 0), a = AISLE[g.aisle];
   const on = listed(s, g.aisle).reduce((t, x) => t + x.pop, 0) || a.pop;
-  return footfall(s, d) * tier(s).items * 0.85 * a.w / all * g.pop / Math.max(on, a.pop * 0.6) * mult(s, g, d);
+  return footfall(s, d) * tier(s).items * 0.85 * a.w / all * g.pop / Math.max(on, a.core * 0.6) * mult(s, g, d);
 }
 
 const counters = s => AISLES.reduce((t, a) => t + (a.counter ? Math.ceil(bays(s, a.id) / 3) : 0), 0);
@@ -244,9 +249,9 @@ function tick(s) {
       const x = c.list[at(ty.cum, ty.t)], id = x.a.id;
       if (!bays(s, id)) { missed += 0.3; T.noaisle[id] = (T.noaisle[id] || 0) + 1; continue; }
       let g = x.a.items[at(x.cum, x.t)], p = s.p[g.id];
-      if (!p.on) { if (Math.random() < 0.28) { missed += 0.4; continue; } g = swap(s, x); if (!g) { missed++; continue; } p = s.p[g.id]; }
+      if (!p.on) { if (Math.random() < 0.28 * Math.min(1, 15 / x.a.items.length)) { missed += 0.4; continue; } g = swap(s, x, false, g); if (!g) { missed++; continue; } p = s.p[g.id]; }
       p.w++;
-      if (p.sh < 1) { p.l++; T.lost++; missed++; if (!v.miss) v.miss = g.icon; if (Math.random() < 0.5) continue; g = swap(s, x, true); if (!g) continue; p = s.p[g.id]; missed -= 0.6; }
+      if (p.sh < 1) { p.l++; T.lost++; missed++; if (!v.miss) v.miss = g.icon; if (Math.random() < 0.5) continue; g = swap(s, x, true, g); if (!g) continue; p = s.p[g.id]; missed -= 0.6; }
       const pr = price(s, g), rel = pr / Math.max(0.5, usual(s, g)) - 1;
       if (rel > 0) dear += rel * k.sens * AISLE[id].kvi / 2;
       if (Math.random() < Math.max(0, rel) * 1.7 * k.sens) continue;
@@ -279,9 +284,10 @@ function tick(s) {
   return out;
 }
 const cumShare = (() => { let t = 0; return SHOPPERS.map(k => t += k.share); })();
-function swap(s, x, stocked) {   // take something similar from the same aisle
-  const o = x.a.items.filter(g => s.p[g.id].on && (!stocked || s.p[g.id].sh > 0)); if (!o.length) return null;
-  let t = 0; const cum = o.map(g => t += g.pop); return o[at(cum, t)];
+function swap(s, x, stocked, want) {   // take something similar from the same aisle
+  const o = stocked ? listed(s, x.a.id).filter(g => s.p[g.id].sh > 0) : listed(s, x.a.id); if (!o.length) return null;
+  let t = 0; const cum = o.map(g => t += g.pop), g = o[at(cum, t)];
+  return Math.random() < 2 * want.cost / g.cost ? g : null;   // nobody buys a lobster because the sardines are gone
 }
 function stickers(s) {
   for (const g of GOODS) if (g.life) { const p = s.p[g.id]; let q = 0; for (const b of p.b) if (b[1] <= s.day) q += b[0];
@@ -452,7 +458,7 @@ const branchCost = (s, pl, f) => Math.round(pl.rev * MARGIN * 48 * FORMATS[f].co
 function branchOf(s, b, i) {
   const pl = PLACES[b.id], ramp = clamp(0.35 + (s.day - b.day) * 0.035, 0.35, 1);
   const rev = pl.rev * fits(pl, b.f) * ramp * (1 + 0.25 * b.lvl) * (0.6 + s.rep / 160) * (i < depotRoom(s) ? 1 : 0.6);
-  return { rev, profit: rev * (MARGIN + 0.0015 * AISLES.filter(a => s.a[a.id] && s.a[a.id].own).length) * (i < depotRoom(s) ? 1 : 0.4) };
+  return { rev, profit: rev * (MARGIN + 0.033 / AISLES.length * AISLES.filter(a => s.a[a.id] && s.a[a.id].own).length) * (i < depotRoom(s) ? 1 : 0.4) };
 }
 function branchDay(s) { let rev = 0, profit = 0; s.branches.forEach((b, i) => { const r = branchOf(s, b, i), k = rand(0.9, 1.1) * WEEK[s.day % 7]; rev += r.rev * k; profit += r.profit * k; }); return { rev, profit: Math.round(profit) }; }
 function openBranch(s, id, f) { const pl = PLACES[id], c = branchCost(s, pl, f); if (s.tier < 2 || s.branches.some(b => b.id === id) || s.cash < c) return false; s.cash -= c; s.today.invest += c; s.branches.push({ id, f, day: s.day, lvl: 0 }); say(s, FORMATS[f].icon, `${pl.name} is open.`); steps(s); return true; }
@@ -523,20 +529,27 @@ function newState(name) {
   const lay = { bakery: 1, dairy: 1, produce: 2, pantry: 1, snacks: 1, drinks: 1 };
   for (const id in lay) { s.a[id] = { bays: lay[id], price: 1, cover: 1, fix: 0, own: 0, pick: 0, paid: lay[id] }; autoRange(s, id); }
   // the last owner left some places empty: those are yours to fill
-  for (const id in lay) { listed(s, id).sort((x, y) => y.pop - x.pop).slice(3 * lay[id]).forEach(g => s.p[g.id].on = false); s.a[id].pick = 1; }
+  for (const id in lay) { listed(s, id).sort((x, y) => y.pop - x.pop).slice(3 * lay[id]).forEach(g => s.p[g.id].on = false); s.a[id].pick = 1; onSale.delete(s); }
   s.cards = 1;
   for (const g of GOODS) if (s.p[g.id].on) { s.p[g.id].e = guess(s, g, s.day + 5) * 0.8; const c = wholesale(s, g); addStock(s, g, Math.max(2, Math.round(s.p[g.id].e * Math.min(2, g.life ? g.life * 0.6 : 2))), c); }
   fill(s); dealsOf(s); return s;
+}
+// products you don't sell only need their market price in the save
+function pack(s) {
+  const p = {};
+  for (const k in s.p) { const x = s.p[k]; p[k] = x.on || x.n ? x : { m: +x.m.toFixed(3), ms: +x.ms.toFixed(3) }; }
+  return { ...s, p };
 }
 function restore(o) {
   if (!o || o.v !== 1 || !o.p) return null;
   const f = newState(o.name), s = { ...f, ...o };
   for (const g of GOODS) if (!s.p[g.id]) s.p[g.id] = f.p[g.id].on ? { ...f.p[g.id], on: false, n: 0, sh: 0, b: [] } : f.p[g.id];
+  s.p = { ...s.p }; for (const k in s.p) if (!s.p[k].b && f.p[k]) s.p[k] = { ...f.p[k], on: false, n: 0, sh: 0, b: [], ...s.p[k] };
   for (const k in s.p) if (!GOOD[k]) delete s.p[k];
   if (!o.cards) for (const k in s.a) s.a[k].pick = 1;   // saves from before you could fill the places yourself
   s.today = { ...blank(), ...o.today }; s.staff = { ...f.staff, ...o.staff };
   return s;
 }
-const api = { TICKS, HOURS, newState, restore, tick, today, tier, up, date, bays, usedBays, open, has, takings, occasions, mult, cal, wholesale, usual, price, onFlyer, tidy, image, slotsOf, listed, shelfCap, free, firstOrder, addGood, dropGood, earns, ideas, fillEmpty, storeCap, volume, lifeOf, toggle, setPick, bayCost, setBays, plan, planCost, applyPlan, footfall, variety, counters, tills, needStaff, hire, wages, helperWage, rent, profitOf, orders, wanted, dealLot, buyDeal, DEAL_DAYS, prep, doPrep, flyerCost, flyerSlots, flyerPull, flyerIdeas, printFlyer, upCost, buyUp, helper, fixCost, buyFix, ownCost, buyOwn, canMove, move, loanMax, borrow, repay, depots, depotRoom, depotCost, fits, branchCost, branchOf, openBranch, lvlCost, levelBranch, refit, buyDepot, revenue, table, rank, progress, eventCost, choose, wipe, fill };
+const api = { TICKS, HOURS, newState, restore, pack, tick, today, tier, up, date, bays, usedBays, open, has, takings, occasions, mult, cal, wholesale, usual, price, onFlyer, tidy, image, slotsOf, listed, shelfCap, free, firstOrder, addGood, dropGood, earns, ideas, fillEmpty, storeCap, volume, lifeOf, toggle, setPick, bayCost, setBays, plan, planCost, applyPlan, footfall, variety, counters, tills, needStaff, hire, wages, helperWage, rent, profitOf, orders, wanted, dealLot, buyDeal, DEAL_DAYS, prep, doPrep, flyerCost, flyerSlots, flyerPull, flyerIdeas, printFlyer, upCost, buyUp, helper, fixCost, buyFix, ownCost, buyOwn, canMove, move, loanMax, borrow, repay, depots, depotRoom, depotCost, fits, branchCost, branchOf, openBranch, lvlCost, levelBranch, refit, buyDepot, revenue, table, rank, progress, eventCost, choose, wipe, fill };
 if (typeof module !== 'undefined') module.exports = api; else root.Engine = api;
 })(this);

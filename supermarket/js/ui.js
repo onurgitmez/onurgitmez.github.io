@@ -2,11 +2,11 @@
 const E = window.Engine, D = window.Data, M = window.Sound;
 const { AISLES, AISLE, GOODS, GOOD, MONTHS, DAYS, CALENDAR, RANDOM, TIERS, PRICES, COVER, SHOPPERS, STAFF, UPGRADES, HELPERS, FORMATS, PLACES, EVENTS, STEPS } = D;
 const KEY = 'superbakkal_v1', $ = q => document.querySelector(q);
-let S, tab = 'shop', speed = 0, aisle = null, picking = null, draft = null, pressing = false, stale = false, bag = 0, chosen = {};
+let S, tab = 'shop', speed = 0, aisle = null, picking = null, draft = null, pressing = false, stale = false, bag = 0, chosen = {}, order = 'earn', find = '';
 try { const raw = localStorage.getItem(KEY); S = raw ? E.restore(JSON.parse(raw)) : null; } catch (e) { S = null; }
 const fresh = !S; if (!S) S = E.newState();
 let gone = false;
-const save = () => { if (gone || (fresh && !S.named)) return; try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { /* private mode */ } };
+const save = () => { if (gone || (fresh && !S.named)) return; try { localStorage.setItem(KEY, JSON.stringify(E.pack(S))); } catch (e) { /* private mode */ } };
 
 const esc = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const num = n => Math.round(n).toLocaleString('en-US');
@@ -109,11 +109,14 @@ function viewShop() {
 }
 // how a product looks when you are choosing
 const about = g => { const near = E.cal(S, S.day, 12).find(e => g.tags.includes(e.tag)), now = E.occasions(S, S.day).find(e => g.tags.includes(e.tag)); return now ? `${now.icon} wanted now for ${now.name}` : near ? `${near.icon} ${near.name} ${days(near.in)}` : ''; };
+const ORDERS = { earn: ['Best earners', () => 0], sell: ['Sells most', (x, y) => E.firstOrder(S, y).day - E.firstOrder(S, x).day], soon: ['Wanted soon', (x, y) => !!about(y) - !!about(x)], name: ['A to Z', (x, y) => x.name.localeCompare(y.name)] };
+const plain = t => t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/ı/g, 'i');
+function sift() { for (const b of dlg.querySelectorAll('.list button')) b.hidden = !plain(b.dataset.name).includes(plain(find)); }
 function pickerDialog() {
-  const a = AISLE[picking], n = E.free(S, a.id), y = dlg.open ? dlg.scrollTop : 0;
-  show(`<div class="row"><h2>${a.icon} ${a.name}</h2><span class="chip ${n ? 'hot' : ''}">${n} place${n === 1 ? '' : 's'} left</span></div><p class="sub">Best earners first. The price is for the first delivery, which comes right away.</p>
-    <div class="list">${E.ideas(S, a.id).map(g => { const o = E.firstOrder(S, g), x = about(g); return `<button data-act="add:${g.id}" ${n ? '' : 'disabled'}><span class="em">${g.icon}</span><span><b>${g.name}</b><small>About ${o.day < 1 ? 'one every few days' : num(o.day) + ' a day'}, ${tl(E.price(S, g) - o.c)} margin each${g.life ? `, keeps ${E.lifeOf(S, g)} days` : ''}</small>${x ? `<small class="gold">${x}</small>` : ''}</span><span class="cost">${tl(o.cost)}</span></button>`; }).join('') || '<p>Everything in this aisle is already on sale.</p>'}</div>
-    <div class="actions">${n ? btn('fillone:' + a.id, 'Fill the rest for me', true, 'ghost') : ''}${btn('close', 'Done')}</div>`); dlg.scrollTop = y;
+  const a = AISLE[picking], n = E.free(S, a.id), y = dlg.open ? dlg.scrollTop : 0, all = E.ideas(S, a.id).sort(ORDERS[order][1]);
+  show(`<div class="row"><h2>${a.icon} ${a.name}</h2><span class="chip ${n ? 'hot' : ''}">${n} place${n === 1 ? '' : 's'} left</span></div><p class="sub">The price is for the first delivery, which comes right away.</p>
+    ${all.length > 8 ? `<input type="search" id="find" placeholder="Search ${all.length} products" value="${esc(find)}" aria-label="Search products" autocomplete="off"><div class="chips sorts">${Object.entries(ORDERS).map(([k, o]) => `<button class="gchip ${k === order ? 'on' : ''}" data-act="order:${k}">${o[0]}</button>`).join('')}</div>` : ''}<div class="list">${all.map(g => { const o = E.firstOrder(S, g), x = about(g); return `<button data-act="add:${g.id}" data-name="${g.name}" ${n ? '' : 'disabled'}><span class="em">${g.icon}</span><span><b>${g.name}</b><small>About ${o.day < 1 ? 'one every few days' : num(o.day) + ' a day'}, ${tl(E.price(S, g) - o.c)} margin each${g.life ? `, keeps ${E.lifeOf(S, g)} days` : ''}</small>${x ? `<small class="gold">${x}</small>` : ''}</span><span class="cost">${tl(o.cost)}</span></button>`; }).join('') || '<p>Everything in this aisle is already on sale.</p>'}</div>
+    <div class="actions">${n ? btn('fillone:' + a.id, 'Fill the rest for me', true, 'ghost') : ''}<button data-act="close" autofocus>Done</button></div>`); sift(); dlg.scrollTop = y;
 }
 function goodDialog(id) {
   const g = GOOD[id], p = S.p[id], w = E.wholesale(S, g), s = E.price(S, g), y = p.y || [0, 0, 0], x = about(g), seas = seasons(g), r = (a, b, c = '') => `<div class="row line"><span class="sub">${a}</span><span class="${c}">${b}</span></div>`;
@@ -219,7 +222,7 @@ let toastT; function toast(t) { const e = $('#toast'); e.textContent = t; e.clas
 function setSpeed(v) { speed = v; document.querySelectorAll('#clock [data-speed]').forEach(b => b.classList.toggle('on', +b.dataset.speed === v)); }
 const dlg = $('#dlg'); let back = 0;
 function show(html, sticky) { dlg.innerHTML = html; dlg.dataset.sticky = sticky ? 1 : ''; if (!dlg.open) { back = speed; setSpeed(0); dlg.showModal(); } }
-function hide() { picking = null; dlg.close(); setSpeed(back); }
+function hide() { picking = null; find = ''; dlg.close(); setSpeed(back); }
 dlg.addEventListener('cancel', e => { e.preventDefault(); if (!dlg.dataset.sticky) hide(); });
 
 function askEvent() {
@@ -266,7 +269,7 @@ const ACT = {
   open: id => { if (own(id)) { aisle = id; go('shop'); } else no('Open this aisle first.'); return 1; }, back: () => { aisle = null; go('shop'); return 1; },
   bay: (id, d) => { if (!E.setBays(S, id, E.bays(S, id) + +d)) no('No spare shelf, or not enough money.'); else if (+d > 0) M.play('buy'); },
   price: (id, v) => { S.a[id].price = +v; E.wipe(S); }, cover: (id, v) => { S.a[id].cover = +v; }, coverall: v => { for (const k in S.a) S.a[k].cover = +v; }, range: (id, v) => E.setPick(S, id, +v),
-  picker: id => { picking = id; pickerDialog(); return 1; }, add: id => { if (E.addGood(S, id)) M.play('buy'); draw(); if (E.free(S, GOOD[id].aisle)) pickerDialog(); else { hide(); toast(`${AISLE[GOOD[id].aisle].name} is full.`); } return 1; },
+  order: k => { order = k; pickerDialog(); return 1; }, picker: id => { picking = id; pickerDialog(); return 1; }, add: id => { if (E.addGood(S, id)) M.play('buy'); draw(); if (E.free(S, GOOD[id].aisle)) pickerDialog(); else { hide(); toast(`${AISLE[GOOD[id].aisle].name} is full.`); } return 1; },
   good: id => { goodDialog(id); return 1; }, off: id => { E.dropGood(S, id); hide(); }, swap: id => { E.dropGood(S, id); picking = GOOD[id].aisle; draw(); pickerDialog(); return 1; },
   fillone: id => { if (E.fillEmpty(S, id)) M.play('buy'); hide(); }, fillall: () => { const n = E.fillEmpty(S); M.play('buy'); toast(`${n} product${n === 1 ? '' : 's'} added.`); }, fix: id => { if (E.buyFix(S, id)) M.play('buy'); }, own: id => { if (E.buyOwn(S, id)) { M.play('goal'); toast(`${S.name} ${AISLE[id].name.toLowerCase()} is on the shelves.`); } },
   plan: () => { if (E.applyPlan(S)) { M.play('buy'); toast('The shelves are rearranged.'); } }, deal: (i, j) => { if (E.buyDeal(S, S.deals[+i], +j)) { M.play('buy'); toast('It is in your stockroom.'); } },
@@ -293,7 +296,8 @@ document.addEventListener('click', e => {
 // don't swap the page under a finger that is pressing a button
 const press = () => { pressing = true; }, lift = () => { setTimeout(() => { pressing = false; if (stale) draw(); }, 0); };
 $('#main').addEventListener('pointerdown', press); for (const t of ['pointerup', 'pointercancel']) document.addEventListener(t, lift);
-document.addEventListener('keydown', e => { if (e.target.tagName === 'INPUT') { if (e.key === 'Enter' && dlg.open) { const b = dlg.querySelector('.actions button'); if (b) b.click(); } return; } if (e.key === ' ' && !dlg.open && e.target.tagName !== 'BUTTON') { e.preventDefault(); setSpeed(speed ? 0 : 1); } });
+document.addEventListener('keydown', e => { if (e.target.tagName === 'INPUT') { if (e.key === 'Enter' && e.target.type === 'search') e.target.blur(); else if (e.key === 'Enter' && dlg.open) { const b = dlg.querySelector('.actions button'); if (b) b.click(); } return; } if (e.key === ' ' && !dlg.open && e.target.tagName !== 'BUTTON') { e.preventDefault(); setSpeed(speed ? 0 : 1); } });
+document.addEventListener('input', e => { if (e.target.id === 'find') { find = e.target.value; sift(); } });
 document.addEventListener('visibilitychange', () => { if (document.hidden) save(); }); window.addEventListener('pagehide', save); setInterval(save, 10000);
 draw();
 if (!S.named) show(`<h2>Your first shop</h2><p>Eight shelves, one till and a street full of neighbours. Make it the biggest supermarket chain in Turkey.</p><p>Orders and shelf prices run by themselves. You fill the shelves with the products you like, set how cheap to be, stock up for heatwaves and holidays, and move somewhere bigger.</p><label for="nm"><b>Name of the shop</b></label><input type="text" id="nm" maxlength="24" value="Super Bakkal"><div class="actions">${btn('begin', 'Open the shop')}</div>`, true);
