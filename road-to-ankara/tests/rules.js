@@ -1,4 +1,4 @@
-// Run with: node siyaset/tests/rules.js (about a minute)
+// Run with: node road-to-ankara/tests/rules.js (about a minute)
 const M=require('./load.js');let ok=0,bad=[];const T=(n,c,x)=>{c?ok++:bad.push(n+(x!==undefined?' → '+JSON.stringify(x):''))};
 const near=(a,b,e)=>Math.abs(a-b)<=(e||1e-6);
 const drain=E=>{while(E.G.q.length){const q=E.G.q[0],o=E.EV[q.k].o(q.c);let i=o.findIndex(x=>!x.no);E.runEv(q,Math.max(0,i));if(E.G.q[0]===q)E.G.q.shift()}E.G.night=null};
