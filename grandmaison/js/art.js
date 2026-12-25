@@ -49,9 +49,21 @@ const dot = (x, y, r, c) => `<circle cx="${x}" cy="${y}" r="${r}" fill="${c}"/>`
 const rect = (x, y, w, h, c, r = 0) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${r}" fill="${c}"/>`;
 const STONE = { gold: gold, sapphire: '#2f5fb3', emerald: '#1f8a5b', diamond: '#dfeaf0' };
 const gem = (x, y, r, c) => fill(`M${x - r} ${y - r * 0.3}l${r * 0.5}-${r * 0.6}h${r}l${r * 0.5} ${r * 0.6}L${x} ${y + r}z`, c) + line(`M${x - r} ${y - r * 0.3}h${2 * r}M${x - r * 0.4} ${y - r * 0.3}L${x} ${y + r}l${r * 0.4}-${r * 1.3}`, ink, 0.7, 'stroke-opacity=".4"');
+// metal without stones: the surface does the work
+function goldwork(kind, m, s = 'mirror') {
+  const d = mix(m, ink, 0.45), w = mix(m, '#ffffff', 0.65), id = 'gw' + s + m.slice(1);
+  const pat = { brush: `<pattern id="${id}" width="5" height="3" patternUnits="userSpaceOnUse" patternTransform="rotate(-24)"><path d="M0 .7h4" stroke="${d}" stroke-width=".55" stroke-opacity=".7"/><path d="M1.500 2.200h3" stroke="${w}" stroke-width=".55"/></pattern>`, hammer: `<pattern id="${id}" width="8" height="8" patternUnits="userSpaceOnUse"><path d="M.5 2.200a2 1.700 0 0 1 3.600-.6M4.600 5.600a1.900 1.700 0 0 1 3.200-.8" fill="none" stroke="${d}" stroke-width=".9"/><circle cx="2.500" cy="3" r="1.100" fill="${w}"/><circle cx="6.500" cy="6.500" r="1" fill="${w}"/><circle cx="6.200" cy="1.700" r=".8" fill="${d}" fill-opacity=".6"/></pattern>`, engrave: `<pattern id="${id}" width="9" height="9" patternUnits="userSpaceOnUse"><path d="M1 6c0-5 6-5 6-1 0 3-4 3-4 .6M7 8.500q1-2 2-1.500" fill="none" stroke="${d}" stroke-width=".95" stroke-linecap="round"/></pattern>`, woven: `<pattern id="${id}" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="3" height="3" fill="${d}" fill-opacity=".55"/><rect x="3" y="3" width="3" height="3" fill="${d}" fill-opacity=".55"/><path d="M0 1.500h3M3 4.500h3" stroke="${w}" stroke-width=".7"/></pattern>` }[s] || '';
+  // a band along a path: the metal, its edge, then the surface
+  const band = (p, t) => `<path d="${p}" fill="none" stroke="${d}" stroke-width="${t + 1.6}"/><path d="${p}" fill="none" stroke="${m}" stroke-width="${t}"/>` + (s === 'flute' ? `<path d="${p}" fill="none" stroke="${d}" stroke-width="${t}" stroke-dasharray="1.100 2.300"/>` : s === 'mirror' ? `<path d="${p}" fill="none" stroke="${w}" stroke-width="${(t * 0.28).toFixed(1)}" stroke-dasharray="26 13"/>` : `<path d="${p}" fill="none" stroke="url(#${id})" stroke-width="${t}"/>`);
+  const oval = (x, y, a, b) => `M${x - a} ${y}a${a} ${b} 0 1 0 ${2 * a} 0a${a} ${b} 0 1 0 ${-2 * a} 0`;
+  const links = [...Array(16)].map((_, i) => { const a = i / 16 * Math.PI * 2; return `<g transform="translate(${(50 + Math.cos(a) * 26).toFixed(1)} ${(51 + Math.sin(a) * 23).toFixed(1)}) rotate(${(a * 180 / Math.PI + 90).toFixed(0)}) scale(${i % 2 ? '1 .55' : '1 1'})">${band(oval(0, 0, 5.4, 3.4), 2.6)}</g>`; }).join('');
+  return `<defs>${pat}</defs>` + ({ ring: band(oval(50, 51, 20, 20), 11), necklace: band('M25 24C27 66 73 66 75 24', 9), earrings: line('M35 26v12M65 26v12', m, 2.2) + band(oval(35, 53, 9, 13), 6) + band(oval(65, 53, 9, 13), 6), bracelet: band(oval(50, 51, 26, 19), 9.5), cuff: band('M36 31C16 44 22 72 50 72S84 44 64 31', 18), chain: links, high: band('M23 25C22 72 78 72 77 25', 15) + band('M36 64L50 80 64 64', 6) })[kind];
+}
 function jewel(kind, c, alt) {
   const s = STONE[alt] || gold, pad = `<rect x="10" y="12" width="80" height="78" fill="${mix(c, ink, 0.2)}"/><rect x="15" y="17" width="70" height="68" fill="${c}"/>`;
+  if (alt === 'gold') return svg(pad + goldwork(kind, gold));
   return svg(pad + ({
+    cuff: goldwork('cuff', gold).replace(/<defs><\/defs>/, '') + gem(50, 71, 7, s) + gem(33, 66, 4.5, s) + gem(67, 66, 4.5, s), chain: goldwork('chain', gold).replace(/<defs><\/defs>/, '') + gem(50, 75, 8, s),
     ring: `<circle cx="50" cy="60" r="17" fill="none" stroke="${gold}" stroke-width="5"/>` + gem(50, 36, 11, s),
     necklace: line('M26 24C28 62 72 62 74 24', gold, 2.6) + [[33, 45], [41, 52], [59, 52], [67, 45]].map(p => gem(p[0], p[1], 4, s)).join('') + gem(50, 62, 9, s),
     earrings: [36, 64].map(x => line(`M${x} 28v12`, gold, 2.4) + dot(x, 27, 3, gold) + gem(x, 47, 7, s) + gem(x, 64, 9, s)).join(''),
@@ -140,6 +152,6 @@ function box(name, c) {
   return svg(`<rect x="9" y="40" width="82" height="52" fill="${c}"/><rect x="9" y="40" width="82" height="7" fill="${side}"/><rect x="5" y="24" width="90" height="17" fill="${c}"/><path d="M5 40.5h90" stroke="${side}" stroke-width="1.5"/><path d="M50 24v17" stroke="${rib}" stroke-width="6"/>
     <path d="M50 24C44 8 26 6 28 16c1 6 14 8 22 8zM50 24c6-16 24-18 22-8-1 6-14 8-22 8z" fill="none" stroke="${rib === paper ? mix(c, ink, 0.35) : rib}" stroke-width="3.5"/><text x="50" y="80" text-anchor="middle" font-family="'Bodoni Moda Variable',Didot,serif" font-size="${m.length > 1 ? 27 : 32}" font-weight="500" fill="${rib}">${m}</text>`);
 }
-const api = { draw, box, on, mix, light };
+const api = { goldwork, draw, box, on, mix, light };
 if (typeof module !== 'undefined') module.exports = api; else root.Art = api;
 })(this);

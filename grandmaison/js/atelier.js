@@ -17,7 +17,7 @@ const P = (key, ask, ...opts) => ({ key, ask, opts });
 const TONES = { house: null, black: '#23282a', cream: '#e6d9bd', red: '#b3202c', navy: '#23365f', forest: '#2f5540', caramel: '#b0713a', lilac: '#a08cc0', sky: '#7fb0cc', sun: '#e3b33a' };
 const COLOUR = (ask = 'The colour') => P('col', ask, O('house', 'House colour', 'r1l1'), O('black', 'Black', 'u2b-1'), O('cream', 'Cream', 'l2u-1'), O('red', 'Red', 'b2l1'), O('navy', 'Navy', 'u1b-1m1'), O('forest', 'Forest', 'm1r1'), O('caramel', 'Caramel', 'u1l1'), O('lilac', 'Lilac', 'b2r1u-1'), O('sky', 'Sky blue', 'l1b1'), O('sun', 'Yellow', 'b3u-1'));
 const METAL = (ask, key = 'metal') => P(key, ask, O('gold', 'Yellow gold', 'l2b-1', 1.1), O('silver', 'Silver tone', 'u1m1'), O('rose', 'Rose gold', 'l2b1', 1.1), O('dark', 'Blackened', 'b2r1'));
-const METALS = { gold: '#c8a24a', silver: '#cfd5d2', rose: '#d39a86', dark: '#3a403d' };
+const METALS = { gold: '#c8a24a', silver: '#cfd5d2', rose: '#d39a86', dark: '#3a403d', white: '#ebe8df', platinum: '#d3dce0' };
 
 /* parts: the choices. pairs: what works together, or fights. bench: three things to get exactly right. ideal: by first choice.
    trouble: what goes wrong with the prototype [problem, quick repair, what happens if you ignore it]. life: what you can do later. talk: what people say after a year [good, good, bad, bad] */
@@ -62,13 +62,20 @@ const KIT = {
     trouble: [['The zips arrive tomorrow. The show is tonight.', 'Sew everyone in by hand', 'Three dresses open on the runway, live.'], ['The star of the finale is stuck in the snow.', 'Let the seamstress wear it', 'The finale is an empty runway. Some call it art.'], ['The floor is so shiny that two models have already fallen.', 'Cover it with sand', 'The falls are watched eleven million times.']],
     life: ['More colours in the shops', 'An easy version', 'Made to measure'], talk: ['A young actress wore it to collect a prize, and forgot to thank anybody but you.', 'It sold out in the shops where people really try clothes on.', 'It looked better from the front row than from the mirror.', 'Most of it is still on the rail, looking sad.'] },
   jewelry: { place: 'The setter’s bench', master: 'the setter', unit: 7500,
-    parts: [P('kind', 'The piece', O('ring', 'Ring', 'l1u2'), O('necklace', 'Necklace', 'l2'), O('earrings', 'Earrings', 'l2u1'), O('bracelet', 'Bracelet', 'u2b1'), O('high', 'One-off high jewelry', 'r3m2u-2')),
-      P('alt', 'The stone', O('gold', 'Gold only', 'u2b-1'), O('sapphire', 'Sapphires', 'l1r1'), O('emerald', 'Emeralds', 'l1r2u-1'), O('diamond', 'Diamonds', 'l3b-1')), METAL('The metal'),
-      P('setting', 'The setting', O('claw', 'Claws', 'l2u-1'), O('bezel', 'A smooth rim', 'u2m1'), O('pave', 'Covered in small stones', 'l2r1', 1.3), O('hidden', 'No metal in sight', 'm3r2u-1', 1.6)),
+    parts: [P('kind', 'The piece', O('ring', 'Ring', 'l1u2'), O('necklace', 'Necklace', 'l2'), O('earrings', 'Earrings', 'l2u1'), O('bracelet', 'Bracelet', 'u2b1'), O('high', 'One-off high jewelry', 'r3m2u-2'), O('cuff', 'Wide cuff', 'b2l1'), O('chain', 'Chain', 'u2l1')),
+      P('alt', 'The stone', O('gold', 'No stone, only metal', 'u2b-1'), O('sapphire', 'Sapphires', 'l1r1'), O('emerald', 'Emeralds', 'l1r2u-1'), O('diamond', 'Diamonds', 'l3b-1')),
+      P('metal', 'The metal', O('gold', 'Yellow gold', 'l2b-1', 1.1), O('silver', 'Silver', 'u1b1', 0.8), O('rose', 'Rose gold', 'l2b1', 1.1), O('dark', 'Blackened silver', 'b2r1', 0.9), O('white', 'White gold', 'l1m1', 1.15), O('platinum', 'Platinum', 'm1r2', 1.4)),
+      P('setting', 'The setting', O('claw', 'Claws', 'l2u-1'), O('bezel', 'A smooth rim', 'u2m1'), O('pave', 'Covered in small stones', 'l2r1', 1.3), O('hidden', 'No metal in sight', 'm3r2u-1', 1.6),
+        O('mirror', 'Mirror polished', 'l2b-1'), O('brush', 'Brushed', 'u2m1'), O('hammer', 'Hammered', 'b2m1r1', 1.1), O('woven', 'Woven, like fabric', 'm3l1u-1', 1.5), O('engrave', 'Engraved', 'm2r1b-1', 1.25), O('flute', 'Fluted', 'l2m1', 1.15)),
       P('idea', 'The idea', O('flower', 'A flower', 'l2b-1'), O('animal', 'An animal', 'b2r1'), O('star', 'The night sky', 'l1r1'), O('line', 'Pure geometry', 'm1b1u1')),
       P('secret', 'The secret', O('none', 'None', 'u1'), O('words', 'Words inside', 'l1r1', 1.05), O('moves', 'A part that moves', 'm2b1', 1.25), O('turns', 'It can be worn two ways', 'u2m1', 1.2))],
-    pairs: [['alt:emerald', 'setting:hidden', -6, 'Emeralds chip. This one did, twice.'], ['alt:emerald', 'setting:bezel', 6, 'The rim protects the stone and frames the green.'], ['alt:diamond', 'metal:gold', 3, 'The gold warms the diamond.'], ['alt:diamond', 'metal:dark', 5, 'White fire on black metal.'], ['alt:sapphire', 'idea:star', 6, 'Sapphires were always small pieces of night.'], ['alt:gold', 'setting:pave', -5, 'Paved with what? The setter waits for an answer.'], ['kind:ring', 'setting:claw', -2, 'It catches on every sweater.'], ['idea:animal', 'secret:moves', 6, 'It turns its head. People scream, then buy.'], ['kind:bracelet', 'secret:words', 4, 'Only the wearer knows what it says.'], ['idea:line', 'metal:silver', 4, 'Clean, cold and exact.'], ['kind:earrings', 'idea:flower', 3, 'Two flowers that never close.']],
-    dials: [['Weight', 'like air', 'heavy', 'm'], ['Height of the stone', 'low', 'proud', 'l'], ['Polish', 'soft', 'mirror', 'b']], ideal: { ring: '334', necklace: '245', earrings: '146', bracelet: '513', high: '464' },
+    pairs: [['alt:emerald', 'setting:hidden', -6, 'Emeralds chip. This one did, twice.'], ['alt:emerald', 'setting:bezel', 6, 'The rim protects the stone and frames the green.'], ['alt:diamond', 'metal:gold', 3, 'The gold warms the diamond.'], ['alt:diamond', 'metal:dark', 5, 'White fire on black metal.'], ['alt:sapphire', 'idea:star', 6, 'Sapphires were always small pieces of night.'], ['kind:bracelet', 'setting:woven', 5, 'It lies on the wrist like a ribbon.'], ['kind:ring', 'setting:claw', -2, 'It catches on every sweater.'], ['idea:animal', 'secret:moves', 6, 'It turns its head. People scream, then buy.'], ['kind:bracelet', 'secret:words', 4, 'Only the wearer knows what it says.'], ['idea:line', 'metal:silver', 4, 'Clean, cold and exact.'], ['kind:earrings', 'idea:flower', 3, 'Two flowers that never close.'],
+      ['metal:rose', 'setting:hammer', 6, 'Rose gold and hammer marks. It looks found, not bought.'], ['kind:ring', 'setting:flute', 5, 'The ridges catch the light every time the hand moves.'], ['kind:cuff', 'setting:hammer', 4, 'Armour, for dinner.'], ['kind:chain', 'setting:engrave', -5, 'Engraving on every link. You need a magnifying glass and a lot of love.'], ['metal:dark', 'setting:mirror', -4, 'Blackened, then polished until it isn’t.'], ['metal:platinum', 'setting:brush', 4, 'Quiet and heavy. Only the wearer knows.'], ['idea:flower', 'setting:engrave', 5, 'The flowers are only there when the light is low.'], ['kind:earrings', 'setting:woven', -4, 'They catch every hair on your head.'], ['alt:diamond', 'metal:platinum', 5, 'The coldest white there is.'], ['metal:gold', 'setting:woven', 4, 'Gold that moves like cloth.']],
+    dials: [['Weight', 'like air', 'heavy', 'm'], ['Height of the stone', 'low', 'proud', 'l'], ['Polish', 'soft', 'mirror', 'b']], ideal: { ring: '334', necklace: '245', earrings: '146', bracelet: '513', high: '464', cuff: '423', chain: '334' },
+    // the same bench without a stone
+    plain: { dials: [['Weight', 'like air', 'heavy', 'm'], ['Thickness', 'fine', 'bold', 'l'], ['Edges', 'soft', 'sharp', 'b']],
+      trouble: [['It turns the skin a little green in summer.', 'Change the alloy', 'Holiday photographs all over the world show green fingers.'], ['The clasp needs two people and a prayer.', 'Copy the old clasp from the archive', 'People wear it once, and never alone.'], ['The surface looks different on every single piece.', 'Let one person finish them all', 'Couples compare theirs at dinner. It ends badly.']],
+      life: ['Other metals', 'A smaller size', 'A piece for the museum'], talk: ['Someone was proposed to with it on television. She said yes to both.', 'People never take it off. That is the whole review.', 'It scratches if you look at it.', 'It spends most of its life in a box with the others.'] },
     trouble: [['The stone turns when nobody touches it.', 'Add a fourth claw', 'Someone looks down at dinner, and the stone is gone.'], ['The clasp needs two people and a prayer.', 'Copy the old clasp from the archive', 'People wear it once, and never alone.'], ['In daylight it is perfect. In restaurants it looks grey.', 'Cut a window behind the stone', 'It is returned by people who mostly go to restaurants.']],
     life: ['Other stones', 'A smaller size', 'A piece for the museum'], talk: ['Someone was proposed to with it on television. She said yes to both.', 'A client bought a second one, in case.', 'Daughters are asking their mothers to change the stone.', 'It spends most of its life in a safe, and not a loved one.'] },
   eyewear: { place: 'The fitting mirror', master: 'the optician', unit: 420,
@@ -189,6 +196,12 @@ const SAY = {
 /* ---------- reading a design: one digit for each choice ---------- */
 const setup = NOTES => { ['top', 'heart', 'base'].forEach((k, i) => { KIT.fragrance.parts[i].opts = NOTES[k].map(([n, f]) => O(n, n, { fresh: 'u2l1', floral: 'l2', warm: 'l1u1m1', smoky: 'b2r1' }[f])); }); };
 const digits = (c, d) => typeof d === 'string' && d.length === KIT[c].parts.length && [...d].every((x, i) => /\d/.test(x) && KIT[c].parts[i].opts[+x]);
+// jewelry without stones has a surface where the others have a setting
+const bare = (c, d) => c === 'jewelry' && d && KIT.jewelry.parts[1].opts[+d[1]].id === 'gold', SURFACE = 4;
+const fitsIn = (c, d, i, j) => c !== 'jewelry' || KIT.jewelry.parts[i].key !== 'setting' || (j >= SURFACE) === bare(c, d);
+const mend = (c, d, any) => { if (c !== 'jewelry' || !digits(c, d) || fitsIn(c, d, 3, +d[3])) return d; const n = KIT.jewelry.parts[3].opts.length; return d.slice(0, 3) + (bare(c, d) ? SURFACE + (any ? roll(n - SURFACE) : 0) : any ? roll(SURFACE) : 0) + d.slice(4); };
+const of = (c, d) => bare(c, d) ? { ...KIT[c], ...KIT[c].plain } : KIT[c];
+const askOf = (c, p, d) => p.key === 'setting' && bare(c, d) ? 'The surface' : p.ask;
 const picks = (c, d) => KIT[c].parts.map((p, i) => p.opts[+d[i]]);
 const chosen = (c, d) => Object.fromEntries(KIT[c].parts.map((p, i) => [p.key, p.opts[+d[i]].id]));
 const dirs = (c, d) => { const v = { l: 0, m: 0, u: 0, b: 0, r: 0 }; picks(c, d).forEach(o => { for (const k in o.a) v[k] += o.a[k]; }); return v; };
@@ -213,16 +226,16 @@ function ideal(c, first, a, seed) {
 }
 const bench = (v, t) => { const off = v.reduce((x, y, i) => x + Math.abs(y - t[i]), 0); return Math.max(-7, 7 - off * 1.9); };
 const roll = n => Math.floor(Math.random() * n);
-const random = c => KIT[c].parts.map(p => roll(p.opts.length)).join('');
+const random = c => mend(c, KIT[c].parts.map(p => roll(p.opts.length)).join(''), true);
 // the studio draws a few versions and picks the best one; better people see more, and avoid what fights
 function studio(c, talent, a, ok = () => true, lock = {}) {
   let best = null, bv = -1e9;
   for (let n = 0, tries = 0; n < 2 + talent / 16 && tries < 60; tries++) {
-    const d = KIT[c].parts.map((p, i) => lock[p.key] != null ? lock[p.key] : roll(p.opts.length)).join(''); if (!ok(d)) continue; n++;
+    const d = mend(c, KIT[c].parts.map((p, i) => lock[p.key] != null ? lock[p.key] : roll(p.opts.length)).join(''), true); if (!ok(d)) continue; n++;
     const v = fit(c, d, a) + pairs(c, d).reduce((t, p) => t + p.pts, 0) * talent / 90 - (costOf(c, d) - 1) * 3; if (v > bv) { bv = v; best = d; }
   }
   return best;
 }
-const api = { DIRS, AUD, KIT, TONES, METALS, CLIENTS, TAGS, RUNS, FACES, STAGES, SAY, setup, digits, picks, chosen, dirs, pairs, fit, costOf, ideal, bench, random, studio, roll };
+const api = { bare, fitsIn, mend, of, askOf, DIRS, AUD, KIT, TONES, METALS, CLIENTS, TAGS, RUNS, FACES, STAGES, SAY, setup, digits, picks, chosen, dirs, pairs, fit, costOf, ideal, bench, random, studio, roll };
 if (typeof module !== 'undefined') module.exports = api; else root.Atelier = api;
 })(this);

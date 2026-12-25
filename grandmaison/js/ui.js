@@ -178,6 +178,7 @@ function openMake(id, cat, fam) {
   if (cat === 'hotels') { const k = MAKE.hotels.kind.findIndex(o => !l.products.some(p => p.kind === o.id)); make.d = Math.max(0, k) + make.d.slice(1); }
   if (cat === 'bags') make.d = BAGS.findIndex(b => b.id === S.bagMood) + make.d.slice(1);
   if (cat === 'champagne') make.x = S.cellar.length - 1; if (cat === 'jewelry') make.x = 0;
+  make.d = T.mend(cat, make.d);
   drawMake();
 }
 function allowed(h, l, c, p, o) {
@@ -213,21 +214,21 @@ function special(h, c, o) {
 }
 function drawMake() {
   if (!S.themes.some(x => x[0] === make.theme)) make.theme = S.themes[0][0];
-  const h = cur(), c = make.cat, l = h.lines[c], K = T.KIT[c], o = order(), cost = E.launchCost(S, h, c, o), ok = E.canLaunch(S, h, c, o), kind = kindOf(o), v = T.dirs(c, make.d), W = T.AUD[make.aud], time = E.makeTime(S, c, o), known = S.book[c] || [], met = T.pairs(c, make.d);
+  const h = cur(), c = make.cat, l = h.lines[c], K = T.of(c, make.d), o = order(), cost = E.launchCost(S, h, c, o), ok = E.canLaunch(S, h, c, o), kind = kindOf(o), v = T.dirs(c, make.d), W = T.AUD[make.aud], time = E.makeTime(S, c, o), known = S.book[c] || [], met = T.pairs(c, make.d);
   const art = A.draw(c, kind, h.color, o.alt || o.leather, make.d);
   const compass = `<div class="compass">${Object.keys(T.DIRS).map(k => `<div class="${W.w[k] >= 2 ? 'want' : W.w[k] < 0 ? 'hate' : ''}"><span>${T.DIRS[k]}</span><i>${[1, 2, 3, 4, 5].map(i => `<u class="${i <= lean(v[k]) ? 'on' : ''}"></u>`).join('')}</i></div>`).join('')}</div>`;
   const steps = `<div class="tabs3">${['Design', K.place, 'Name'].map((n, i) => `<button class="${make.step === i ? 'on' : ''}" data-act="mkstep:${i}">${i + 1}. ${n}</button>`).join('')}</div>`;
   let body = '';
   if (make.step === 0) {
-    body = `<p class="sub">${wishLine(c)}</p><p class="label">Who is it for?</p><div class="chips">${Object.entries(T.AUD).map(([k, a]) => btn('mkaud:' + k, a.name, true, make.aud === k ? 'on' : '')).join('')}</div><p class="sub">${W.note} Happy with ${W.tier.map(i => PRICES[i].name.toLowerCase()).join(' to ')} prices${l.price < W.tier[0] || l.price > W.tier[1] ? `. <span class="bad">Your ${CATS[c].name.toLowerCase()} are ${PRICES[l.price].name.toLowerCase()}.</span>` : '.'}</p>
+    body = `<p class="sub">${wishLine(c)}</p><p class="label">Who is it for?</p><div class="chips">${Object.entries(T.AUD).map(([k, a]) => btn('mkaud:' + k, a.name, true, make.aud === k ? 'on' : '')).join('')}</div><p class="sub">${W.note} Happy with ${W.tier.map(i => PRICES[i].name.toLowerCase()).join(' to ')} prices${l.price < W.tier[0] || l.price > W.tier[1] ? `. <span class="bad">Your price for ${CATS[c].name.toLowerCase()} is ${PRICES[l.price].name.toLowerCase()}.</span>` : '.'}</p>
       ${c === 'watches' && l.move < 3 ? `<div class="acts">${btn('move', `Develop first: ${MOVEMENTS[l.move + 1].name.toLowerCase()} (${money(E.moveCost(S, h))}, ${MOVEMENTS[l.move + 1].time} quarters)`, S.cash >= E.moveCost(S, h), 'ghost')}</div>` : ''}
       ${c === 'yachts' ? special(h, c, o) : ''}
       ${c === 'rtw' ? `<p class="label">The theme</p><div class="chips">${S.themes.map(t => btn('mk1:theme:' + t[0], `${t[0]} <small style="color:inherit;opacity:.75">${STYLES[t[1]].toLowerCase()}</small>`, true, make.theme === t[0] ? 'on' : '')).join('')}</div><p class="label">The size of the show</p>${seg('mk3', SHOWS, make.scale)}<p class="sub">${SHOWS[make.scale].note}</p>` : ''}
-      ${K.parts.map((p, i) => { const sel = p.opts[+make.d[i]]; return `<p class="label">${p.ask}</p><div class="chips">${p.opts.map((q, j) => btn(`mkd:${i}:${j}`, p.key === 'col' ? `<i class="sw" style="background:${T.TONES[q.id] || h.color}"></i>${q.name}` : q.name, allowed(h, l, c, p, q), +make.d[i] === j ? 'on' : '')).join('')}</div><p class="sub">${hintFor(c, p, sel)}${locked(h, c, p)}</p>`; }).join('')}
+      ${K.parts.map((p, i) => { const sel = p.opts[+make.d[i]]; return `<p class="label">${T.askOf(c, p, make.d)}</p><div class="chips">${p.opts.map((q, j) => !T.fitsIn(c, make.d, i, j) ? '' : btn(`mkd:${i}:${j}`, p.key === 'col' ? `<i class="sw" style="background:${T.TONES[q.id] || h.color}"></i>${q.name}` : q.name, allowed(h, l, c, p, q), +make.d[i] === j ? 'on' : '')).join('')}</div><p class="sub">${hintFor(c, p, sel)}${locked(h, c, p)}</p>`; }).join('')}
       ${c !== 'yachts' ? special(h, c, o) : ''}`;
   }
   if (make.step === 1) {
-    body = `<p class="sub">Three things to get right. What is right depends on the design and on who it is for. You have <b>${make.tries}</b> ${make.tries === 1 ? 'trial' : 'trials'} left before it goes to the workshop.</p><div class="benchpic">${Look.bench(c, make.bench, T.TONES[T.chosen(c, make.d).col] || h.color)}</div>
+    body = `<p class="sub">Three things to get right. What is right depends on the design and on who it is for. You have <b>${make.tries}</b> ${make.tries === 1 ? 'trial' : 'trials'} left before it goes to the workshop.</p><div class="benchpic">${Look.bench(c, make.bench, T.TONES[T.chosen(c, make.d).col] || h.color, T.chosen(c, make.d))}</div>
       ${K.dials.map((q, i) => `<div class="dial"><div class="row"><b>${q[0]}</b>${make.said ? `<small class="${make.said[i][1]}">${make.said[i][0]}</small>` : ''}</div><div class="ticks">${[0, 1, 2, 3, 4, 5, 6].map(n => `<button class="${make.bench[i] === n ? 'on' : ''}" data-act="mkb:${i}:${n}" aria-label="${q[0]} ${n + 1} of 7"></button>`).join('')}</div><div class="row"><small>${q[1]}</small><small>${q[2]}</small></div></div>`).join('')}
       <div class="acts">${btn('mktry', make.tries ? `Ask ${K.master}` : 'No trials left', make.tries > 0, 'ghost')}</div>`;
   }
@@ -245,7 +246,7 @@ function drawMake() {
 }
 function askMaster() {
   const h = cur(), o = order(), t = T.ideal(make.cat, E.firstOf(S, make.cat, o), make.aud, E.seedOf(S, h)); make.tries--;
-  make.said = make.bench.map((v, i) => { const d = v - t[i], q = T.KIT[make.cat].dials[i]; return d === 0 ? ['exactly right', 'good'] : [`${Math.abs(d) > 1 ? 'much ' : 'a little '}too far towards “${d > 0 ? q[2] : q[1]}”`, Math.abs(d) > 1 ? 'bad' : '']; });
+  make.said = make.bench.map((v, i) => { const d = v - t[i], q = T.of(make.cat, make.d).dials[i]; return d === 0 ? ['exactly right', 'good'] : [`${Math.abs(d) > 1 ? 'much ' : 'a little '}too far towards “${d > 0 ? q[2] : q[1]}”`, Math.abs(d) > 1 ? 'bad' : '']; });
 }
 function autoMake() {
   const h = cur(), l = h.lines[make.cat], c = make.cat, tal = E.crewTalent(S, h), P = T.KIT[c].parts, can = d => P.every((p, i) => allowed(h, l, c, p, p.opts[+d[i]]));
@@ -261,7 +262,7 @@ const project = () => { const l = cur().lines[lcat]; return l && l.project; };
 const protoArt = (h, c, o) => A.draw(c, c === 'fragrance' ? E.family(E.spec(c, o.d).notes[2]) : c === 'rtw' ? D.THEMES.find(t => t[0] === o.theme)[1] : o.kind, h.color, o.alt || o.leather, o.d);
 function openProto(id, cat) { hid = id; lcat = cat; go = { tag: 1, run: 1, face: 0, stage: 0 }; drawProto(); }
 function drawProto() {
-  const h = cur(), l = h.lines[lcat], j = l && l.project; if (!j || !j.ready) return dlg.open && dlg.close(); const o = j.o, K = T.KIT[lcat], c = lcat, art = `<div class="wash"><div class="art">${protoArt(h, c, o)}</div></div>`;
+  const h = cur(), l = h.lines[lcat], j = l && l.project; if (!j || !j.ready) return dlg.open && dlg.close(); const o = j.o, K = T.of(lcat, o.d), c = lcat, art = `<div class="wash"><div class="art">${protoArt(h, c, o)}</div></div>`;
   if (o.trouble != null && !o.risk) { const x = K.trouble[o.trouble], q = E.quickCost(S, l); return show(`<div style="${tint(h.color)}">${art}<small>${esc(h.name)}. ${c === 'rtw' ? 'Backstage' : 'The prototype is on the table'}</small><h2>${esc(o.name)}</h2><p>${x[0]}</p>
     <div class="choices"><button data-act="pr:fix"><span>Go back and do it properly<small>one more season, and a better piece</small></span><span></span></button><button class="ghost" data-act="pr:quick" ${S.cash < q ? 'disabled' : ''}><span>${x[1]}<small>quick, and good enough</small></span><span>${money(q)}</span></button><button class="ghost" data-act="pr:risk"><span>Nobody will notice<small>they probably will</small></span><span></span></button></div>${btn('close', 'Decide later', true, 'link')}</div>`); }
   const cost = E.goCost(l, go), A2 = T.AUD[o.aud], tier = l.price + go.tag - 1, v = T.dirs(c, o.d), S2 = T.STAGES[go.stage], most = Object.keys(v).sort((a, b) => v[b] - v[a])[0], left2 = (c === 'champagne' ? 4 : 2) - (o.waits || 0), pick2 = (k, list, note) => `<div class="chips">${list.map((x, i) => btn(`prgo:${k}:${i}`, x.name, true, go[k] === i ? 'on' : '')).join('')}</div><p class="sub">${cap1(note)}.</p>`;
@@ -280,11 +281,11 @@ let page = null;
 function openProduct(id, cat, pid) { hid = id; page = { cat, pid, said: '' }; drawProduct(); }
 function drawProduct() {
   const h = cur(), l = h.lines[page.cat], p = l && l.products.find(x => x.id === page.pid); if (!p) return dlg.open && dlg.close();
-  const c = p.cat, K = T.KIT[c], a = T.AUD[p.aud], unit = E.unitPrice(S, h, l, p), age = S.q - p.born, kin = p.fam ? Object.values(h.lines).flatMap(z => z.products).filter(x => x.fam === p.fam && x !== p) : [], hist = p.hist || [], mx = Math.max(1, ...hist);
+  const c = p.cat, K = T.of(c, p.d), a = T.AUD[p.aud], unit = E.unitPrice(S, h, l, p), age = S.q - p.born, kin = p.fam ? Object.values(h.lines).flatMap(z => z.products).filter(x => x.fam === p.fam && x !== p) : [], hist = p.hist || [], mx = Math.max(1, ...hist);
   const n = Math.round(p.sold / Math.max(1, unit)), many = n >= 1e6 ? (n / 1e6).toFixed(1) + ' million' : n.toLocaleString('en');
   const action = (k, name, sub) => { const cost = E.tendCost(S, h, c, k), ok = E.tendable(S, p, k); return btn(`tend:${k}`, `${name}<br><small>${!ok ? (k === 'size' && p.n && p.n[1] >= 2 ? 'done' : (k === 'up' || k === 'down') && !(p.next > S.q) ? 'not possible' : 'too soon') : cost ? money(cost) : sub}</small>`, ok && S.cash >= cost, 'ghost'); };
   show(`<div class="studio" style="${tint(h.color)}"><div class="side"><div class="wash"><div class="art">${pic(p, h.color)}</div></div>
-      ${p.d ? `<ul class="specs">${T.picks(c, p.d).map((o, i) => `<li><small>${K.parts[i].ask}</small>${o.name}</li>`).join('')}</ul>` : ''}</div>
+      ${p.d ? `<ul class="specs">${T.picks(c, p.d).map((o, i) => `<li><small>${T.askOf(c, K.parts[i], p.d)}</small>${o.name}</li>`).join('')}</ul>` : ''}</div>
     <div class="desk"><small>${esc(h.name)}, ${when(p.born)}</small><h2>${esc(p.name)}</h2><p><span class="big">${Math.round(p.score)}</span> <b>${p.icon ? shine(p) : quality(p.score)}</b>${p.heat > 3 && p.score >= 55 ? ' · <span class="good">everybody is talking about it</span>' : p.heat < -3 ? ' · <span class="bad">piling up in the shops</span>' : p.trend > 0.3 && age <= 6 ? ' · <span class="good">word is spreading</span>' : p.trend < -0.3 && age <= 6 ? ' · <span class="bad">word is spreading, sadly</span>' : ''}</p>
       ${p.flaw != null && !p.flawAt ? `<div class="panel vow off"><p>${K.trouble[p.flaw][2]}</p><div class="acts">${action('repair', 'Repair every single one', '')}</div></div>` : ''}
       <table><tr><td>Sold last quarter</td><td>${money(p.last || 0)}</td></tr><tr><td>Sold in its life</td><td>${money(p.sold || 0)}${c === 'hotels' ? '' : n ? `<br><small>about ${many}</small>` : ''}</td></tr><tr><td>${c === 'hotels' ? 'A night costs' : 'One costs'}</td><td>${money(unit)}</td></tr>${a ? `<tr><td>Made for</td><td>${a.name}</td></tr>` : ''}</table>
@@ -457,7 +458,7 @@ function act(str) {
   else if (a.startsWith('mk')) {
     if (!make) return; const f = $('#pn'); if (f) make.name = f.value; const redesign = () => { make.said = null; };
     if (a === 'mk1') { make[x] = y; redesign(); } else if (a === 'mk3') make.scale = id; else if (a === 'mk4') make.x = id; else if (a === 'mkaud') { make.aud = x; redesign(); }
-    else if (a === 'mkd') { make.d = make.d.slice(0, id) + y + make.d.slice(id + 1); redesign(); } else if (a === 'mkb') { make.bench[id] = +y; make.said = null; } else if (a === 'mktry') { if (make.tries > 0) askMaster(); }
+    else if (a === 'mkd') { make.d = T.mend(make.cat, make.d.slice(0, id) + y + make.d.slice(id + 1)); redesign(); } else if (a === 'mkb') { make.bench[id] = +y; make.said = null; } else if (a === 'mktry') { if (make.tries > 0) askMaster(); }
     else if (a === 'mkstep') { make.step = id; drawMake(); dlg.scrollTop = 0; return; } else if (a === 'mkauto') { autoMake(); drawMake(); dlg.scrollTop = 0; return; } else if (a === 'mkfam') { make.fam = id || null; if (!id) make.name = ''; }
     return drawMake();
   }
