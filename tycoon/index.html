@@ -2,26 +2,39 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <title>Empire Tycoon</title>
+    <meta name="description" content="Start with one lemonade stand and build a world-wide empire: 20 businesses, managers, contracts and IPOs. Free, in your browser.">
+    <link rel="canonical" href="https://gitmez.com/tycoon/">
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>👑</text></svg>">
+    <meta property="og:type" content="website">
+    <meta property="og:url" content="https://gitmez.com/tycoon/">
+    <meta property="og:title" content="Empire Tycoon">
+    <meta property="og:description" content="Start with one lemonade stand and build a world-wide empire. Free, in your browser.">
+    <meta property="og:image" content="https://gitmez.com/images/tycoon-share.jpg">
+    <meta property="og:image:width" content="1200">
+    <meta property="og:image:height" content="630">
+    <meta name="twitter:card" content="summary_large_image">
+    <meta name="theme-color" content="#0a0f1f">
     <!-- Version stamp: run `node dev/bump-version.mjs` before every release so browsers
          load the new files instead of cached ones. -->
     <script type="importmap">
     { "imports": {
-        "./js/main.js": "./js/main.js?v=1",
-        "./js/state.js": "./js/state.js?v=1",
-        "./js/engine.js": "./js/engine.js?v=1",
-        "./js/ui.js": "./js/ui.js?v=1",
-        "./js/config.js": "./js/config.js?v=1",
-        "./js/utils.js": "./js/utils.js?v=1",
-        "./js/audio.js": "./js/audio.js?v=1"
+        "./js/main.js": "./js/main.js?v=2",
+        "./js/state.js": "./js/state.js?v=2",
+        "./js/engine.js": "./js/engine.js?v=2",
+        "./js/ui.js": "./js/ui.js?v=2",
+        "./js/config.js": "./js/config.js?v=2",
+        "./js/utils.js": "./js/utils.js?v=2",
+        "./js/audio.js": "./js/audio.js?v=2"
     } }
     </script>
-    <link rel="stylesheet" href="style.css?v=1">
+    <link rel="stylesheet" href="style.css?v=2">
 <script src="../sync.js?v=8"></script>
 </head>
 <body>
     <header id="top">
+        <a class="games" href="../games/" aria-label="Back to all games">←</a>
         <div class="brand">👑 <span>Empire</span></div>
         <div class="stat stat-cash"><small>Cash</small><b id="h-cash">$0</b><em id="h-income">+$0/s</em></div>
         <div class="stat"><small>Clout</small><b id="h-clout">🏅 0</b></div>
@@ -30,11 +43,11 @@
     </header>
 
     <nav id="tabs">
-        <button data-tab="empire" class="active">🏢 Empire</button>
-        <button data-tab="managers">🧑‍💼 Managers</button>
-        <button data-tab="contracts">📜 Contracts <span class="badge" id="b-contracts" hidden></span></button>
-        <button data-tab="boardroom">🏛️ Boardroom <span class="badge gold" id="b-boardroom" hidden></span></button>
-        <button data-tab="more">⚙️ More</button>
+        <button data-tab="empire" class="active"><i>🏢</i> Empire</button>
+        <button data-tab="managers"><i>🧑‍💼</i> Managers</button>
+        <button data-tab="contracts"><i>📜</i> Contracts <span class="badge" id="b-contracts" hidden></span></button>
+        <button data-tab="boardroom"><i>🏛️</i> Boardroom <span class="badge gold" id="b-boardroom" hidden></span></button>
+        <button data-tab="more"><i>⚙️</i> More</button>
     </nav>
 
     <main>
@@ -48,8 +61,8 @@
                     <button data-act="buymode" data-arg="next">Next ★</button>
                     <button data-act="buymode" data-arg="max">Max</button>
                 </div>
-                <button class="pill" id="btn-upgrades" data-act="upgradeall">⚡ Buy upgrades (0)</button>
-                <button class="pill" id="btn-autopilot" data-act="autopilot" hidden>🤖 Autopilot: off</button>
+                <button class="pill" id="btn-upgrades" data-act="upgradeall">⚡ <span>Buy </span>upgrades <b>(0)</b></button>
+                <button class="pill" id="btn-autopilot" data-act="autopilot" hidden>🤖 <span>Autopilot: </span><b>off</b></button>
             </div>
             <div id="sectors"></div>
         </section>
@@ -63,6 +76,6 @@
     <div id="toasts"></div>
     <div id="modal" hidden><div class="modal-card" id="modal-card"></div></div>
 
-    <script type="module" src="js/main.js?v=1"></script>
+    <script type="module" src="js/main.js?v=2"></script>
 </body>
 </html>

@@ -14,7 +14,8 @@ function freshRun() {
         contracts: { offers: [], active: [] },
         nextContractAt: 20,
         buffs: [],                                     // { name, mult, until, sector }
-        runTime: 0
+        runTime: 0,
+        stake: 1                                       // share of the next IPO you still own (investors)
     };
 }
 
@@ -22,13 +23,15 @@ function freshRun() {
 function fresh() {
     return {
         ...freshRun(),
-        version: 1,
+        version: 2,
         time: 0,                                       // seconds played in total (the game clock)
         earnedAll: 0,
         shares: 0,                                     // unspent
         sharesTotal: 0,                                // earned ever (this is what boosts income)
         ipoCount: 0,
         clout: 0,
+        hq: 0,                                         // World HQ phases built
+        wonAt: 0,                                      // seconds played when the HQ was finished
         boardroom: {},                                 // perk id -> level
         roster: {},                                    // manager id -> { stars, level }
         slots: Object.fromEntries(SECTORS.map(s => [s.id, [null, null]])),
@@ -42,7 +45,7 @@ function fresh() {
         eventData: null,
         achievements: {},
         stats: { contractsDone: 0, bubbles: 0, upgradesBought: 0, events: 0, purchases: 0 },
-        settings: { buy: 1, autopilot: false, sound: true },
+        settings: { buy: 1, autopilot: false, sound: true, folded: [] },
         lastSave: Date.now()
     };
 }

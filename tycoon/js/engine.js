@@ -6,7 +6,7 @@ import { fmt, fmtTime } from './utils.js';
 
 const {
     BUSINESSES, SECTORS, MANAGERS, RARITY, TRAITS, BOARDROOM, EVENTS, ACHIEVEMENTS,
-    MILESTONES, MILESTONE_MULT, UPGRADES, SECTOR_BONUS
+    MILESTONES, MILESTONE_MULT, UPGRADES, SECTOR_BONUS, HQ
 } = C;
 
 const SAVE_KEY = 'empireV1';
@@ -32,6 +32,10 @@ export const lvl = (id) => G.boardroom[id] || 0;
 let cache = null;
 export function dirty() { cache = null; }
 
+// Product of one effect (income, managers) over the World HQ phases built so far
+const hqMult = (key) => HQ.slice(0, G.hq).reduce((m, x) => m * (x[key] || 1), 1);
+export const activeContractMax = () => C.CONTRACT_MAX_ACTIVE + HQ.slice(0, G.hq).reduce((n, x) => n + (x.contracts || 0), 0);
+
 const milestoneMult = (n) => MILESTONES.reduce((m, t) => (n >= t ? m * MILESTONE_MULT : m), 1);
 const upgradeMult = (i) => { let m = 1; for (let j = 0; j < G.upg[i]; j++) m *= UPGRADES[j].mult; return m; };
 
@@ -42,7 +46,7 @@ export function managerPower(mid, s) {
     const def = MANAGER_BY_ID[mid], r = G.roster[mid];
     if (!def || !r) return null;
     const match = def.sector === s ? 1 : C.OFF_SECTOR_EFFECT;
-    const power = RARITY[def.rarity].power * (1 + 0.15 * (r.stars - 1));
+    const power = RARITY[def.rarity].power * (1 + 0.15 * (r.stars - 1)) * hqMult('managers');
     return {
         def, r, match, power,
         income: C.MANAGER_INCOME_PER_LEVEL * r.level * power * match,   // added to the sector multiplier
@@ -58,6 +62,12 @@ export function sectorMin(s) {
 export function sectorTier(s) {
     const m = sectorMin(s);
     return SECTOR_BONUS.filter(t => m >= t.at).length;
+}
+
+// Income multiplier from Shares: +2% each up to SHARE_FULL, then slower
+export function shareMult(total = G.sharesTotal) {
+    const x = total <= C.SHARE_FULL ? total : C.SHARE_FULL * Math.pow(total / C.SHARE_FULL, C.SHARE_POWER);
+    return 1 + C.SHARE_BONUS * x;
 }
 
 function build() {
@@ -87,7 +97,7 @@ function build() {
         c.sectorInc[b.sector] += c.bizInc[b.id];
     });
     const ach = Object.values(G.achievements).filter(Boolean).length;
-    c.global = (1 + C.SHARE_BONUS * G.sharesTotal) * (1 + 0.1 * lvl('efficiency'))
+    c.global = shareMult() * (1 + 0.1 * lvl('efficiency')) * (1 + 0.1 * lvl('fund')) * hqMult('income')
         * (1 + C.ACH_BONUS * ach) * (1 + c.banker);
     c.costMult = Math.max(0.4, 1 - 0.03 * lvl('frugal'));
     return c;
@@ -212,10 +222,13 @@ function checkSectorBonuses() {
     });
 }
 
-// The click: worth a couple of seconds of income (at least $1), so it matters at the start
-export const hustleValue = () => Math.max(1, income(false) * 1.5);
+// The click: a small slice of your income (at least $1), so it matters most at the start
+export const hustleValue = () => Math.max(1, income(false) * C.HUSTLE_SECONDS);
+let lastHustle = -1;
 export function hustle() {
-    const x = hustleValue();
+    const now = Date.now() / 1000;
+    const x = now - lastHustle >= C.HUSTLE_MIN_GAP ? hustleValue() : 1;
+    if (x > 1) lastHustle = now;
     addCash(x);
     G.stats.hustles = (G.stats.hustles || 0) + 1;
     hooks.sound('click');
@@ -350,7 +363,7 @@ export const contractReward = (c) => ({
 
 export function acceptContract(id) {
     const k = G.contracts.offers.findIndex(c => c.id === id);
-    if (k < 0 || G.contracts.active.length >= C.CONTRACT_MAX_ACTIVE) return false;
+    if (k < 0 || G.contracts.active.length >= activeContractMax()) return false;
     const c = G.contracts.offers.splice(k, 1)[0];
     c.accepted = true;
     if (c.type === 'rush') {
@@ -406,7 +419,12 @@ const eventApi = {
     addCash: (x) => addCash(x),
     addClout: (x) => addClout(x),
     addBuff,
-    pickSector: () => Math.floor(Math.random() * SECTORS.length),
+    galaClout: () => 3 + G.ipoCount,
+    sectorShares: () => { const inc = mods().sectorInc, sum = inc.reduce((a, b) => a + b, 0) || 1; return inc.map(x => x / sum); },
+    pickSector: () => {
+        const earning = SECTORS.map((_, s) => s).filter(s => eventApi.sectorShares()[s] >= 0.05);   // worth talking about
+        return earning[Math.floor(Math.random() * earning.length)] || 0;
+    },
     randomSectorName: () => SECTORS[G.eventData ? G.eventData.sector : 0].name
 };
 
@@ -417,7 +435,8 @@ function tickEvents() {
     }
     if (G.time < G.nextEventAt || income(false) <= 0) return;
     G.nextEventAt = G.time + C.EVENT_INTERVAL_MIN + Math.random() * C.EVENT_INTERVAL_SPREAD;
-    const ev = EVENTS[Math.floor(Math.random() * EVENTS.length)];
+    const pool = EVENTS.filter(x => !x.canFire || x.canFire(G, eventApi));
+    const ev = pool[Math.floor(Math.random() * pool.length)];
     if (ev.onShow) ev.onShow(G, eventApi);
     pendingChoice = {
         event: ev,
@@ -438,8 +457,8 @@ export function resolveChoice(index) {
     if (!pendingChoice) return;
     if (!canChoose(index)) index = pendingChoice.defaultIndex;
     const ev = pendingChoice.event;
-    ev.choices[index].effect(G, eventApi);
-    hooks.notify(ev.name, ev.choices[index].label, ev.type === 'good' ? 'positive' : 'negative', 3000);
+    const outcome = ev.choices[index].effect(G, eventApi);
+    hooks.notify(ev.name, outcome || ev.choices[index].label, ev.type === 'good' ? 'positive' : 'negative', 3000);
     pendingChoice = null;
     hooks.choiceClosed();
     hooks.update();
@@ -479,11 +498,14 @@ export function claimBubble() {
 }
 
 // ===== IPO (prestige) & BOARDROOM =====
-export const ipoGain = () => Math.floor(Math.sqrt(G.earnedRun / C.IPO_BASE));
+// Shares for a result: in full up to GAIN_FULL, then slower, so the late game stays a game
+export const softShares = (raw) => (raw <= C.GAIN_FULL ? raw : C.GAIN_FULL + C.GAIN_STEP * Math.log10(raw / C.GAIN_FULL));
+export const ipoGain = () => Math.floor(softShares(Math.sqrt(G.earnedRun / C.IPO_BASE)) * G.stake + 1e-9);
 export const canIPO = () => ipoGain() >= 1;
 export function nextIpoShareAt() {   // earnings needed for one more Share than now
-    const g = ipoGain() + 1;
-    return g * g * C.IPO_BASE;
+    const want = (ipoGain() + 1) / G.stake;
+    const raw = want <= C.GAIN_FULL ? want : C.GAIN_FULL * Math.pow(10, (want - C.GAIN_FULL) / C.GAIN_STEP);
+    return raw * raw * C.IPO_BASE;
 }
 
 export function doIPO() {
@@ -517,6 +539,23 @@ export function buyBoardroom(id) {
     G.boardroom[id] = lvl(id) + 1;
     dirty();
     hooks.sound('upgrade');
+    hooks.update();
+    return true;
+}
+
+// ===== WORLD HQ (the final goal) =====
+export const nextHQ = () => HQ[G.hq] || null;
+export function buildHQ() {
+    const x = nextHQ();
+    if (!x || G.shares < x.cost) return false;
+    G.shares -= x.cost;
+    G.hq++;
+    if (G.hq === HQ.length) G.wonAt = G.time;
+    dirty();
+    checkAchievements();
+    hooks.sound('ipo');
+    if (G.hq < HQ.length) hooks.notify(`${x.icon} ${x.name} is built`, x.desc, 'positive', 6000);
+    save();
     hooks.update();
     return true;
 }
@@ -561,18 +600,29 @@ const CHECKS = {
     contracts50: () => G.stats.contractsDone >= 50,
     bubbles10: () => G.stats.bubbles >= 10,
     ipo1: () => G.ipoCount >= 1,
-    ipo5: () => G.ipoCount >= 5
+    ipo5: () => G.ipoCount >= 5,
+    ipo15: () => G.ipoCount >= 15,
+    own300: () => G.biz.some(n => n >= 300),
+    bonusAll: () => SECTORS.every((_, s) => sectorTier(s) >= SECTOR_BONUS.length),
+    roster20: () => Object.keys(G.roster).length >= MANAGERS.length,
+    level20: () => Object.values(G.roster).some(r => r.level >= 20),
+    contracts200: () => G.stats.contractsDone >= 200,
+    bubbles50: () => G.stats.bubbles >= 50,
+    shares1k: () => G.sharesTotal >= 1000,
+    shares10k: () => G.sharesTotal >= 10000,
+    cash1no: () => G.earnedAll >= 1e30,
+    hq1: () => G.hq >= 1,
+    hq5: () => G.hq >= HQ.length
 };
 export const achievementCount = () => Object.values(G.achievements).filter(Boolean).length;
 export function checkAchievements() {
-    for (const k in CHECKS) {
-        if (!G.achievements[k] && CHECKS[k]()) {
-            G.achievements[k] = true;
-            dirty();
-            hooks.sound('milestone');
-            hooks.notify(`${ACHIEVEMENTS[k].icon} ${ACHIEVEMENTS[k].name}`, `${ACHIEVEMENTS[k].desc} (+${C.ACH_BONUS * 100}% income)`, 'positive', 5000);
-        }
-    }
+    const fresh = Object.keys(CHECKS).filter(k => !G.achievements[k] && CHECKS[k]());
+    if (!fresh.length) return;
+    for (const k of fresh) G.achievements[k] = true;
+    dirty();
+    hooks.sound('milestone');
+    if (fresh.length > 2) hooks.notify(`🏆 ${fresh.length} trophies unlocked`, `+${Math.round(fresh.length * C.ACH_BONUS * 100)}% income`, 'positive', 5000);
+    else for (const k of fresh) hooks.notify(`${ACHIEVEMENTS[k].icon} ${ACHIEVEMENTS[k].name}`, `${ACHIEVEMENTS[k].desc} (+${C.ACH_BONUS * 100}% income)`, 'positive', 5000);
 }
 
 // ===== TIME =====
@@ -630,22 +680,62 @@ export function save() {
 }
 save.disabled = false;
 
+// Saves can come from a code someone else made, so every value is checked: numbers must be
+// numbers and names must be ones the game knows. Nothing from a save reaches the page as HTML.
+const num = (v, max = Number.MAX_VALUE) => (typeof v === 'number' && isFinite(v) ? Math.min(max, Math.max(0, v)) : 0);
+const int = (v, max) => Math.floor(num(v, max));
+const obj = (v) => (v && typeof v === 'object' ? v : {});
+const arr = (v) => (Array.isArray(v) ? v : []);
+const BUFFS = ['Frenzy', 'Loan repayments', 'Inspection', 'Viral campaign', 'Investor stake', 'Price war', 'Market leader'];
+
+function cleanContract(c) {
+    if (!c || typeof c !== 'object' || !['rush', 'diversify', 'build'].includes(c.type)) return null;
+    const out = { id: int(c.id), accepted: c.accepted === true, expires: num(c.expires), type: c.type, minutes: num(c.minutes, 60), clout: int(c.clout, 100) };
+    if (c.type === 'build') { out.biz = int(c.biz, BUSINESSES.length - 1); out.target = int(c.target, 1e6); }
+    if (c.type === 'diversify') { out.sector = int(c.sector, SECTORS.length - 1); out.target = int(c.target, 1e6); }
+    if (c.type === 'rush' && out.accepted) { out.start = num(c.start); out.need = num(c.need); out.endsAt = num(c.endsAt); }
+    return out;
+}
+
 function applySave(data) {
-    const base = {}; resetAll(); Object.assign(base, G);
-    for (const k of Object.keys(base)) {
-        if (data[k] === undefined) continue;
-        if (base[k] && typeof base[k] === 'object' && !Array.isArray(base[k])) G[k] = { ...base[k], ...data[k] };
-        else G[k] = data[k];
+    resetAll();
+    for (const k of ['cash', 'earnedRun', 'earnedAll', 'time', 'runTime', 'clout', 'shares', 'sharesTotal', 'nextContractAt', 'nextEventAt', 'nextBubbleAt', 'bubbleUntil', 'wonAt', 'lastSave'])
+        if (data[k] !== undefined) G[k] = num(data[k]);
+    for (const k of ['ipoCount', 'recruits', 'pity', 'contractSeq']) if (data[k] !== undefined) G[k] = int(data[k]);
+    G.hq = int(data.hq, HQ.length);
+    G.stake = data.stake === undefined ? 1 : Math.max(0.05, num(data.stake, 1));
+    G.biz = BUSINESSES.map((_, i) => int(arr(data.biz)[i], 1e5));
+    G.upg = BUSINESSES.map((_, i) => int(arr(data.upg)[i], UPGRADES.length));
+    G.sectorAwards = SECTORS.map((_, i) => int(arr(data.sectorAwards)[i], SECTOR_BONUS.length));
+    for (const id in BOARDROOM) { const l = int(obj(data.boardroom)[id], BOARDROOM[id].max); if (l) G.boardroom[id] = l; }
+    for (const def of MANAGERS) {
+        const r = obj(data.roster)[def.id];
+        if (r) G.roster[def.id] = { stars: Math.max(1, int(r.stars, C.MANAGER_MAX_STARS)), level: Math.max(1, int(r.level, C.MANAGER_MAX_LEVEL)) };
     }
-    // Keep arrays the right length if businesses were ever added
-    G.biz = BUSINESSES.map((_, i) => +G.biz[i] || 0);
-    G.upg = BUSINESSES.map((_, i) => +G.upg[i] || 0);
-    G.sectorAwards = SECTORS.map((_, i) => +G.sectorAwards[i] || 0);
-    for (const s of SECTORS) {
-        const row = G.slots[s.id] || [];
-        G.slots[s.id] = [row[0] || null, row[1] || null];
+    const used = new Set();
+    for (const s of SECTORS) G.slots[s.id] = [0, 1].map(k => {
+        const mid = arr(obj(data.slots)[s.id])[k];
+        if (typeof mid !== 'string' || !Object.hasOwn(G.roster, mid) || used.has(mid)) return null;
+        used.add(mid);
+        return mid;
+    });
+    G.buffs = arr(data.buffs).filter(b => b && BUFFS.includes(b.name))
+        .map(b => ({ name: b.name, mult: num(b.mult, 10), until: num(b.until, G.time + 900), sector: Number.isInteger(b.sector) && SECTORS[b.sector] ? b.sector : null }));
+    const K = obj(data.contracts);
+    G.contracts = { offers: arr(K.offers).map(cleanContract).filter(Boolean).slice(0, 10), active: arr(K.active).map(cleanContract).filter(Boolean).slice(0, 3) };
+    for (const k in ACHIEVEMENTS) if (obj(data.achievements)[k]) G.achievements[k] = true;
+    for (const k of [...Object.keys(G.stats), 'hustles']) G.stats[k] = int(obj(data.stats)[k]);
+    const S = obj(data.settings);
+    G.settings = {
+        buy: [1, 10, 100, 'next', 'max'].includes(S.buy) ? S.buy : 1, autopilot: S.autopilot === true, sound: S.sound !== false,
+        folded: arr(S.folded).filter(x => Number.isInteger(x) && SECTORS[x])
+    };
+    // Version 1 paid out Shares without limit; put very large amounts on today's scale
+    if (num(data.version) < 2 && G.sharesTotal > C.GAIN_FULL) {
+        const f = softShares(G.sharesTotal) / G.sharesTotal;
+        G.sharesTotal = Math.floor(G.sharesTotal * f);
+        G.shares = Math.floor(G.shares * f);
     }
-    if (!G.contracts || !Array.isArray(G.contracts.offers)) G.contracts = { offers: [], active: [] };
     dirty();
 }
 

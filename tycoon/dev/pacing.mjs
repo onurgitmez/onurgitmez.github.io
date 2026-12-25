@@ -77,9 +77,11 @@ function decide() {
 }
 
 function spendShares() {
-    const order = ['efficiency', 'seed', 'frugal', 'suite', 'headhunter', 'bureau', 'autopilot', 'offline'];
+    while (G.boardroom.suite && E.nextHQ() && G.shares >= E.nextHQ().cost) { E.buildHQ(); console.log(`   HQ phase ${G.hq} after ${(G.time / 3600).toFixed(1)}h`); }
+    const order = ['fund', 'efficiency', 'seed', 'frugal', 'suite', 'headhunter', 'bureau', 'autopilot', 'offline'];
     for (let guard = 0; guard < 50; guard++) {
-        const pick = order.filter(id => E.lvl(id) < BOARDROOM[id].max && G.shares >= E.boardroomCost(id))
+        const pick = order.filter(id => E.lvl(id) < BOARDROOM[id].max && G.shares >= E.boardroomCost(id)
+            && !(id === 'fund' && E.nextHQ() && E.boardroomCost(id) > E.nextHQ().cost * 0.05))   // save up for the HQ
             .sort((a, b) => E.boardroomCost(a) - E.boardroomCost(b))[0];
         if (!pick) break;
         E.buyBoardroom(pick);
@@ -93,7 +95,6 @@ for (let run = 1; run <= RUNS; run++) {
     const startShares = G.sharesTotal;
     const hit = {};      // milestones for this run: name -> minutes
     let t = 0, ipoAt = null;
-    const target = () => Math.max(25, Math.ceil(G.sharesTotal * 1.0));   // IPO once it would at least double your Shares
     while (t < (CAP_MIN && run === 1 ? CAP_MIN * 60 : MAX_RUN_HOURS * 3600)) {
         E.advance(DT);
         t += DT;
@@ -107,7 +108,11 @@ for (let run = 1; run <= RUNS; run++) {
             const top = BUSINESSES.filter(b => G.biz[b.id] > 0).pop();
             console.log(`  ${String(t / 60).padStart(5)}m  income ${E.income(false).toExponential(2)}/s  earned ${G.earnedRun.toExponential(2)}  top: ${top ? top.name : '-'}  gain ${E.ipoGain()}`);
         }
-        if (!CAP_MIN && E.ipoGain() >= target() && t > 600) { ipoAt = t; break; }
+        // After the first run: go public once Shares per minute stop rising (what a good player does)
+        const perMin = E.ipoGain() / (t + 120);
+        if (perMin > (hit.best || 0)) { hit.best = perMin; hit.bestAt = t; }
+        const stalled = run > 1 && E.ipoGain() >= 10 && t > 600 && perMin < hit.best * 0.93;
+        if (!CAP_MIN && ((run === 1 && E.ipoGain() >= 25) || stalled)) { ipoAt = t; break; }
     }
     const gain = E.ipoGain();
     rows.push({

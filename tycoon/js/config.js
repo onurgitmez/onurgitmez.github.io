@@ -51,7 +51,13 @@ export const SECTOR_BONUS = [
     { at: 100, mult: 5,   clout: 8 }
 ];
 
-export const SHARE_BONUS = 0.02;      // +2% income per Share earned
+export const SHARE_BONUS = 0.02;      // +2% income per Share earned, up to SHARE_FULL Shares...
+export const SHARE_FULL = 500;
+export const SHARE_POWER = 0.5;        // ...after that each further Share adds less (4x the Shares = 2x the bonus)
+export const GAIN_FULL = 400;          // an IPO pays in full up to this many Shares
+export const GAIN_STEP = 400;          // beyond it, every 10x of the result adds this many more
+export const HUSTLE_SECONDS = 0.1;     // one click is worth this many seconds of income (at least $1)
+export const HUSTLE_MIN_GAP = 0.07;    // faster clicks (auto-clickers) are only worth $1
 export const ACH_BONUS = 0.01;        // +1% income per achievement
 export const IPO_BASE = 1e13;          // shares gained = floor(sqrt(earnedThisRun / IPO_BASE))
 export const OFFLINE_BASE_HOURS = 8;
@@ -123,8 +129,18 @@ export const BOARDROOM = {
     autopilot:  { name: '🤖 Autopilot',        max: 2,  cost: (l) => 40 + 80 * l,
                   desc: (l) => l === 0 ? 'Unlocks auto-buy for businesses (best payback first)' : 'Autopilot also buys upgrades' },
     offline:    { name: '🌙 Night Shift',      max: 4,  cost: (l) => 15 * (l + 1),
-                  desc: () => '+4 hours of offline earnings' }
+                  desc: () => '+4 hours of offline earnings' },
+    fund:       { name: '🧪 Research Fund',    max: 100, cost: (l) => Math.ceil(40 * Math.pow(1.22, l)),
+                  desc: () => '+10% income from everything. There is always another level' }
 };
+// The final goal: five phases, paid in Shares, kept forever.
+export const HQ = [
+    { name: 'The Plot',        icon: '🗺️', cost: 500,   desc: 'A third active contract', contracts: 1 },
+    { name: 'The Foundations', icon: '🏗️', cost: 1500,  desc: '+25% income', income: 1.25 },
+    { name: 'The Tower',       icon: '🏢', cost: 4000,  desc: 'Managers are 25% stronger', managers: 1.25 },
+    { name: 'The Skybridge',   icon: '🌉', cost: 10000, desc: '+50% income', income: 1.5 },
+    { name: 'The Crown',       icon: '👑', cost: 25000, desc: 'You win the game, and all income doubles', income: 2 }
+];
 export const SEED_CASH = [0, 2e3, 2e4, 2e5, 2e6, 2e7];
 
 // ===== CONTRACTS =====
@@ -146,53 +162,61 @@ export const EVENT_INTERVAL_MIN = 240;
 export const EVENT_INTERVAL_SPREAD = 180;
 export const EVENT_TIMEOUT = 90;
 
+// Every choice should be a real one: amounts below are minutes of income.
 export const EVENTS = [
     {
         id: 'loan', name: '🏦 Bank Loan Offer', type: 'good',
-        desc: (G, api) => `A bank offers $${api.fmt(min(G, api, 8))} right now. The repayments cost you 20% of income for 3 minutes.`,
+        desc: (G, api) => `A bank offers $${api.fmt(min(G, api, 6))} right now. Repayments cost you 40% of income for 15 minutes: about the same in the end, but you can invest it today.`,
         choices: [
-            { label: 'Take the loan', effect: (G, api) => { api.addCash(min(G, api, 8)); api.addBuff('Loan repayments', 0.8, 180); } },
+            { label: 'Take the loan', effect: (G, api) => { api.addCash(min(G, api, 6)); api.addBuff('Loan repayments', 0.6, 900); } },
             { label: 'Decline', def: true, effect: () => {} }
         ]
     },
     {
         id: 'inspector', name: '🧾 Surprise Inspection', type: 'bad',
-        desc: (G, api) => `An inspector finds paperwork problems. Pay a $${api.fmt(min(G, api, 3))} fine, or accept −25% income for 2 minutes.`,
+        desc: (G, api) => `An inspector finds paperwork problems. Settle for $${api.fmt(min(G, api, 1))}, or fight it: half the time you win, otherwise you lose 50% of income for 5 minutes.`,
         choices: [
-            { label: 'Pay the fine', can: (G, api) => G.cash >= min(G, api, 3), effect: (G, api) => api.addCash(-min(G, api, 3)) },
-            { label: 'Fight it', def: true, effect: (G, api) => api.addBuff('Inspection', 0.75, 120) }
+            { label: 'Settle', can: (G, api) => G.cash >= min(G, api, 1), effect: (G, api) => api.addCash(-min(G, api, 1)) },
+            { label: 'Fight it', def: true, effect: (G, api) => {
+                if (Math.random() < 0.5) return 'You won the case!';
+                api.addBuff('Inspection', 0.5, 300);
+                return 'You lost the case: −50% income for 5 minutes';
+            } }
         ]
     },
     {
         id: 'viral', name: '📱 Viral Trend', type: 'good',
-        desc: (G, api) => `${api.randomSectorName()} is trending. Fund a campaign for $${api.fmt(min(G, api, 5))}: that sector earns ×3 for 90 seconds.`,
+        // Only sectors that already earn can trend
+        canFire: (G, api) => api.sectorShares().some(x => x > 0),
         onShow: (G, api) => { G.eventData = { sector: api.pickSector() }; },
+        desc: (G, api) => `${api.randomSectorName()} is trending. It makes ${Math.round(api.sectorShares()[G.eventData.sector] * 100)}% of your income. Fund a campaign for $${api.fmt(min(G, api, 2))} and it earns ×3 for 3 minutes.`,
         choices: [
-            { label: 'Fund the campaign', can: (G, api) => G.cash >= min(G, api, 5), effect: (G, api) => { api.addCash(-min(G, api, 5)); api.addBuff('Viral campaign', 3, 90, G.eventData.sector); } },
+            { label: 'Fund the campaign', can: (G, api) => G.cash >= min(G, api, 2), effect: (G, api) => { api.addCash(-min(G, api, 2)); api.addBuff('Viral campaign', 3, 180, G.eventData.sector); } },
             { label: 'Ignore it', def: true, effect: () => {} }
         ]
     },
     {
         id: 'investor', name: '💸 Angel Investor', type: 'good',
-        desc: (G, api) => `An investor wants a stake: $${api.fmt(min(G, api, 15))} now, but −10% income for 10 minutes.`,
+        desc: (G, api) => `An investor offers $${api.fmt(min(G, api, 15))} now for a stake: your next IPO pays 8% fewer Shares.`,
         choices: [
-            { label: 'Accept', effect: (G, api) => { api.addCash(min(G, api, 15)); api.addBuff('Investor stake', 0.9, 600); } },
+            { label: 'Sell a stake', effect: (G, api) => { api.addCash(min(G, api, 15)); G.stake *= 0.92; } },
             { label: 'Decline', def: true, effect: () => {} }
         ]
     },
     {
         id: 'pricewar', name: '⚔️ Price War', type: 'bad',
-        desc: (G, api) => `A rival undercuts you. Match their prices for $${api.fmt(min(G, api, 4))}, or lose 35% of income for 90 seconds.`,
+        desc: (G, api) => `A rival undercuts you. Match their prices for $${api.fmt(min(G, api, 2))}, crush them for $${api.fmt(min(G, api, 5))} and earn +60% for 10 minutes, or lose 35% of income for 6 minutes.`,
         choices: [
-            { label: 'Match prices', can: (G, api) => G.cash >= min(G, api, 4), effect: (G, api) => api.addCash(-min(G, api, 4)) },
-            { label: 'Let it slide', def: true, effect: (G, api) => api.addBuff('Price war', 0.65, 90) }
+            { label: 'Match prices', can: (G, api) => G.cash >= min(G, api, 2), effect: (G, api) => api.addCash(-min(G, api, 2)) },
+            { label: 'Crush them', can: (G, api) => G.cash >= min(G, api, 5), effect: (G, api) => { api.addCash(-min(G, api, 5)); api.addBuff('Market leader', 1.6, 600); } },
+            { label: 'Let it slide', def: true, effect: (G, api) => api.addBuff('Price war', 0.65, 360) }
         ]
     },
     {
         id: 'gala', name: '🎗️ Charity Gala', type: 'good',
-        desc: (G, api) => `Host a gala for $${api.fmt(min(G, api, 6))} and earn 3 Clout.`,
+        desc: (G, api) => `Host a gala for $${api.fmt(min(G, api, 5))} and earn ${api.galaClout()} Clout.`,
         choices: [
-            { label: 'Host it', can: (G, api) => G.cash >= min(G, api, 6), effect: (G, api) => { api.addCash(-min(G, api, 6)); api.addClout(3); } },
+            { label: 'Host it', can: (G, api) => G.cash >= min(G, api, 5), effect: (G, api) => { api.addCash(-min(G, api, 5)); api.addClout(api.galaClout()); } },
             { label: 'Skip', def: true, effect: () => {} }
         ]
     }
@@ -219,5 +243,17 @@ export const ACHIEVEMENTS = {
     contracts50:{ name: 'Fixer',              desc: 'Complete 50 contracts', icon: '🗂️' },
     bubbles10:  { name: 'Opportunist',        desc: 'Catch 10 opportunities', icon: '🎁' },
     ipo1:       { name: 'Going Public',       desc: 'Complete your first IPO', icon: '📣' },
-    ipo5:       { name: 'Serial Founder',     desc: 'Complete 5 IPOs', icon: '🔁' }
+    ipo5:       { name: 'Serial Founder',     desc: 'Complete 5 IPOs', icon: '🔁' },
+    ipo15:      { name: 'Wall Street Regular', desc: 'Complete 15 IPOs', icon: '🏦' },
+    own300:     { name: 'On Every Corner',    desc: 'Own 300 of one business', icon: '🗺️' },
+    bonusAll:   { name: 'Total Monopoly',     desc: 'Earn the ×5 bonus in every sector', icon: '🎩' },
+    roster20:   { name: 'Dream Team',         desc: 'Recruit all 20 managers', icon: '👥' },
+    level20:    { name: 'Living Legend',      desc: 'Raise a manager to level 20', icon: '🧙' },
+    contracts200:{ name: 'Signed, Sealed',    desc: 'Complete 200 contracts', icon: '🖋️' },
+    bubbles50:  { name: 'Eagle Eye',          desc: 'Catch 50 opportunities', icon: '🦅' },
+    shares1k:   { name: 'Major Shareholder',  desc: 'Earn 1,000 Shares in total', icon: '📈' },
+    shares10k:  { name: 'Market Maker',       desc: 'Earn 10,000 Shares in total', icon: '🏛️' },
+    cash1no:    { name: 'More Than Everything', desc: 'Earn $1 nonillion in total', icon: '🪐' },
+    hq1:        { name: 'Breaking Ground',    desc: 'Buy the plot for your World HQ', icon: '🚧' },
+    hq5:        { name: 'Top of the World',   desc: 'Finish the World HQ', icon: '🏆' }
 };

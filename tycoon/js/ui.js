@@ -6,7 +6,7 @@ import * as C from './config.js';
 import { fmt, fmtTime } from './utils.js';
 import { setSoundEnabled } from './audio.js';
 
-const { BUSINESSES, SECTORS, MANAGERS, RARITY, TRAITS, BOARDROOM, ACHIEVEMENTS, MILESTONES, SECTOR_BONUS } = C;
+const { BUSINESSES, SECTORS, MANAGERS, RARITY, TRAITS, BOARDROOM, ACHIEVEMENTS, MILESTONES, SECTOR_BONUS, HQ } = C;
 
 const $ = (sel, root = document) => root.querySelector(sel);
 const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
@@ -17,6 +17,8 @@ function el(html) {
 }
 const esc = (s) => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const money = (n) => '$' + fmt(n, n < 10 ? 2 : n < 100 ? 1 : 0);
+
+const setText = (node, text) => { if (node.textContent !== text) node.textContent = text; };
 
 let currentTab = 'empire';
 const sectorRefs = [];
@@ -33,7 +35,7 @@ function buildEmpire() {
         const section = el(`
             <section class="sector" style="--sc:${sec.color}" hidden>
                 <div class="sec-head">
-                    <div class="sec-title"><span class="sec-ico">${sec.icon}</span>
+                    <div class="sec-title" data-act="fold" data-arg="${s}" title="Fold or open this sector"><span class="fold">▾</span><span class="sec-ico">${sec.icon}</span>
                         <div><h2>${sec.name}</h2><small class="sec-inc"></small></div></div>
                     <div class="sec-bonus"><div class="bar"><i></i></div><small></small></div>
                     <div class="sec-mgrs"></div>
@@ -55,7 +57,7 @@ function buildEmpire() {
                     </div>
                     <div class="ms"><div class="bar"><i></i></div><small></small></div>
                     <button class="upg" data-act="upgrade" data-arg="${b.id}"></button>
-                    <button class="buy" data-act="buy" data-arg="${b.id}"></button>
+                    <button class="buy" data-act="buy" data-arg="${b.id}"><span></span><b></b></button>
                 </div>`);
             const lock = el(`<div class="biz locked" hidden><span class="biz-ico">🔒</span><div><b>${b.name}</b><small></small></div></div>`);
             grid.append(card, lock);
@@ -97,11 +99,11 @@ function updateEmpire() {
     $$('#buy-modes button').forEach(b => b.classList.toggle('active', b.dataset.arg === String(mode)));
     const n = E.affordableUpgrades();
     const ub = $('#btn-upgrades');
-    ub.textContent = `⚡ Buy upgrades (${n})`;
+    setText($('b', ub), `(${n})`);
     ub.disabled = n === 0;
     const ap = $('#btn-autopilot');
     ap.hidden = E.lvl('autopilot') < 1;
-    ap.textContent = `🤖 Autopilot: ${G.settings.autopilot ? 'on' : 'off'}`;
+    setText($('b', ap), G.settings.autopilot ? 'on' : 'off');
     ap.classList.toggle('on', !!G.settings.autopilot);
 
     SECTORS.forEach((sec, s) => {
@@ -111,6 +113,7 @@ function updateEmpire() {
         R.root.hidden = !visible;
         if (!visible) return;
 
+        R.root.classList.toggle('folded', G.settings.folded.includes(s));
         R.inc.textContent = `${money(E.sectorIncome(s))}/s · ×${fmt(E.sectorMultiplier(s), 2)}`;
         const min = E.sectorMin(s), tier = E.sectorTier(s), next = SECTOR_BONUS[tier];
         if (next) {
@@ -175,7 +178,9 @@ function updateEmpire() {
         const want = E.wantedAmount(b.id, mode);
         const cost = E.bulkCost(b.id, want);
         const can = G.cash >= cost;
-        R.buy.innerHTML = `<span>Buy ×${want}</span><b>${money(cost)}</b>`;
+        // Only the text changes: replacing the elements would swallow a click in progress
+        setText(R.buy.firstChild, `Buy ×${want}`);
+        setText(R.buy.lastChild, money(cost));
         R.buy.disabled = !can;
         R.card.classList.toggle('affordable', can);
     });
@@ -242,7 +247,7 @@ function renderManagers() {
                     <p>Hire a random manager. Managers boost their home sector's income and have a special trait. Duplicates add a star (up to 5). Every ${C.PITY_EVERY}th hire is at least Rare.</p>
                     <small id="pity"></small>
                 </div>
-                <button class="big" id="recruit-btn" data-act="recruit"></button>
+                <button class="big" id="recruit-btn" data-act="recruit"><span>Recruit</span><b></b></button>
             </div>
             <p class="hint">A manager works full power in their home sector and ${Math.round(C.OFF_SECTOR_EFFECT * 100)}% elsewhere (⚠). Levels cost Clout 🏅 (from contracts, sector bonuses and opportunities), and are kept forever.</p>
             <div class="mgr-grid">${cards}</div>
@@ -250,7 +255,7 @@ function renderManagers() {
     }
     const btn = $('#recruit-btn', host);
     if (btn) {
-        btn.innerHTML = `<span>Recruit</span><b>${money(rc)}</b>`;
+        setText(btn.lastChild, money(rc));
         btn.disabled = G.cash < rc;
         $('#pity', host).textContent = `Guaranteed Rare or better in ${Math.max(1, C.PITY_EVERY - G.pity)} hire${C.PITY_EVERY - G.pity === 1 ? '' : 's'} · Roster ${Object.keys(G.roster).length}/${MANAGERS.length}`;
     }
@@ -277,19 +282,19 @@ function contractHTML(c, active) {
         </div>
         ${active
             ? `<button class="pill" data-act="drop" data-arg="${c.id}">Abandon</button>`
-            : `<button class="pill gold" data-act="accept" data-arg="${c.id}" ${G.contracts.active.length >= C.CONTRACT_MAX_ACTIVE ? 'disabled' : ''}>Accept</button>`}
+            : `<button class="pill gold" data-act="accept" data-arg="${c.id}" ${G.contracts.active.length >= E.activeContractMax() ? 'disabled' : ''}>Accept</button>`}
     </div>`;
 }
 function renderContracts() {
     const host = $('#tab-contracts');
     const K = G.contracts;
-    const sig = K.offers.map(c => c.id).join(',') + '|' + K.active.map(c => c.id).join(',') + '|' + E.contractSlotCount();
+    const sig = K.offers.map(c => c.id).join(',') + '|' + K.active.map(c => c.id).join(',') + '|' + E.contractSlotCount() + '|' + E.activeContractMax();
     if (tabSig.contracts !== sig) {
         tabSig.contracts = sig;
         host.innerHTML = `
             <div class="panel">
-                <h3>Active contracts <small>${K.active.length}/${C.CONTRACT_MAX_ACTIVE}</small></h3>
-                ${K.active.length ? K.active.map(c => contractHTML(c, true)).join('') : '<p class="hint">Accept up to two contracts below. Progress is tracked automatically.</p>'}
+                <h3>Active contracts <small>${K.active.length}/${E.activeContractMax()}</small></h3>
+                ${K.active.length ? K.active.map(c => contractHTML(c, true)).join('') : '<p class="hint">Accept contracts below. Progress is tracked automatically.</p>'}
             </div>
             <div class="panel">
                 <h3>Offers <small>${K.offers.length}/${E.contractSlotCount()} · a new one arrives about every ${fmtTime(C.CONTRACT_SPAWN_SECONDS * (1 - 0.15 * E.lvl('bureau')))}</small></h3>
@@ -313,7 +318,7 @@ function renderContracts() {
 function renderBoardroom() {
     const host = $('#tab-boardroom');
     const gain = E.ipoGain();
-    const sig = [G.shares, JSON.stringify(G.boardroom), gain, E.canIPO(), G.sharesTotal].join('|');
+    const sig = [G.shares, JSON.stringify(G.boardroom), gain, E.canIPO(), G.sharesTotal, G.hq, G.stake].join('|');
     if (tabSig.boardroom !== sig) {
         tabSig.boardroom = sig;
         const perks = Object.keys(BOARDROOM).map(id => {
@@ -322,22 +327,30 @@ function renderBoardroom() {
             return `<div class="perk">
                 <div><b>${p.name}</b> <span class="lv">${l}/${p.max}</span>
                     <small>${maxed ? p.desc(l - 1) : p.desc(l)}</small></div>
-                <button class="pill gold" data-act="perk" data-arg="${id}" ${maxed || G.shares < cost ? 'disabled' : ''}>${maxed ? 'MAX' : `📣 ${cost}`}</button>
+                <button class="pill gold" data-act="perk" data-arg="${id}" ${maxed || G.shares < cost ? 'disabled' : ''}>${maxed ? 'MAX' : `📣 ${cost.toLocaleString('en-US')}`}</button>
             </div>`;
         }).join('');
         host.innerHTML = `
             <div class="panel ipo">
                 <h3>📣 Go Public (IPO)</h3>
                 <p>Cash out your empire. You restart with nothing but keep your managers, Clout, achievements, Boardroom perks, and every Share you earn.
-                   Each Share you have ever earned adds <b>+${C.SHARE_BONUS * 100}%</b> income, forever.</p>
+                   Each Share you have ever earned adds <b>+${C.SHARE_BONUS * 100}%</b> income, forever (less for each one after the first ${C.SHARE_FULL}).</p>
                 <div class="ipo-stats">
                     <div><small>Earned this run</small><b id="ipo-earned">${money(G.earnedRun)}</b></div>
                     <div><small>Shares you would get</small><b id="ipo-gain">📣 ${fmt(gain)}</b></div>
                     <div><small>Your Shares (total earned)</small><b>📣 ${fmt(G.sharesTotal)}</b></div>
+                    <div><small>Income from Shares</small><b>×${fmt(E.shareMult(), 2)}${gain ? ` → ×${fmt(E.shareMult(G.sharesTotal + gain), 2)}` : ''}</b></div>
                     <div><small>Next Share at</small><b id="ipo-next">${money(E.nextIpoShareAt())}</b></div>
                 </div>
                 <button class="big gold" data-act="ipo" ${E.canIPO() ? '' : 'disabled'}>${E.canIPO() ? `IPO now: +${fmt(gain)} Shares` : `Earn ${money(C.IPO_BASE)} to unlock IPO`}</button>
+                ${G.stake < 1 ? `<p class="hint">💸 Investors own ${Math.round((1 - G.stake) * 100)}% of this run's IPO.</p>` : ''}
                 <p class="hint">Tip: IPO when you would at least double your Shares, or when progress stalls.</p>
+            </div>
+            <div class="panel hq">
+                <h3>🏙️ World HQ <small>${G.hq}/${HQ.length} · the final goal</small></h3>
+                ${G.hq === HQ.length ? `<p>You finished it after ${fmtTime(G.wonAt)} of play. The whole world works for you.</p>` : '<p class="hint">Build your headquarters with Shares. Each phase lasts forever.</p>'}
+                ${HQ.map((x, i) => `<div class="perk ${i > G.hq ? 'later' : ''}"><div><b>${x.icon} ${x.name}</b><small>${x.desc}</small></div>
+                    ${i < G.hq ? '<span class="lv">Built ✓</span>' : `<button class="pill gold" data-act="hq" ${i > G.hq || G.shares < x.cost ? 'disabled' : ''}>📣 ${x.cost.toLocaleString('en-US')}</button>`}</div>`).join('')}
             </div>
             <div class="panel">
                 <h3>Boardroom <small>Spend Shares: 📣 ${fmt(G.shares)} available</small></h3>
@@ -380,7 +393,7 @@ function renderMore() {
             ['Earned this run', money(G.earnedRun)], ['Earned all time', money(G.earnedAll)],
             ['Businesses bought', G.stats.purchases.toLocaleString()], ['Upgrades bought', G.stats.upgradesBought],
             ['Contracts done', G.stats.contractsDone], ['Opportunities caught', G.stats.bubbles],
-            ['Events seen', G.stats.events], ['Hustles', (G.stats.hustles || 0).toLocaleString()], ['IPOs', G.ipoCount], ['Income multiplier from Shares & trophies', '×' + fmt(E.globalMult(), 2)]
+            ['Events seen', G.stats.events], ['Hustles', (G.stats.hustles || 0).toLocaleString()], ['IPOs', G.ipoCount], ['Managers hired', G.recruits.toLocaleString()], ['Income multiplier from Shares & trophies', '×' + fmt(E.globalMult(), 2)]
         ];
         $('#stats-list', host).innerHTML = rows.map(([k, v]) => `<div><small>${k}</small><b>${v}</b></div>`).join('');
     }
@@ -480,7 +493,8 @@ export function toast(title, desc, kind = 'positive', ms = 4000) {
     const t = el(`<div class="toast ${kind}"><b>${esc(title)}</b><small>${esc(desc || '')}</small></div>`);
     const box = $('#toasts');
     box.prepend(t);
-    while (box.children.length > 4) box.lastChild.remove();
+    const most = innerWidth < 700 ? 1 : 3;
+    while (box.children.length > most) box.lastChild.remove();
     setTimeout(() => { t.classList.add('out'); setTimeout(() => t.remove(), 300); }, ms);
 }
 
@@ -517,12 +531,22 @@ function onAction(act, arg, target) {
         case 'bubble': E.claimBubble(); break;
         case 'choice': E.resolveChoice(+arg); break;
         case 'ipo':
-            if (E.canIPO() && confirm(`Go public?\n\nYou will get ${E.ipoGain()} Shares (+${E.ipoGain() * C.SHARE_BONUS * 100}% income) and restart your empire.\nManagers, Clout, trophies and Boardroom perks are kept.`)) {
+            if (E.canIPO() && confirm(`Go public?\n\nYou will get ${E.ipoGain()} Shares (income from Shares ×${fmt(E.shareMult(), 2)} → ×${fmt(E.shareMult(G.sharesTotal + E.ipoGain()), 2)}) and restart your empire.\nManagers, Clout, trophies and Boardroom perks are kept.`)) {
                 E.doIPO();
                 tabSig.boardroom = null;
             }
             break;
         case 'perk': E.buyBoardroom(arg); break;
+        case 'hq':
+            if (E.buildHQ() && G.hq === HQ.length) openModal('info', `<div class="reveal" style="--rc:#fbbf24"><div class="reveal-ico">🏙️</div><h3>You did it!</h3>
+                <p>From one lemonade stand to the World HQ in ${fmtTime(G.wonAt)} of play and ${G.ipoCount} IPOs.</p><p class="note">All income doubles. Keep playing for as long as you like.</p>
+                <button class="pill gold" data-act="closemodal">Thank you</button></div>`);
+            break;
+        case 'fold': {
+            const f = G.settings.folded, s = +arg;
+            G.settings.folded = f.includes(s) ? f.filter(x => x !== s) : [...f, s];
+            break;
+        }
         case 'closemodal': closeModal(); break;
         case 'sound':
             G.settings.sound = !G.settings.sound;
@@ -558,6 +582,9 @@ function onAction(act, arg, target) {
 
 export function initUI() {
     buildEmpire();
+    // The toolbar sticks right below the header, whose height changes with active effects
+    const top = $('#top');
+    new ResizeObserver(() => document.documentElement.style.setProperty('--top', top.offsetHeight + 'px')).observe(top);
     setSoundEnabled(G.settings.sound);
     $('#tabs').addEventListener('click', (e) => {
         const b = e.target.closest('button[data-tab]');

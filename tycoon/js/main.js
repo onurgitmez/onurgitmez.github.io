@@ -1,6 +1,7 @@
 import { G } from './state.js';
 import * as E from './engine.js';
 import * as UI from './ui.js';
+import { fmt, fmtTime } from './utils.js';
 import { playSound, setSoundEnabled } from './audio.js';
 
 // 1. Connect the engine to the page
@@ -28,7 +29,7 @@ function frame() {
         if (dt > 5) {
             // The browser paused us (hidden tab, sleep): treat it like time away
             const res = E.offline(Math.min(dt, E.offlineCapSeconds()));
-            if (dt >= 60) UI.toast('🌙 While you were away', `+$${(res.gained).toExponential(2)} in ${Math.round(dt / 60)} min`, 'positive', 6000);
+            if (dt >= 60) UI.toast('🌙 While you were away', `${fmtTime(res.seconds)}: +$${fmt(res.gained)}`, 'positive', 6000);
         } else {
             while (dt > 0) { const step = Math.min(dt, 0.25); E.advance(step); dt -= step; }
         }
