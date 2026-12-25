@@ -1,7 +1,7 @@
 (function () {
 const E = window.Engine, D = window.Data, M = window.Sound, A = window.Art;
 const { PARTS, TYPES, GROUPS, FEATURES, MATERIALS, COLORS, PRICES, CAMPAIGNS, ROLES, DEPTS, REGIONS, SOFTWARE, ERAS, PRESS, STEPS, EVENTS, WEEKS } = D;
-const KEY = 'garage_v1', $ = q => document.querySelector(q);
+const KEY = 'silicon_v1', $ = q => document.querySelector(q);
 let S = null, tab = 'home', speed = 0, des = null, lname = '', role = 'engineer', bag = 0, pressing = false, stale = false, gone = false, lp = 2, lc = 0, filt = 'all';
 try { const raw = localStorage.getItem(KEY); S = raw ? E.restore(JSON.parse(raw)) : null; } catch (e) { S = null; }
 const save = () => { if (S && !gone) try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { /* private mode */ } };
@@ -19,8 +19,8 @@ const plural = k => { const n = TYPES[k].name; return /s$/.test(n) ? n : n + (/c
 const it = id => S.items.find(x => x.id === +id);
 
 /* ---------- start ---------- */
-const viewStart = () => `<div class="start"><h2>It is 1977</h2><p>You have a garage, $24,000 and a soldering iron. Buy parts, put them together and sell your first device. Later you can make the parts yourself, and one day your name could be on everything from phones to robots.</p>
-  <label for="nm"><b>Name of your company</b></label><input type="text" id="nm" maxlength="20" value="Garage Works"><h2>Who are you?</h2><div class="roles">${Object.entries(ROLES).map(([k, r]) => `<button class="card ${k === role ? 'on' : ''}" data-act="role:${k}"><h3>${r.icon} ${r.name}</h3><span class="sub">${r.text}</span><span class="good">+ ${r.plus}</span><span class="bad">− ${r.minus}</span></button>`).join('')}</div>${btn('begin', 'Open the garage')}</div>`;
+const viewStart = () => `<div class="start"><h2>It is 1977</h2><p>You have $24,000, a soldering iron and a small workshop full of parts. Buy parts, put them together and sell your first device. Later you can make the parts yourself, and one day your name could be on everything from phones to robots.</p>
+  <label for="nm"><b>Name of your company</b></label><input type="text" id="nm" maxlength="20" value="Silicon Works"><h2>Who are you?</h2><div class="roles">${Object.entries(ROLES).map(([k, r]) => `<button class="card ${k === role ? 'on' : ''}" data-act="role:${k}"><h3>${r.icon} ${r.name}</h3><span class="sub">${r.text}</span><span class="good">+ ${r.plus}</span><span class="bad">− ${r.minus}</span></button>`).join('')}</div>${btn('begin', 'Start the company')}</div>`;
 
 /* ---------- company ---------- */
 function spark(h) { if (!h || h.length < 3) return ''; const m = Math.max(...h, 1); return `<svg class="spark" viewBox="0 0 100 26" preserveAspectRatio="none" aria-hidden="true"><polyline points="${h.map((v, i) => `${(i / (h.length - 1) * 100).toFixed(1)},${(25 - v / m * 23).toFixed(1)}`).join(' ')}" fill="none" stroke="#b8f04a" stroke-width="2" vector-effect="non-scaling-stroke"/></svg>`; }
@@ -39,7 +39,7 @@ function viewHome() {
   ${E.poor(S) || S.job ? `<div class="card" style="margin-top:10px"><h3>📻 Repair radios for the neighbours</h3><div class="sub">${S.job ? `${S.job} more weeks, $1,500 a week.` : 'Money is tight. Six weeks of work pays $9,000.'}</div>${S.job ? '' : `<div class="foot">${btn('repairs', 'Take the job')}</div>`}</div>` : ''}
   <h2>In the workshop</h2><div class="grid">${dev.map(itemCard).join('')}${free > 0 ? `<div class="card"><h3>${free === 1 ? 'Your team is free' : `Room for ${free} projects`}</h3><div class="sub">${era[2]} ${era[1]}. ${dev.length || live.length ? 'What comes next?' : 'Start with something simple, like a calculator or a computer kit.'}</div><div class="foot">${btn('tab:create', 'Design a device')}</div></div>` : ''}</div>
   ${live.length ? `<h2>In the shops</h2><div class="grid">${live.map(itemCard).join('')}</div>` : ''}${chart()}
-  <h2>News</h2><div class="card"><ul class="news">${S.news.slice(0, 9).map(n => `<li><span>${n[1]}</span><span>${esc(n[2])}</span><time>${when(n[0])}</time></li>`).join('') || '<li>Quiet in the garage.</li>'}</ul></div>`;
+  <h2>News</h2><div class="card"><ul class="news">${S.news.slice(0, 9).map(n => `<li><span>${n[1]}</span><span>${esc(n[2])}</span><time>${when(n[0])}</time></li>`).join('') || '<li>Quiet in the workshop.</li>'}</ul></div>`;
 }
 const nowBar = () => `<div><b>${usd(E.yearRev(S))}</b>sales a year</div><div><b class="${E.yearGain(S) < 0 ? 'bad' : ''}">${usd(E.yearGain(S))}</b>left over</div><div><b>${num(E.users(S))}</b>in use</div><div><b>#${E.rank(S)}</b>in the world</div>`;
 
@@ -113,7 +113,7 @@ function head() {
 }
 function draw() {
   if (pressing) { stale = true; return; } stale = false; const on = !!S; $('#clock').hidden = !on; $('#tabs').hidden = !on; $('.stat').hidden = !on;
-  if (!S) { $('#name').textContent = 'Garage to Giant'; $('#date').textContent = ''; const nm = $('#nm') && $('#nm').value; $('#main').innerHTML = viewStart(); if (nm) $('#nm').value = nm; return; }
+  if (!S) { $('#name').textContent = 'Silicon Giant'; $('#date').textContent = ''; const nm = $('#nm') && $('#nm').value; $('#main').innerHTML = viewStart(); if (nm) $('#nm').value = nm; return; }
   const ln = $('#ln'), foc = ln && document.activeElement === ln; if (foc) return; head(); $('#main').innerHTML = VIEWS[tab]();
   document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === tab)); $('[data-tab=home] i').classList.toggle('show', S.items.some(x => x.stage === 'ready')); $('[data-tab=lab] i').classList.toggle('show', E.studies(S) > S.study.length && (E.topics(S).length > 0));
   document.querySelectorAll('#clock [data-speed]').forEach(b => b.classList.toggle('on', +b.dataset.speed === speed)); $('#mute').textContent = M.muted ? '🔇' : '🔊';
@@ -165,7 +165,7 @@ function skip() { let n = 0; do { step(); } while (++n < 4 && !S.event && !S.new
 /* ---------- buttons ---------- */
 const ok = (r, snd = 'buy') => { if (r) M.play(snd); else toast('Not enough money.'); };
 const ACT = {
-  role: k => { role = k; }, begin: () => { S = E.newState(($('#nm').value.trim() || 'Garage Works').slice(0, 20), role); tab = 'home'; M.play('goal'); draw(); scrollTo(0, 0); save(); return 1; }, tab: t => { go(t); return 1; },
+  role: k => { role = k; }, begin: () => { S = E.newState(($('#nm').value.trim() || 'Silicon Works').slice(0, 20), role); tab = 'home'; M.play('goal'); draw(); scrollTo(0, 0); save(); return 1; }, tab: t => { go(t); return 1; },
   design: k => { des = E.draft(S, k); lname = E.lineName(S); go('create'); return 1; }, next: id => { const x = it(id); des = E.draft(S, x.type, x); lname = x.line; go('create'); return 1; }, undesign: () => { des = null; go('create'); return 1; },
   part: (p, d) => { const c = E.options(S, des.type, p), i = c.indexOf(des.parts[p]) + +d; if (c[i] !== undefined) des.parts[p] = c[i]; }, dial: (i, v) => { des.dials[+i] = +v; }, mat: i => { des.mat = +i; }, col: i => { des.col = +i; }, feat: id => { des.feats = des.feats.includes(id) ? des.feats.filter(x => x !== id) : [...des.feats, id]; },
   build: () => { const n = ($('#ln').value.trim() || lname), x = E.begin(S, des, n); if (!x) return toast('That is not possible right now.'); M.play('buy'); des = null; tab = 'home'; toast(`Work on ${x.name} has started.`); draw(); scrollTo(0, 0); if (!speed) setSpeed(1); return 1; },

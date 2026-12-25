@@ -278,7 +278,7 @@ function choose(s, i) {
 const faultCost = it => [Math.round(it.rev * 0.16 / 100) * 100, Math.round(it.rev * 0.045 / 100) * 100];
 
 function newState(name, role) {
-  const s = { v: 1, name: name || 'Garage Works', role: role || 'engineer', week: 0, cash: 24e3, loan: 0, aware: role === 'seller' ? 30 : role === 'engineer' ? 20 : 24, rep: 50, items: [], next: 1, div: {}, dept: {}, soft: {}, reg: ['home'], know: [], study: [], auto: {}, wait: [], xp: {}, users: {}, lines: {}, bought: [], heat: {}, fashion: 2, news: [], hist: [], years: [], seen: [], wk: { out: 0 }, era: 0, launched: 0, sold: 0, bestq: 0, total: 0, step: 0, lastEv: 0, lastL: -20, event: null };
+  const s = { v: 1, name: name || 'Silicon Works', role: role || 'engineer', week: 0, cash: 24e3, loan: 0, aware: role === 'seller' ? 30 : role === 'engineer' ? 20 : 24, rep: 50, items: [], next: 1, div: {}, dept: {}, soft: {}, reg: ['home'], know: [], study: [], auto: {}, wait: [], xp: {}, users: {}, lines: {}, bought: [], heat: {}, fashion: 2, news: [], hist: [], years: [], seen: [], wk: { out: 0 }, era: 0, launched: 0, sold: 0, bestq: 0, total: 0, step: 0, lastEv: 0, lastL: -20, event: null };
   return s;
 }
 function restore(o) { if (!o || o.v !== 1 || !o.items) return null; const s = { ...newState(o.name, o.role), ...o }; s.items = s.items.filter(x => TYPES[x.type]); return s; }

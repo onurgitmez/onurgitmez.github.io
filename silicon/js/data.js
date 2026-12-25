@@ -1,4 +1,4 @@
-// Garage to Giant: assemble gadgets in a garage in 1977, then make every part yourself and outgrow everyone.
+// Silicon Giant: assemble gadgets by hand in 1977, then make every part yourself and outgrow everyone.
 (function (root) {
 const START = 1977, WEEKS = 48;
 // Every kind of part gets better over the years: [year suppliers start selling it, what it is]
@@ -136,7 +136,7 @@ const RIVALS = [
   { name: 'Orchard', icon: '🍏', share: 0.115 }, { name: 'Hanseong', icon: '🌌', share: 0.095 }, { name: 'Hoshino', icon: '🗾', share: 0.075 }, { name: 'Blue Giant', icon: '🐘', share: 0.055 }, { name: 'Redwood', icon: '🌲', share: 0.04 },
   { name: 'Volt & Sons', icon: '⚡', share: 0.026 }, { name: 'Kestrel', icon: '🦅', share: 0.016 }, { name: 'Pixelworks', icon: '👾', share: 0.008 }, { name: 'Tundra', icon: '🐺', share: 0.003 }, { name: 'Bitbarn', icon: '🐄', share: 0.0007 }
 ];
-const ERAS = [[1977, 'Garage years', '🔧'], [1983, 'Home computers', '⌨️'], [1991, 'Multimedia', '💿'], [1999, 'Going mobile', '📱'], [2007, 'Smartphones', '📲'], [2015, 'Connected things', '⌚'], [2023, 'Artificial intelligence', '✨'], [2032, 'Robots', '🤖']];
+const ERAS = [[1977, 'The early days', '🔧'], [1983, 'Home computers', '⌨️'], [1991, 'Multimedia', '💿'], [1999, 'Going mobile', '📱'], [2007, 'Smartphones', '📲'], [2015, 'Connected things', '⌚'], [2023, 'Artificial intelligence', '✨'], [2032, 'Robots', '🤖']];
 const PRESS = ['Byte Weekly', 'Gadget Post', 'The Daily Circuit', 'Unboxed'];
 const LINES = 'Nova Comet Atlas Juno Ember Orbit Flux Vega Zephyr Quark Iris Onyx Pulse Lumen Tempo Nimbus Falcon Cobalt Prism Mira'.split(' ');
 const STEPS = [

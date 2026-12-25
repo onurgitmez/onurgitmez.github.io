@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Games by Ali Onur Gitmez</title>
-<meta name="description" content="Eleven free browser games: Civilization Clicker, Factory OS, Empire Tycoon, Silver Screen Studio, Golden Groove Studio, Harvest Manager, PokéCatch, Ankara Yolu, Grand Maison, Super Bakkal and Garage to Giant.">
+<meta name="description" content="Eleven free browser games: Civilization Clicker, Factory OS, Empire Tycoon, Silver Screen Studio, Golden Groove Studio, Harvest Manager, PokéCatch, Ankara Yolu, Grand Maison, Super Bakkal and Silicon Giant.">
 <meta property="og:title" content="Games by Ali Onur Gitmez">
 <meta property="og:description" content="Eleven free browser games. No downloads, they save in your browser.">
 <meta property="og:image" content="https://gitmez.com/images/profile2.png">
@@ -328,13 +328,13 @@ section{padding:48px 0}
         <div class="sticker">NEW</div>
         <div class="cab-top"><span>SIM / TECH</span><span>1P</span></div>
         <div class="screen">
-          <img src="../images/garage.png" alt="Cover art for Garage to Giant" onerror="this.remove()">
-          <div class="ph"><span class="em">🛠️</span>GARAGE TO GIANT</div>
+          <img src="../images/silicon.png" alt="Cover art for Silicon Giant" onerror="this.remove()">
+          <div class="ph"><span class="em">🧠</span>SILICON GIANT</div>
         </div>
         <div class="cab-body">
-          <h3>Garage to Giant</h3>
-          <p>Start in a garage in 1977. Design phones, consoles, chips and robots, then make every part yourself and outgrow the tech giants.</p>
-          <a class="btn primary" href="../garage/">Insert coin &rarr;</a>
+          <h3>Silicon Giant</h3>
+          <p>Start with a soldering iron in 1977. Design phones, consoles, chips and robots, then make every part yourself and outgrow the tech giants.</p>
+          <a class="btn primary" href="../silicon/">Insert coin &rarr;</a>
         </div>
       </article>
     </div>
@@ -403,7 +403,7 @@ mail.addEventListener('click', function () {
 <script src="../sync.js?v=14"></script>
 <script>
 (function(){
-  var KEYS=['civIdleSave','civIdleMuted','factory_v5','factoryOS_save','empireV1','silverscreen_v1','goldengroove_v2','farm_v8','farm_muted','pokeCatcherSave','grandmaison_v1','siyaset_v1','superbakkal_v1','garage_v1'];
+  var KEYS=['civIdleSave','civIdleMuted','factory_v5','factoryOS_save','empireV1','silverscreen_v1','goldengroove_v2','farm_v8','farm_muted','pokeCatcherSave','grandmaison_v1','siyaset_v1','superbakkal_v1','silicon_v1'];
   var $=function(i){return document.getElementById(i)}, msg=function(t,bad){var m=$('x-msg');m.textContent=t;m.style.color=bad?'var(--red)':'var(--ink)'};
   function collect(){var o={};KEYS.forEach(function(k){try{var v=localStorage.getItem(k);if(v!==null)o[k]=v}catch(e){}});return o}
   function pack(){var o=collect();if(!Object.keys(o).length)return null;return JSON.stringify({gitmez:1,at:new Date().toISOString(),saves:o})}

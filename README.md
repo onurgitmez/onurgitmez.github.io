@@ -14,7 +14,7 @@ Ali Onur Gitmez's personal site: browser games and small tools, served by GitHub
 | [PokéCatch](https://gitmez.com/catch/) | `catch/` | Explore biomes and fill your Pokédex |
 | [Golden Groove Studio](https://gitmez.com/music/) | `music/` | Run a record label from shellac to streaming |
 | [Super Bakkal](https://gitmez.com/supermarket/) | `supermarket/` | From a corner shop to the biggest supermarket chain |
-| [Garage to Giant](https://gitmez.com/garage/) | `garage/` | Design devices from 1977 to the robot age and make your own chips |
+| [Silicon Giant](https://gitmez.com/silicon/) | `silicon/` | Design devices from 1977 to the robot age and make your own chips |
 
 Game saves live in the browser. Signing in on the games page syncs them between devices (`sync.js`).
 

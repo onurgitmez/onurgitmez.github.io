@@ -1,6 +1,6 @@
 // Small computer sounds. Nothing plays until you touch something.
 (function (root) {
-const KEY = 'garage_muted';
+const KEY = 'silicon_muted';
 let ctx = null, muted = false;
 try { muted = localStorage.getItem(KEY) === '1'; } catch (e) { /* private mode */ }
 function tone(n, at, len, vol, type = 'triangle') {
