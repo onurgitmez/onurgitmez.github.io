@@ -4,9 +4,9 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Games by Ali Onur Gitmez</title>
-<meta name="description" content="Seven free browser games: Civilization Clicker, Factory OS, Empire Tycoon, Silver Screen Studio, Golden Groove Studio, Harvest Manager and PokéCatch.">
+<meta name="description" content="Nine free browser games: Civilization Clicker, Factory OS, Empire Tycoon, Silver Screen Studio, Golden Groove Studio, Harvest Manager, PokéCatch, Ankara Yolu and Grand Maison.">
 <meta property="og:title" content="Games by Ali Onur Gitmez">
-<meta property="og:description" content="Seven free browser games. No downloads, they save in your browser.">
+<meta property="og:description" content="Nine free browser games. No downloads, they save in your browser.">
 <meta property="og:image" content="https://gitmez.com/images/profile2.png">
 <meta name="twitter:card" content="summary">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -189,12 +189,12 @@ section{padding:48px 0}
 <div class="wrap intro">
   <div class="eyebrow">PRESS START</div>
   <h1>Play my <mark>games</mark>.</h1>
-  <p>Seven browser games I designed and built. Free, no downloads and no sign-up needed. Each one saves your progress in your browser, so you can close the tab and come back later.</p>
+  <p>Nine browser games I designed and built. Free, no downloads and no sign-up needed. Each one saves your progress in your browser, so you can close the tab and come back later.</p>
   <p class="note"><b>Tip</b> Want the same progress on your phone and laptop? <a href="#cloud" style="color:inherit;font-weight:700">Sign in with Google</a> at the bottom of this page and your saves follow you.</p>
 </div>
 <section id="games" style="padding-top:36px">
   <div class="wrap">
-    <div class="sec-head"><h2>All games</h2><span>7 CABINETS</span></div>
+    <div class="sec-head"><h2>All games</h2><span>9 CABINETS</span></div>
     <div class="cabs">
       <article class="cab" style="--screen:#2D5BFF">
         <div class="sticker">PLAY ME</div>
@@ -280,7 +280,6 @@ section{padding:48px 0}
         </div>
       </article>
       <article class="cab" style="--screen:#5BE3A8">
-        <div class="sticker">NEW</div>
         <div class="cab-top"><span>SIM / MUSIC</span><span>1P</span></div>
         <div class="screen">
           <img src="../images/music.png" alt="Cover art for Golden Groove Studio" onerror="this.remove()">
@@ -291,6 +290,34 @@ section{padding:48px 0}
           <p>Run a record label from shellac to streaming. Sign artists, make EPs and double albums, go on tour and chase Platinum records across eight eras.</p>
           <div class="stats"><span class="chip">8 eras</span><span class="chip b">24 genres</span><span class="chip c">Tours</span></div>
           <a class="btn primary" href="../music/">Insert coin &rarr;</a>
+        </div>
+      </article>
+      <article class="cab" style="--screen:#FF4A3D">
+        <div class="sticker">NEW</div>
+        <div class="cab-top"><span>SIM / POLITICS</span><span>1P</span></div>
+        <div class="screen">
+          <img src="../images/siyaset.png" alt="Cover art for Ankara Yolu" onerror="this.remove()">
+          <div class="ph"><span class="em">🗳️</span>ANKARA YOLU</div>
+        </div>
+        <div class="cab-body">
+          <h3>Ankara Yolu</h3>
+          <p>Start as a nobody and climb to MP, party leader and maybe president. Win votes province by province, run your party and choose between democracy and power.</p>
+          <div class="stats"><span class="chip">Elections</span><span class="chip b">Parliament</span><span class="chip c">Career</span></div>
+          <a class="btn primary" href="../road-to-ankara/">Insert coin &rarr;</a>
+        </div>
+      </article>
+      <article class="cab" style="--screen:#2D6BFF">
+        <div class="sticker">NEW</div>
+        <div class="cab-top"><span>SIM / LUXURY</span><span>1P</span></div>
+        <div class="screen">
+          <img src="../images/grandmaison.png" alt="Cover art for Grand Maison" onerror="this.remove()">
+          <div class="ph"><span class="em">👑</span>GRAND MAISON</div>
+        </div>
+        <div class="cab-body">
+          <h3>Grand Maison</h3>
+          <p>Build a luxury empire. Design watches, jewelry, bags and fragrances, launch them to the world and outbid the rival houses.</p>
+          <div class="stats"><span class="chip">Luxury</span><span class="chip b">15 categories</span><span class="chip c">Rivals</span></div>
+          <a class="btn primary" href="../grandmaison/">Insert coin &rarr;</a>
         </div>
       </article>
     </div>
@@ -319,7 +346,7 @@ section{padding:48px 0}
     <div class="sec-head"><h2>Move your saves</h2><span>NEW DEVICE?</span></div>
     <div class="xfer">
       <h3>Take your progress with you</h3>
-      <p>Saves live in each browser, so a new computer or phone starts fresh. Export on the old device, import on the new one. It covers all seven games at once. Close other game tabs before importing.</p>
+      <p>Saves live in each browser, so a new computer or phone starts fresh. Export on the old device, import on the new one. It covers all nine games at once. Close other game tabs before importing.</p>
       <div class="row">
         <button class="btn primary" id="x-file" type="button">Download save file</button>
         <button class="btn" id="x-copy" type="button">Copy save code</button>
@@ -359,7 +386,7 @@ mail.addEventListener('click', function () {
 <script src="../sync.js?v=12"></script>
 <script>
 (function(){
-  var KEYS=['civIdleSave','civIdleMuted','factory_v5','factoryOS_save','empireV1','silverscreen_v1','goldengroove_v2','farm_v8','farm_muted','pokeCatcherSave'];
+  var KEYS=['civIdleSave','civIdleMuted','factory_v5','factoryOS_save','empireV1','silverscreen_v1','goldengroove_v2','farm_v8','farm_muted','pokeCatcherSave','grandmaison_v1','siyaset_v1'];
   var $=function(i){return document.getElementById(i)}, msg=function(t,bad){var m=$('x-msg');m.textContent=t;m.style.color=bad?'var(--red)':'var(--ink)'};
   function collect(){var o={};KEYS.forEach(function(k){try{var v=localStorage.getItem(k);if(v!==null)o[k]=v}catch(e){}});return o}
   function pack(){var o=collect();if(!Object.keys(o).length)return null;return JSON.stringify({gitmez:1,at:new Date().toISOString(),saves:o})}
