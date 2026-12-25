@@ -36,7 +36,7 @@ main { padding: 26px 18px 120px; max-width: 1080px; margin: 0 auto; }
 .row { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
 .acts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
 /* houses as gift boxes */
-.shelf { display: grid; grid-template-columns: repeat(auto-fill, minmax(178px, 1fr)); gap: 22px 18px; }
+.shelf { display: grid; grid-template-columns: repeat(auto-fill, minmax(178px, 1fr)); gap: 22px 18px; align-items: start; }
 .gift { background: none; border: 0; padding: 0; color: var(--ink); text-align: left; font-weight: 400; min-height: 0; }
 .gift .art { display: block; width: 100%; aspect-ratio: 1; transition: transform .2s; }
 .gift:hover .art { transform: translateY(-4px); }
@@ -78,6 +78,8 @@ main { padding: 26px 18px 120px; max-width: 1080px; margin: 0 auto; }
 .regions { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
 .regions .panel { margin: 0; display: flex; flex-direction: column; gap: 5px; } .regions button { margin-top: auto; padding: 8px; }
 .pips { display: flex; gap: 3px; } .pips i { flex: 1; height: 7px; background: var(--line); } .pips i.on { background: var(--h); } .pips i.wip { background: repeating-linear-gradient(135deg, var(--h) 0 3px, transparent 3px 6px); }
+.run { display: flex; justify-content: space-between; align-items: center; gap: 14px; margin-top: 14px; font-size: 14px; } .run button { flex: none; }
+.next { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 9px; margin-top: 14px; } .next .pick { padding: 12px; } .next .pick b { font-size: 18px; }
 .dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--bad); margin-left: 7px; vertical-align: 2px; }
 /* tables and bars */
 table { width: 100%; border-collapse: collapse; } td, th { padding: 9px 6px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: middle; } td:last-child, th:last-child { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
@@ -107,6 +109,7 @@ dialog h2 { font-size: 29px; margin: 0 0 8px; } dialog p { margin: 8px 0; } dial
 #toast { position: fixed; left: 50%; bottom: 26px; transform: translate(-50%, 12px); background: var(--ink); color: var(--card); padding: 11px 18px; border-radius: 3px; opacity: 0; pointer-events: none; transition: .22s; z-index: 9; max-width: calc(100% - 30px); width: max-content; }
 #toast.show { opacity: 1; transform: translate(-50%, 0); }
 @media (max-width: 760px) {
+  .chips.slide { flex-wrap: nowrap; overflow-x: auto; margin-right: -14px; padding: 2px 14px 6px 2px; } .chips.slide button { flex: none; }
   h1 { font-size: 32px; } .cols { grid-template-columns: minmax(0, 1fr); gap: 26px; }
   main { padding: 18px 14px calc(150px + env(safe-area-inset-bottom)); } header .wrap { padding: 0 14px; gap: 12px; min-height: 56px; }
   #bar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 6; background: var(--card); border-top: 1px solid var(--line); padding-bottom: env(safe-area-inset-bottom); }
