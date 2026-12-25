@@ -15,6 +15,7 @@ Ali Onur Gitmez's personal site: browser games and small tools, served by GitHub
 | [Golden Groove Studio](https://gitmez.com/music/) | `music/` | Run a record label from shellac to streaming |
 | [Super Bakkal](https://gitmez.com/supermarket/) | `supermarket/` | From a corner shop to the biggest supermarket chain |
 | [Silicon Giant](https://gitmez.com/silicon/) | `silicon/` | Design devices from 1977 to the robot age and make your own chips |
+| [Automotive](https://gitmez.com/automotive/) | `automotive/` | Design engines and cars from 1908 to the electric age |
 
 Game saves live in the browser. Signing in on the games page syncs them between devices (`sync.js`).
 

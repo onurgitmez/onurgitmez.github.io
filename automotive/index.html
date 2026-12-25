@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Automotive</title>
+<meta name="description" content="Build cars by hand in 1908 and grow into the biggest car maker in the world. Design engines and 16 kinds of cars, race them, and go electric. Free, in your browser.">
+<link rel="canonical" href="https://gitmez.com/automotive/">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🚗</text></svg>">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://gitmez.com/automotive/">
+<meta property="og:title" content="Automotive">
+<meta property="og:description" content="Design engines and cars from 1908 to the electric age. Free, in your browser.">
+<meta name="twitter:card" content="summary">
+<meta name="theme-color" content="#101418">
+<link rel="stylesheet" href="style.css?v=1">
+<script src="../sync.js?v=15"></script>
+</head>
+<body>
+<div id="top">
+  <header>
+    <a class="back" href="../games/" aria-label="Back to all games">←</a>
+    <h1><span id="name"></span><small id="date"></small></h1>
+    <div class="stat"><b id="cash"></b><small id="fame"></small></div>
+  </header>
+  <div id="clock">
+    <button data-speed="0" aria-label="Pause">⏸</button>
+    <button data-speed="1" aria-label="Play">▶</button>
+    <button data-speed="3" aria-label="Fast">⏩</button>
+    <button data-speed="9" aria-label="Very fast">⏩⏩</button>
+    <button id="skip">Next month ⏭</button>
+    <button id="mute" aria-label="Sound on or off">🔊</button>
+  </div>
+</div>
+<nav id="tabs">
+  <button data-tab="home"><b>🏠</b><span>Company</span><i></i></button>
+  <button data-tab="cars"><b>🚗</b><span>Design</span></button>
+  <button data-tab="eng"><b>⚙️</b><span>Engines</span></button>
+  <button data-tab="lab"><b>🔬</b><span>Research</span><i></i></button>
+  <button data-tab="build"><b>🏭</b><span>Build</span><i></i></button>
+  <button data-tab="world"><b>🏁</b><span>World</span></button>
+</nav>
+<main id="main"></main>
+<dialog id="dlg"></dialog>
+<div id="toast" role="status"></div>
+<script src="js/data.js?v=1"></script>
+<script src="js/engine.js?v=1"></script>
+<script src="js/sound.js?v=1"></script>
+<script src="js/art.js?v=1"></script>
+<script src="js/ui.js?v=1"></script>
+</body>
+</html>

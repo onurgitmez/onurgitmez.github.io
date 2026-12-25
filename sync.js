@@ -14,10 +14,11 @@
     grandmaison: ['grandmaison_v1'],
     supermarket: ['superbakkal_v1'],
     silicon: ['silicon_v1'],
+    automotive: ['automotive_v1'],
     'road-to-ankara': ['siyaset_v1'],
     catch: ['pokeCatcherSave']
   };
-  var NAMES = { civilization: 'Civilization Clicker', factory: 'Factory OS', tycoon: 'Mega Tycoon', studio: 'Silver Screen Studio', music: 'Golden Groove Studio', farming: 'Farming', grandmaison: 'Grand Maison', supermarket: 'Super Bakkal', silicon: 'Silicon Giant', 'road-to-ankara': 'Ankara Yolu', catch: 'PokéCatch' };
+  var NAMES = { civilization: 'Civilization Clicker', factory: 'Factory OS', tycoon: 'Mega Tycoon', studio: 'Silver Screen Studio', music: 'Golden Groove Studio', farming: 'Farming', grandmaison: 'Grand Maison', supermarket: 'Super Bakkal', silicon: 'Silicon Giant', automotive: 'Automotive', 'road-to-ankara': 'Ankara Yolu', catch: 'PokéCatch' };
   var AUTH_LS = 'gitmez_auth', META_LS = 'gitmez_sync_meta', FLAG = 'gm_just_signed_in';
   var PUSH_EVERY = 15000;
 
