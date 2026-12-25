@@ -1,13 +1,14 @@
 (function (root) {
 const D = typeof module !== 'undefined' ? require('./data.js') : root.Data;
-const { ERAS, GENRES, FORMATS, BUDGETS, SOUNDS, MARKETING, TOURS, CERTS, FACILITIES, EVENTS } = D;
+const { ERAS, GENRES, FORMATS, BUDGETS, SOUNDS, MARKETING, CROWD, TOURS, CERTS, FACILITIES, EVENTS } = D;
 const rand = (a, b) => a + Math.random() * (b - a);
 const int = (a, b) => Math.floor(rand(a, b + 1));
 const pick = a => a[Math.floor(Math.random() * a.length)];
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
 const market = s => ERAS[s.era].market;
-const year = s => 1920 + Math.floor(s.week / 52);
+// entering an era jumps the calendar to its time; shift holds the skipped years
+const year = s => 1920 + Math.floor(s.week / 52) + (s.shift || 0);
 const season = s => Math.floor((s.week % 52) / 13);
 const genresOpen = s => Object.keys(GENRES).filter(g => GENRES[g].era <= s.era);
 const level = (s, k) => s.fac[k] || 0;
@@ -66,17 +67,23 @@ function quality(s, p, muse = 50) {
   if (guest && guest.skill > 60) q += 2;
   q -= Math.max(0, artist.fatigue - 30) / 5;
   q += (artist.mood - 60) / 12;
-  if (FORMATS[p.format].id === 'dbl') q -= clamp((78 - artist.writing) / 4, 0, 12);   // filler
+  if (FORMATS[p.format].id === 'dbl') q -= clamp((78 - artist.writing) / 3.5, 0, 12);   // filler
   return q;
 }
 function cost(s, p) {
   const studio = market(s) * BUDGETS[p.budget].cost * FORMATS[p.format].cost * (1 - level(s, 'pressing') * 0.04);
   return Math.round(studio + fee(s, p.producer) + fee(s, p.artist) + (p.guest ? salary(s, p.guest) * 0.5 : 0));
 }
+const fame01 = p => Math.min(1, (p.artist.star + (p.guest ? p.guest.star * 0.6 : 0)) / 100);
+const budgetGross = p => BUDGETS[p.budget].gross + BUDGETS[p.budget].fans * fame01(p);
+const soundGross = p => { const x = SOUNDS[p.sound]; return x.gross + x.star * fame01(p) + x.writing * (p.artist.writing == null ? 50 : p.artist.writing) / 100; };
+const marketingGross = (p, m, q) => MARKETING[m].gross + MARKETING[m].quality * clamp((q - 40) / 50, 0, 1) + MARKETING[m].fans * fame01(p);
+// your records compete with each other for listeners
+const crowd = (s, except) => 1 / (1 + CROWD * s.albums.filter(f => f.stage === 'charts' && f !== except).length);
 // expected sales before marketing, trend, season and luck
 function appeal(s, p, q, hype = 1) {
   const stars = p.artist.star + (p.guest ? p.guest.star * 0.6 : 0);
-  return market(s) * 1.3 * (Math.max(q, 8) / 55) ** 1.8 * BUDGETS[p.budget].gross * FORMATS[p.format].gross * SOUNDS[p.sound].gross
+  return market(s) * 1.3 * (Math.max(q, 8) / 55) ** 1.8 * budgetGross(p) * FORMATS[p.format].gross * soundGross(p)
     * (1 + stars / 300) * (1 + Math.min(s.fame, 1000) / 4000) * (1 + level(s, 'promo') * 0.03) * (1 + s.legacy * 0.1)
     * (1 + Math.max(0, 3 - s.era) * 0.12) * hype;   // early audiences are easy to please
 }
@@ -106,6 +113,7 @@ function greenlight(s, o) {
   s.cash -= total;
   p.artist.busy = p.producer.busy = 'record';
   if (p.artist.contract > 0) p.artist.contract--;
+  s.last = { artistId: p.artist.id, producerId: p.producer.id, guestId: p.guest ? p.guest.id : null, format: o.format, sound: o.sound, budget: o.budget, genre: p.genre };
   s.albums.push({ id: s.nextId++, title: albumTitle(p.genre), artistId: p.artist.id, producerId: p.producer.id, guestId: p.guest ? p.guest.id : null,
     genre: p.genre, format: o.format, budget: o.budget, sound: o.sound, hype: 1, spent: total, singles: 0,
     q: quality(s, p, rand(15, 85)) + rand(-10, 10), stage: 'record', done: 0, weeks: weeksFor(o.format, o.budget), event: null, hadEvent: false, earned: 0, gross: 0 });
@@ -147,9 +155,9 @@ function release(s, albumId, m) {
   s.cash -= marketingCost(s, m); f.spent += marketingCost(s, m);
   const artist = artistOf(s, f.artistId), guest = f.guestId ? artistOf(s, f.guestId) : null;
   f.q = Math.round(clamp(f.q, 5, 100));
-  const p = { artist: artist || { star: 20 }, guest, format: f.format, budget: f.budget, sound: f.sound };
-  const total = appeal(s, p, f.q, f.hype) * MARKETING[m].gross * demand(s, f.genre, season(s)) * rand(0.55, 1.45);
-  const legs = 6 + Math.floor(f.q / 10);           // good albums stay on the chart longer
+  const p = { artist: artist || { star: 20, writing: 50 }, guest, format: f.format, budget: f.budget, sound: f.sound };
+  const total = appeal(s, p, f.q, f.hype) * marketingGross(p, m, f.q) * demand(s, f.genre, season(s)) * crowd(s, f) * rand(0.6, 1.4);
+  const legs = Math.max(4, 6 + Math.floor(f.q / 10) + SOUNDS[f.sound].legs);           // good albums stay on the chart longer
   const decay = 0.55 + f.q / 300;
   const first = total * (1 - decay) / (1 - decay ** legs);
   Object.assign(f, { stage: 'charts', legs, decay, next: first, total: Math.round(total), ran: 0, mk: market(s), me: s.era });
@@ -189,14 +197,14 @@ function finish(s, f, notes) {
   }
   s.albums = s.albums.filter(x => x !== f);
   const entry = { id: f.id, title: f.title, artistId: f.artistId, artist: artist ? artist.name : 'a former act', producerId: f.producerId, genre: f.genre, format: f.format,
-    q: f.q, gross: Math.round(f.gross), profit: Math.round(profit), year: year(s), cert, debut, sound: f.sound, x: Math.round(f.gross / f.mk * 100) / 100 };
+    q: f.q, gross: Math.round(f.gross), profit: Math.round(profit), year: year(s), week: s.week, cert, debut, sound: f.sound, x: Math.round(f.gross / f.mk * 100) / 100 };
   s.library.push(entry);
   notes.push({ type: 'closed', album: entry, fame });
 }
 
 function awards(s, notes) {
   const y = year(s) - 1;
-  const mine = s.library.filter(f => f.year === y && FORMATS[f.format].id !== 'hits');
+  const mine = s.library.filter(f => (f.week == null ? f.year === y : f.week > s.week - 52 && f.week <= s.week) && FORMATS[f.format].id !== 'hits');
   if (mine.length) {
     const best = mine.reduce((a, b) => (b.q > a.q ? b : a));
     const won = [];
@@ -396,6 +404,7 @@ function advance(s) {
   const n = nextEra(s);
   if (!n || !n.ok) return false;
   s.era++;
+  s.shift = (s.shift || 0) + Math.max(0, ERAS[s.era].year - year(s));
   s.artists.push(newArtist(s), newArtist(s)); s.producers.push(newProducer(s));
   return true;
 }
@@ -408,7 +417,8 @@ function takeJob(s) {
   return true;
 }
 
-const legacyGain = s => s.era < 4 ? 0 : Math.max(0, Math.floor(Math.sqrt(s.totalGross / 4e7)));
+// one point per era from CD on, plus one for every tenfold billion in sales: about 2 to 8
+const legacyGain = s => s.era < 4 ? 0 : s.era - 3 + Math.max(0, Math.floor(Math.log10(Math.max(1, s.totalGross) / 1e9)));
 function sell(s) {
   const gain = legacyGain(s);
   if (!gain) return s;
@@ -449,8 +459,60 @@ function checkAchievements(s) {
   return got;
 }
 
-const api = { newState, tick, greenlight, choose, single, release, build, sign, resign, letGo, scout, tour, compile, advance, takeJob, sell,
-  market, year, season, genresOpen, level, artistOf, producerOf, salary, fee, signCost, quality, cost, appeal, keep, demand, slots, recording, weeksFor,
+// Saves can come from a code or file someone else made, so every value is checked and anything
+// unknown is dropped. Returns null when there is nothing usable.
+const LEGACY_CAP = 20;
+function restore(x) {
+  if (!x || typeof x !== 'object' || !Array.isArray(x.artists)) return null;
+  const num = (v, a = 0, b = Number.MAX_VALUE) => typeof v === 'number' && isFinite(v) ? clamp(v, a, b) : a;
+  const whole = (v, a = 0, b = 1e9) => Math.floor(num(v, a, b));
+  const arr = v => Array.isArray(v) ? v.filter(i => i && typeof i === 'object') : [];
+  const text = (v, d) => typeof v === 'string' && v ? v.slice(0, 80) : d;
+  const gen = g => typeof g === 'string' && Object.hasOwn(GENRES, g) ? g : 'folk';
+  const s = newState();
+  s.artists = []; s.producers = [];
+  for (const k of ['cash', 'totalGross', 'yearGross']) s[k] = num(x[k]);
+  for (const k of ['fame', 'week', 'released', 'hits', 'gold', 'tours', 'full', 'shift']) s[k] = whole(x[k]);
+  s.era = whole(x.era, 0, ERAS.length - 1);
+  if (x.shift === undefined) s.shift = Math.max(0, ERAS[s.era].year - year(s));   // from before the calendar followed the eras
+  s.legacy = whole(x.legacy, 0, LEGACY_CAP);
+  for (const k in FACILITIES) { const l = whole(x.fac && x.fac[k], 0, FACILITIES[k].max); if (l) s.fac[k] = l; }
+  const person = t => ({ id: whole(t.id), role: t.role, name: text(t.name, 'Unknown'), skill: whole(t.skill, 1, 100), star: whole(t.star, 1, 100), age: whole(t.age, 16, 120), albums: whole(t.albums), busy: null });
+  s.artists = arr(x.artists).map(t => ({ ...person(t), role: 'artist', kind: t.kind === 'band' ? 'band' : 'solo', writing: whole(t.writing, 1, 100), potential: whole(t.potential, 1, 100),
+    genre: gen(t.genre), mood: num(t.mood, 0, 100), fatigue: num(t.fatigue, 0, 100), contract: whole(t.contract, 0, 3), comp: typeof t.comp === 'number' && isFinite(t.comp) ? t.comp : -999 }));
+  s.producers = arr(x.producers).map(t => ({ ...person(t), role: 'producer', spec: gen(t.spec) }));
+  s.albums = arr(x.albums).filter(f => ['record', 'ready', 'charts'].includes(f.stage)).map(f => {
+    const o = { id: whole(f.id), title: text(f.title, 'Untitled'), artistId: whole(f.artistId), producerId: f.producerId ? whole(f.producerId) : null, guestId: f.guestId ? whole(f.guestId) : null,
+      genre: gen(f.genre), format: whole(f.format, 0, FORMATS.length - 1), budget: whole(f.budget, 0, 3), sound: whole(f.sound, 0, 2), hype: num(f.hype, 0.1, 5), spent: num(f.spent), singles: whole(f.singles, 0, 2),
+      q: num(f.q, -50, 150), stage: f.stage, done: whole(f.done), weeks: whole(f.weeks, 0, 200), event: Number.isInteger(f.event) && EVENTS[f.event] ? f.event : null, hadEvent: !!f.hadEvent, earned: num(f.earned), gross: num(f.gross) };
+    if (o.stage === 'charts') Object.assign(o, { legs: whole(f.legs, 1, 40), decay: num(f.decay, 0.1, 0.99), next: num(f.next), total: num(f.total), ran: whole(f.ran), mk: num(f.mk, 1), me: whole(f.me, 0, 7) });
+    if (o.stage === 'record') for (const t of [artistOf(s, o.artistId), producerOf(s, o.producerId)]) if (t) t.busy = 'record';
+    return o;
+  });
+  s.work = arr(x.work).map(w => w.kind === 'job' ? { id: whole(w.id), kind: 'job', done: whole(w.done), weeks: 4, pay: num(w.pay) }
+    : { id: whole(w.id), kind: 'tour', k: whole(w.k, 0, TOURS.length - 1), artistId: whole(w.artistId), done: whole(w.done), weeks: whole(w.weeks, 1, 20), earned: num(w.earned), cost: num(w.cost) });
+  for (const w of s.work) if (w.kind === 'tour') { const a = artistOf(s, w.artistId); if (a) a.busy = 'tour'; }
+  s.offers = arr(x.offers).filter(o => artistOf(s, o.id)).map(o => ({ id: o.id, price: num(o.price), until: whole(o.until), by: D.RIVALS.includes(o.by) ? o.by : D.RIVALS[0] }));
+  s.library = arr(x.library).map(f => ({ id: whole(f.id), title: text(f.title, 'Untitled'), artistId: whole(f.artistId), artist: text(f.artist, 'a former act'), producerId: f.producerId ? whole(f.producerId) : null, genre: gen(f.genre),
+    format: whole(f.format, 0, FORMATS.length - 1), q: whole(f.q, 0, 100), gross: num(f.gross), profit: typeof f.profit === 'number' && isFinite(f.profit) ? f.profit : 0, year: whole(f.year), ...(typeof f.week === 'number' ? { week: whole(f.week) } : {}),
+    cert: whole(f.cert, 0, CERTS.length), debut: !!f.debut, sound: whole(f.sound, 0, 2), x: num(f.x) }));
+  s.awards = arr(x.awards).map(a => ({ year: whole(a.year), cat: ['Album of the Year', 'Best Producer', 'Best Artist', 'Best New Artist'].includes(a.cat) ? a.cat : 'Award', title: text(a.title, ''), artist: text(a.artist, '') }));
+  const open = genresOpen(s);
+  s.trend = { hot: open.includes(x.trend && x.trend.hot) ? x.trend.hot : open[0], cold: open.includes(x.trend && x.trend.cold) ? x.trend.cold : open[1] };
+  s.rivals = D.RIVALS.map((name, i) => { const q = arr(x.rivals)[i] || {}, c = q.rec;
+    return { name, year: num(q.year), rec: c && typeof c === 'object' ? { title: text(c.title, 'Untitled'), genre: gen(c.genre), next: num(c.next), left: whole(c.left, 0, 20), sales: num(c.sales) } : null }; });
+  s.achieved = ACHIEVEMENTS.map(a => a[0]).filter(k => Array.isArray(x.achieved) && x.achieved.includes(k));
+  const t = x.lastTable;
+  s.lastTable = t && Array.isArray(t.table) && t.table.length ? { year: whole(t.year), table: arr(t.table).map(q => ({ name: q.you ? 'Your label' : text(q.name, ''), gross: num(q.gross), ...(q.you ? { you: true } : {}) })) } : null;
+  if (x.last && typeof x.last === 'object') s.last = { artistId: whole(x.last.artistId), producerId: whole(x.last.producerId), guestId: x.last.guestId ? whole(x.last.guestId) : null, format: whole(x.last.format, 0, 2), sound: whole(x.last.sound, 0, 2), budget: whole(x.last.budget, 0, 3), genre: gen(x.last.genre) };
+  s.nextId = Math.max(whole(x.nextId, 1), 1, ...[...s.artists, ...s.producers, ...s.albums, ...s.work, ...s.library].map(i => i.id + 1));
+  while (s.artists.length < 4) s.artists.push(newArtist(s));
+  while (s.producers.length < 2) s.producers.push(newProducer(s));
+  return s;
+}
+
+const api = { restore, newState, tick, greenlight, choose, single, release, build, sign, resign, letGo, scout, tour, compile, advance, takeJob, sell,
+  market, year, season, genresOpen, level, artistOf, producerOf, salary, fee, signCost, quality, marketingGross, crowd, cost, appeal, keep, demand, slots, recording, weeksFor,
   marketingCost, singleCost, singleReady, tourCost, canTour, compileCost, canCompile, facCost, facLocked, scoutCost, nextEra, broke, legacyGain, royalties, certOf,
   ACHIEVEMENTS, checkAchievements };
 if (typeof module !== 'undefined') module.exports = api; else root.Engine = api;

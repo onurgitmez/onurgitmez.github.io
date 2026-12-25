@@ -2,14 +2,14 @@
 // release EPs, albums and double albums, tour, win awards and outsell the rival labels.
 (function (root) {
 const ERAS = [
-  { name: 'Shellac', icon: '🎙️', market: 40e3, albums: 0, fame: 0, gold: 0 },
-  { name: 'Radio', icon: '📻', market: 160e3, albums: 4, fame: 25, gold: 0 },
-  { name: 'Vinyl', icon: '🎶', market: 640e3, albums: 9, fame: 70, gold: 1 },
-  { name: 'Stadium', icon: '🎸', market: 2.6e6, albums: 16, fame: 140, gold: 3 },
-  { name: 'CD', icon: '💿', market: 11e6, albums: 26, fame: 240, gold: 6 },
-  { name: 'MP3', icon: '🎧', market: 45e6, albums: 40, fame: 380, gold: 10 },
-  { name: 'Streaming', icon: '📱', market: 180e6, albums: 56, fame: 560, gold: 15 },
-  { name: 'Virtual', icon: '🥽', market: 720e6, albums: 76, fame: 800, gold: 22 }
+  { name: 'Shellac', year: 1920, icon: '🎙️', market: 40e3, albums: 0, fame: 0, gold: 0 },
+  { name: 'Radio', year: 1930, icon: '📻', market: 160e3, albums: 4, fame: 25, gold: 0 },
+  { name: 'Vinyl', year: 1950, icon: '🎶', market: 640e3, albums: 9, fame: 70, gold: 1 },
+  { name: 'Stadium', year: 1970, icon: '🎸', market: 2.6e6, albums: 16, fame: 140, gold: 3 },
+  { name: 'CD', year: 1985, icon: '💿', market: 11e6, albums: 26, fame: 240, gold: 6 },
+  { name: 'MP3', year: 1999, icon: '🎧', market: 45e6, albums: 40, fame: 380, gold: 10 },
+  { name: 'Streaming', year: 2012, icon: '📱', market: 180e6, albums: 56, fame: 560, gold: 15 },
+  { name: 'Virtual', year: 2030, icon: '🥽', market: 720e6, albums: 76, fame: 800, gold: 22 }
 ];
 // season: 0 spring, 1 summer, 2 autumn, 3 winter
 const GENRES = {
@@ -42,30 +42,34 @@ const GENRES = {
 const FORMATS = [
   { id: 'ep', name: 'EP', tracks: 5, cost: 0.45, gross: 0.5, q: 3, weeks: 3 },
   { id: 'lp', name: 'Album', tracks: 11, cost: 1, gross: 1, q: 0, weeks: 6 },
-  { id: 'dbl', name: 'Double album', tracks: 20, cost: 1.9, gross: 1.55, q: 0, weeks: 10 },
+  { id: 'dbl', name: 'Double album', tracks: 20, cost: 1.75, gross: 1.5, q: 0, weeks: 10 },
   { id: 'hits', name: 'Greatest hits', tracks: 16, cost: 0, gross: 0.85, q: 0, weeks: 0, hidden: true }
 ];
+// gross = sales multiplier for an unknown act; fans = how much of it a famous one adds (at 100 stardom).
+// So a big budget only pays off with a big name.
 const BUDGETS = [
-  { name: 'Garage demo', cost: 0.2, gross: 0.55, q: -8, wk: 0.7 },
-  { name: 'Studio sessions', cost: 0.6, gross: 1, q: 0, wk: 1 },
-  { name: 'Full production', cost: 1.5, gross: 1.65, q: 5, wk: 1.4 },
-  { name: 'Superstar production', cost: 3.6, gross: 2.9, q: 9, wk: 1.9 }
+  { name: 'Garage demo', note: 'For unknown acts', cost: 0.12, gross: 0.72, fans: 0.1, q: -6, wk: 0.7 },
+  { name: 'Studio sessions', note: 'Safe for newcomers', cost: 0.5, gross: 1.08, fans: 0.45, q: 0, wk: 1 },
+  { name: 'Full production', note: 'For rising stars', cost: 1.25, gross: 1.18, fans: 0.95, q: 4, wk: 1.4 },
+  { name: 'Superstar production', note: 'Only for big names', cost: 2.9, gross: 0.95, fans: 2.0, q: 7, wk: 1.9 }
 ];
-// who steers the sound: the label, or the artist
+// Chart-friendly lives off the artist's fame, artistic off their writing.
 const SOUNDS = [
-  { name: 'Chart-friendly', note: 'Radio-ready, a little safe', q: -3, gross: 1.2, mood: -2 },
-  { name: 'Balanced', note: 'A bit of both', q: 0, gross: 1, mood: 0 },
-  { name: 'Artistic', note: 'Let them do their thing', q: 5, gross: 0.85, mood: 5 }
+  { name: 'Chart-friendly', note: 'Pays off with famous artists', q: -3, gross: 0.88, star: 0.36, writing: 0, legs: -1, mood: -4 },
+  { name: 'Balanced', note: 'A bit of both', q: 0, gross: 1, star: 0, writing: 0, legs: 0, mood: 0 },
+  { name: 'Artistic', note: 'Pays off with strong writers, sells for longer', q: 4, gross: 0.57, star: 0, writing: 0.6, legs: 3, mood: 5 }
 ];
+// quality = how much a great record adds by itself, fans = how much a famous name adds
 const MARKETING = [
-  { name: 'Word of mouth', cost: 0, gross: 0.75 },
-  { name: 'Posters', cost: 0.12, gross: 1 },
-  { name: 'Radio plays', cost: 0.35, gross: 1.3 },
-  { name: 'Global campaign', cost: 0.9, gross: 1.65 }
+  { name: 'Word of mouth', note: 'Great records spread by themselves', cost: 0, gross: 0.6, quality: 0.6, fans: 0 },
+  { name: 'Posters', note: 'A little push for anyone', cost: 0.12, gross: 0.9, quality: 0.35, fans: 0.1 },
+  { name: 'Radio plays', note: 'For good songs and rising stars', cost: 0.35, gross: 1.02, quality: 0.3, fans: 0.45 },
+  { name: 'Global campaign', note: 'Only for big names', cost: 0.9, gross: 0.95, quality: 0.1, fans: 1.05 }
 ];
+const CROWD = 0.12;   // every other record of yours on the charts takes this much attention away
 const TOURS = [
-  { name: 'Club tour', weeks: 4, cost: 0.12, income: 1, fatigue: 25, boost: 0.25, star: 2, minStar: 0, minAlbums: 1 },
-  { name: 'Arena tour', weeks: 8, cost: 0.32, income: 2.1, fatigue: 50, boost: 0.55, star: 5, minStar: 45, minAlbums: 2 }
+  { name: 'Club tour', weeks: 4, cost: 0.08, income: 1.6, fatigue: 25, boost: 0.25, star: 3, minStar: 0, minAlbums: 1 },
+  { name: 'Arena tour', weeks: 8, cost: 0.3, income: 2.8, fatigue: 50, boost: 0.55, star: 6, minStar: 45, minAlbums: 2 }
 ];
 const CERTS = [
   { name: 'Gold', icon: '🥇', at: 3 },
@@ -116,6 +120,6 @@ const EVENTS = [
   { text: 'The artist is exhausted and asks for a week off.', a: { label: 'Give them the week', weeks: 1, q: 3, mood: 6 }, b: { label: 'Push on', q: -4, mood: -8 } },
   { text: 'The artist hits writer\'s block halfway through.', a: { label: 'Send them to the cabin', cost: 0.06, weeks: 2, q: 7, mood: 4 }, b: { label: 'Buy a hit song from outside', cost: 0.1, q: 4, mood: -5 } }
 ];
-const data = { ERAS, GENRES, FORMATS, BUDGETS, SOUNDS, MARKETING, TOURS, CERTS, SEASONS, FACILITIES, FIRST, LAST, BAND_A, BAND_B, TITLE_A, TITLE_B, RIVALS, EVENTS };
+const data = { ERAS, GENRES, FORMATS, BUDGETS, SOUNDS, MARKETING, CROWD, TOURS, CERTS, SEASONS, FACILITIES, FIRST, LAST, BAND_A, BAND_B, TITLE_A, TITLE_B, RIVALS, EVENTS };
 if (typeof module !== 'undefined') module.exports = data; else root.Data = data;
 })(this);
