@@ -1,9 +1,28 @@
 'use strict';
 /* Screens, part three: inbox, agreements, transfers, offices, trade, and panels added to earlier screens */
-NAV[0][1].splice(1, 0, ['inbox', ['Karar kutusu', 'Decision inbox']]);
-NAV[1][1].splice(2, 0, ['deals', ['Anlaşmalar', 'Agreements']]); NAV[1][1].push(['trf', ['Transferler', 'Transfers']]);
-NAV[3][1].splice(1, 0, ['tboff', ['Meclis görevleri', 'Offices of parliament']]);
-NAV[4][1].splice(2, 0, ['trade', ['Dış ticaret ve sanayi', 'Trade and industry']]);
+/* eight sections; the pages of a section are tabs above the page */
+var IC = { day: 'M4 5h16v15H4zM4 10h16M8 3v4M16 3v4', me: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21c0-4 3.5-6.5 8-6.5s8 2.5 8 6.5', party: 'M6 21V4M6 5h12l-3 4 3 4H6', elec: 'M4 11h16v9H4zM8 11l2-7h6v7M9 15h6', parl: 'M4 20h16M6 20v-8M10 20v-8M14 20v-8M18 20v-8M3 11h18L12 4z', state: 'M5 21V6h9v15M14 11h5v10M3 21h18M8 10h3M8 14h3', world: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18', rec: 'M4 20V10M10 20V4M16 20v-7M21 20H3' };
+var PG = {}; NAV.forEach(function (g) { g[1].forEach(function (x) { PG[x[0]] = x[1]; }); });
+Object.assign(PG, { inbox: ['Karar kutusu', 'Decision inbox'], deals: ['Anlaşmalar', 'Agreements'], trf: ['Transferler', 'Transfers'], tboff: ['Meclis görevleri', 'Offices of parliament'], trade: ['Dış ticaret ve sanayi', 'Trade and industry'] });
+var TAB = { dash: ['Bugün', 'Today'], inbox: ['Kararlar', 'Decisions'], char: ['Karakter', 'Character'], media: ['Medya', 'Media'], map: ['Harita', 'Map'], vot: ['Seçmenler', 'Voters'], elec: ['Sonuçlar', 'Results'], tbmm: ['TBMM', 'Bills and votes'], tboff: ['Görevler', 'Offices'], laws: ['Kanunlar', 'Laws'], cons: ['Anayasa', 'Constitution'], gov: ['Hükûmet', 'Government'], trade: ['Ticaret', 'Trade'], inst: ['Kurumlar', 'Institutions'], eu: ['AB', 'EU'], hist: ['Tarihçe', 'History'], set: ['Ayarlar', 'Settings'], party: ['Partiler', 'Parties'] };
+NAV = [['Gündem', 'Agenda', 'day', 'dash inbox cal news'], ['Siz', 'You', 'me', 'char media'], ['Parti', 'Party', 'party', 'org kulis deals party people trf'], ['Seçim', 'Elections', 'elec', 'camp map polls vot elec'], ['Meclis', 'Parliament', 'parl', 'tbmm laws tboff cons'], ['Devlet', 'State', 'state', 'gov eco bud trade proj muni inst'], ['Dünya', 'World', 'world', 'dip eu sec'], ['Kayıt', 'Records', 'rec', 'hist set']].map(function (g) { return [[g[0], g[1]], g[3].split(' ').map(function (k) { return [k, PG[k]]; }), g[2]]; });
+function secOf(s) { for (var i = 0; i < NAV.length; i++) if (NAV[i][1].some(function (x) { return x[0] === s; })) return i; return 0; }
+/* pages where today's office gives no say stay open for reading, but dimmed; the text says who decides */
+var WHOH = ['Buradaki kararları ülkeyi yöneten verir. Şimdilik izleyebilirsiniz.', 'Decisions here belong to whoever runs the country. For now you can follow along.'];
+function shut(s) {
+ var h = isHead(), m = G.me, fm = m.role === 'minr' && m.min === 'for'; switch (s) {
+  case 'trade': case 'proj': case 'sec': return h ? null : WHOH;
+  case 'eu': return h || fm ? null : WHOH;
+  case 'dip': return h || fm || rk() >= 4 ? null : ['Dış temaslar için en az milletvekili düzeyinde bir görev gerekir. Şimdilik izleyebilirsiniz.', 'Foreign contacts need at least an MP-level office. For now you can follow along.'];
+  case 'org': case 'kulis': case 'deals': return m.party ? null : ['Burayı kullanmak için bir partiye üye olmalısınız.', 'Join a party to use this page.'];
+  case 'tboff': return m.mp || amLead() ? null : ['Bu görevler milletvekillerine açıktır. Şimdilik izleyebilirsiniz.', 'These offices are open to MPs. For now you can follow along.'];
+  case 'cons': return m.mp || amLead() || h ? null : ['Anayasa değişikliği için Meclis\'te temsil gerekir. Şimdilik izleyebilirsiniz.', 'Changing the constitution needs representation in parliament. For now you can follow along.'];
+  case 'muni': return m.role === 'may' || m.role === 'dmay' || amLead() ? null : ['Belediyeleri başkanları yönetir, raporları genel başkanlar alır. Şimdilik izleyebilirsiniz.', 'Mayors run the municipalities and party leaders get the reports. For now you can follow along.'];
+ } return null;
+}
+function cntSum(L, c) { var n = 0, w = 0; L.forEach(function (x) { var v = c[x[0]]; if (v === '!') w = 1; else n += v || 0; }); return n || (w ? '!' : 0); }
+function sideNav(c) { var cur = secOf(UI.s); return '<nav class="side" aria-label="' + T('Bölümler', 'Sections') + '">' + NAV.map(function (g, i) { var n = cntSum(g[1], c), d = g[1].every(function (x) { return shut(x[0]); }); return '<button data-a="sec" data-v="' + i + '" title="' + te(g[0]) + '" class="' + (d ? 'dim ' : '') + (i === cur ? 'on" aria-current="true' : '') + '"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="' + IC[g[2]] + '"/></svg><span>' + te(g[0]) + '</span>' + (n ? '<em>' + n + '</em>' : '') + '</button>'; }).join('') + '<button class="mn" data-a="min" title="' + T('Menüyü daralt ya da genişlet', 'Collapse or expand the menu') + '"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="' + (UI.min ? 'M9 5l7 7-7 7' : 'M15 5l-7 7 7 7') + '"/></svg><span>' + T('Daralt', 'Collapse') + '</span></button></nav>'; }
+function tabNav(c) { return '<nav class="tabbar" aria-label="' + T('Sayfalar', 'Pages') + '">' + NAV[secOf(UI.s)][1].map(function (x) { var d = shut(x[0]); return '<button data-a="go" data-v="' + x[0] + '" class="' + (d ? 'dim ' : '') + (UI.s === x[0] ? 'on" aria-current="page' : '') + '"' + (d ? ' title="' + te(d) + '"' : '') + '>' + te(TAB[x[0]] || x[1]) + (c[x[0]] ? '<em>' + c[x[0]] + '</em>' : '') + '</button>'; }).join('') + '</nav>'; }
 function tbl(h, rows) { return '<table><tr>' + h.map(function (x) { var r = x[0] === '>'; return '<th' + (r ? ' class="r"' : '') + '>' + (r ? x.slice(1) : x) + '</th>'; }).join('') + '</tr>' + rows.join('') + '</table>'; }
 function opt(L, cur) { return L.map(function (x) { return '<option value="' + esc(x[0]) + '"' + (String(x[0]) === String(cur) ? ' selected' : '') + '>' + esc(x[1]) + '</option>'; }).join(''); }
 function selm(k, L, lab) { if (!L.some(function (x) { return String(x[0]) === String(UI[k]); })) UI[k] = L[0] && L[0][0]; return '<label class="fld"><span>' + lab + '</span><select data-m="' + k + '">' + opt(L, UI[k]) + '</select></label>'; }
@@ -99,6 +118,7 @@ function step(auto) {
 }
 function after() { render(); if (G.over) overDlg(); else if (pendQ().length) decide(); }
 Object.assign(HA, {
+ sec: function (i) { var L = NAV[+i][1], k = (UI.tl || {})[i]; if (!k) k = (L.filter(function (x) { return !shut(x[0]); })[0] || L[0])[0]; HA.go(k); },
  dec: function (v) { decide(+v); }, opt: function (v) { var q = G.q.filter(function (x) { return x.id === UI.dq; })[0] || G.q[0]; if (q) runEv(q, +v); EST = null; closeD(); calcSup(); if (G.lastR) { toast(t(G.lastR)); G.lastR = null; } after(); }, tf: function (v) { UI.tf = v; render(); },
  agoff: function () { done(agOffer(UI.agb, UI.aga, UI.agg)); render(); }, agful: function (v) { var z = v.split(':'), e = agFul(+z[0], +z[1]); toast(e ? t(e) : T('Söz yerine getirildi', 'Promise kept'), !!e); EST = null; render(); },
  cer: function (v) { var z = v.split(':'); if (z[1] === 'go') { if (G.me.time < 1) return; G.me.time--; } var o = attend(z[0], z[1]); if (o) { fx(o, holNameLog(z[0])); toast(t(fxText(o)) || T('Mesajınız yayımlandı', 'Your message was published')); } render(); },

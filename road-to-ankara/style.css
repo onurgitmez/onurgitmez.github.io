@@ -10,11 +10,11 @@ button,select,input,textarea{font:inherit;color:inherit}
 button{cursor:pointer}
 :focus-visible{outline:3px solid var(--ging);outline-offset:1px}
 h1,h2,h3,h4{font-family:var(--c);font-weight:750;line-height:1.12;text-wrap:balance}
-.app{display:grid;grid-template:auto 1fr/212px 1fr;height:100vh;min-width:1000px}
+.app{display:grid;grid-template:auto 1fr/176px 1fr;height:100vh;min-width:1000px}
 .app.min{grid-template-columns:56px 1fr}
 /* top */
 .top{grid-column:1/-1;background:var(--deep);color:#eaf1f1;display:flex;align-items:stretch;min-height:62px}
-.top .who{padding:9px 16px;width:212px;border-right:1px solid #ffffff1f;flex:none;overflow:hidden}
+.top .who{padding:9px 16px;width:176px;border-right:1px solid #ffffff1f;flex:none;overflow:hidden}
 .top .who b{display:block;font:700 18px/1.1 var(--c);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .top .who span{font-size:13px;color:#a9c1c5;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block}
 .kp{display:flex;flex:1;min-width:0;overflow:hidden}
@@ -31,11 +31,10 @@ h1,h2,h3,h4{font-family:var(--c);font-weight:750;line-height:1.12;text-wrap:bala
 .clock .go.w{background:#f3d9ec;color:var(--seal)}
 /* side */
 .side{background:var(--deep);color:#c6d7da;overflow-y:auto;padding:8px 0 24px;scrollbar-width:thin;scrollbar-color:#ffffff30 transparent}
-.side h4{font:600 13px/1 var(--b);color:#7fa0a6;padding:15px 16px 6px}
-.side button{display:flex;justify-content:space-between;align-items:center;width:100%;text-align:left;background:none;border:0;border-left:4px solid transparent;padding:6px 14px 6px 12px;color:inherit;font-size:15px}
+.side{display:flex;flex-direction:column;gap:2px}.side button{display:flex;align-items:center;gap:11px;width:100%;text-align:left;background:none;border:0;border-left:4px solid transparent;padding:11px 14px 11px 13px;color:inherit;font-size:16px}.side svg{width:21px;height:21px;flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linejoin:round;stroke-linecap:round}.side span{flex:1}.side .mn{margin-top:auto;font-size:14px;color:#8fabb0}.dim{opacity:.5}.dim:hover,.dim.on{opacity:.85}
 .side button:hover{background:#ffffff12;color:#fff}.side button.on{background:var(--bg);color:var(--ink);font-weight:680;border-left-color:var(--ging)}
 .side em{font:700 12px/18px var(--b);min-width:18px;text-align:center;background:var(--ging);color:#1d1000;border-radius:9px;padding:0 5px}
-.min .side h4,.min .side span{display:none}.min .side button{justify-content:center;padding:8px 0}.min .side button::before{content:attr(data-i);font:700 14px var(--c)}
+.min .side span{display:none}.min .side button{justify-content:center;padding:12px 0;position:relative}.min .side em{position:absolute;top:3px;right:5px}
 .min .top .who{width:56px;padding:9px 6px}.min .top .who *{display:none}
 /* main */
 main{overflow-y:auto;padding:20px 24px 60px;scrollbar-gutter:stable}
@@ -114,3 +113,10 @@ dialog{border:0;border-radius:8px;padding:0;max-width:680px;width:92vw;margin:au
 .btn.s.on,.btn.s.on:hover{background:var(--ink);color:#fff}#night .btn.s.on{background:#d9822b;border-color:#d9822b;color:#0c2329}#nil{columns:3;column-gap:24px;margin-top:14px}#nil div{display:flex;justify-content:space-between;gap:8px;break-inside:avoid;padding:5px 0;border-bottom:1px solid #ffffff1c;font-size:14px}#nil h3{column-span:all;margin:0 0 4px}
 
 td.r+td:not(.r),th.r+th:not(.r){padding-left:14px}td.r{white-space:nowrap}
+
+.tabbar{display:flex;flex-wrap:wrap;gap:2px 4px;margin:-6px 0 18px;border-bottom:1px solid #b9c8cb}
+.tabbar button{background:none;border:0;border-bottom:3px solid transparent;padding:8px 13px;margin-bottom:-1px;font-size:15.5px;font-weight:560;color:var(--ink2)}
+.tabbar button:hover{color:var(--ink)}.tabbar button.on{color:var(--ink);font-weight:700;border-bottom-color:var(--ging)}
+.tabbar em{font:700 12px/18px var(--b);display:inline-block;min-width:18px;text-align:center;background:var(--ging);color:#1d1000;border-radius:9px;padding:0 5px;margin-left:6px}
+.shut{background:#dbe4e6;border-radius:6px;padding:10px 14px;margin-bottom:16px;font-size:14.5px}
+@media(max-width:1240px){main .p{overflow-x:auto}}
