@@ -1,11 +1,12 @@
 (function (root) {
 const node = typeof module !== 'undefined';
-const D = node ? require('./data.js') : root.Data, B = (node ? require('./brands.js') : root.Brands).BRANDS, Y = node ? require('./story.js') : root.Story;
+const D = node ? require('./data.js') : root.Data, B = (node ? require('./brands.js') : root.Brands).BRANDS, Y = node ? require('./story.js') : root.Story, T = node ? require('./atelier.js') : root.Atelier;
+T.setup(D.NOTES);
 const { GROUPS, PROMISES, FLAWS, ERAS, POWERS, VERDICTS } = Y;
 const { MAKE, OPENING, CATS, CAT, ROLES, REGIONS, STORE, PRICES, VOLUMES, CHANNELS, CRAFTS, MARKETING, UNSOLD, STYLES, WATCHES, MOVEMENTS, BAGS, LEATHERS, FAMILIES, NOTES, HARMONY, THEMES, SHOWS, STEPS } = D;
 const rand = (a, b) => a + Math.random() * (b - a), int = (a, b) => Math.floor(rand(a, b + 1)), pick = a => a[Math.floor(Math.random() * a.length)];
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), sum = (a, f) => a.reduce((t, x) => t + f(x), 0);
-const START = 1990, ICON_AT = 21, TUNE = { threat: 1.5, word: 0.016, seed: 0.022, office: 0.09, shops: 0.045 };
+const START = 1990, ICON_AT = 27, TUNE = { threat: 1.5, word: 0.016, seed: 0.022, office: 0.09, shops: 0.045, design: -7 };
 const year = s => START + Math.floor(s.q / 4), quarter = s => s.q % 4;
 const infl = s => 1.02 ** (s.q / 4);
 const role = s => s.role;
@@ -36,9 +37,9 @@ const revOf = h => h.last ? h.last.rev : 0;
 const yearRev = h => sum(h.hist.slice(-4), x => x.r);
 const yearProfit = h => sum(h.hist.slice(-4), x => x.p);
 function newLine(cat, craft) {
-  return { cat, craft, aim: 1, cap: CATS[cat].cap, build: null, vol: 1, price: 1, products: [], wait: 0, loyal: 0, stock: 0, project: null, ...(cat === 'watches' ? { move: 0 } : {}), last: null };
+  return { cat, craft, aim: 1, cap: CATS[cat].cap, build: null, vol: 1, price: 1, products: [], wait: 0, loyal: 0, stock: 0, project: null, ...(cat === 'watches' ? { move: 0 } : {}), know: 0, last: null };
 }
-function product(s, cat, name, kind, score) { return { id: s.nextId++, cat, name, kind, score: Math.round(score), born: s.q, pts: 0, icon: false }; }
+function product(s, cat, name, kind, score) { return { sold: 0, last: 0, id: s.nextId++, cat, name, kind, score: Math.round(score), born: s.q, pts: 0, icon: false }; }
 function newHouse(s, o) {
   const h = { id: s.nextId++, name: o.name, color: o.color, D: o.D, A: o.A, H: o.H, lines: {}, stores: { eu: 1, am: 0, as: 0, me: 0 }, works: {}, mk: 1, unsold: 0, designer: null, style: o.style || pick(Object.keys(STYLES)), buzz: 0, licence: null, last: null, hist: [], real: false, auto: false, mgr: null, soul: 0, broken: 0, wide: 5, pop: 0, bench: false, online: 1 };
   addLine(s, h, o.cat, o.craft);
@@ -46,12 +47,17 @@ function newHouse(s, o) {
   return h;
 }
 const firstKind = cat => ({ watches: 'dress', bags: 'top', fragrance: 'fresh', rtw: 'classic' })[cat] || MAKE[cat].kind[0].id;
+// give a piece without a design one that matches its first choices
+function lockOf(cat, o) { const lock = {}; T.KIT[cat].parts.forEach(p => { if (p.key === 'kind' || p.key === 'alt' || p.key === 'leather') { const i = p.opts.findIndex(x => x.id === o[p.key]); if (i >= 0) lock[p.key] = i; } }); if (o.notes) ['top', 'heart', 'base'].forEach((k, i) => { const n = T.KIT.fragrance.parts[i].opts.findIndex(x => x.id === o.notes[i]); if (n >= 0) lock[k] = n; }); return lock; }
+function dress(p) { p.aud = pick(Object.keys(T.AUD)); p.d = T.studio(p.cat, 40, p.aud, () => true, { ...lockOf(p.cat, p), col: 0 }); const x = spec(p.cat, p.d); if (x.leather) p.leather = x.leather; if (x.alt) p.alt = x.alt; if (p.cat === 'fragrance') p.kind = family(x.notes[2]); }
+// the engine's own words for a design
+function spec(cat, d) { const x = T.chosen(cat, d); return cat === 'fragrance' ? { notes: [x.top, x.heart, x.base] } : cat === 'rtw' ? {} : { kind: x.kind, ...(x.alt ? { alt: x.alt } : {}), ...(x.leather ? { leather: x.leather } : {}) }; }
 function addLine(s, h, cat, craft) {
   const l = newLine(cat, craft);
   const kind = firstKind(cat);
   l.word = Math.max(TUNE.seed, 0.22 * Math.max(0, ...Object.values(h.lines).map(x => x.word || 0)));
   l.products.push(product(s, cat, cat === 'rtw' ? 'The first collection' : freshName(s, cat), kind, 40 + craft * 0.2));
-  if (MAKE[cat]) l.products[0].alt = MAKE[cat].alt[0].id;
+  dress(l.products[0]);
   h.lines[cat] = l;
   return l;
 }
@@ -64,7 +70,7 @@ function freshName(s, cat) {
 function newGame(o = {}) {
   const r = ROLES[o.role] ? o.role : 'heir', R = ROLES[r], cat = OPENING.includes(o.cat) ? o.cat : 'bags';
   const s = { v: 1, q: 0, role: r, cash: R.cash, loan: r === 'heir' ? 1.4e6 : 0, stake: 100, houses: [], nextId: 1, econ: { phase: 'normal', left: int(8, 16) }, mood: 'classic', moodLeft: int(4, 8), family: 'floral', bagMood: 'top', hot: {}, stones: 1, harvest: 0,
-    designers: [], brands: [], pending: [], news: [], achieved: [], done: [], goals: [], rivals: {}, managers: [], later: [], hall: [], covers: [], star: null, power: 0, favour: 0, calm: 0, verdict: null, flags: {}, value: 0, hist: [], best: 0, first: null, over: null, raid: 0, icons: 0, shows: 0, seen: {} };
+    designers: [], brands: [], pending: [], news: [], achieved: [], done: [], goals: [], rivals: {}, managers: [], later: [], hall: [], covers: [], star: null, power: 0, favour: 0, calm: 0, verdict: null, flags: {}, tray: [], cellar: [], client: null, book: {}, value: 0, hist: [], best: 0, first: null, over: null, raid: 0, icons: 0, shows: 0, seen: {} };
   s.brands = B.map((b, i) => ({ i, D: b[2], A: b[3], k: 1, owner: b[1], b0: b[2], hot: null }));
   for (const g in GROUPS) s.rivals[g] = { mood: 0, talked: -99 };
   while (s.managers.length < 3) s.managers.push(newManager(s));
@@ -73,6 +79,7 @@ function newGame(o = {}) {
   if (r === 'designer') h.designer = { id: s.nextId++, name: 'You', talent: 82, style: h.style, since: 0, self: true };
   if (r === 'artisan') h.lines[cat].aim = 2;
   for (let i = 0; i < 4; i++) s.designers.push(newDesigner(s));
+  s.cellar = [3, 2, 1].map(i => ({ y: START - i, v: Math.round(rand(-9, 9)) })); while (s.tray.length < 5) s.tray.push(newStone());
   s.themes = themesFor(s); yearly(s);
   s.value = groupValue(s);
   s.hist.push(Math.round(s.value));
@@ -90,12 +97,15 @@ function reach(s, h, cat) {
 }
 const live = l => l.products.filter(p => !p.rest).sort((a, b) => b.score - a.score);   // icons resting in the archive are not for sale
 const opt = (cat, key, id) => MAKE[cat][key].find(x => x.id === id) || MAKE[cat][key][0];
+// what a piece is worth to people right now: its reputation, the talk about it, and its family
+const now = (p, l) => clamp(p.score + (p.heat || 0) + (p.kin || 0) + (p.run === 2 && p.score >= 65 ? 2 : 0), 5, 118);
 function appeal(l, qt = 0) {
-  let p = live(l);
+  let p = live(l).map(x => ({ kind: x.kind, score: now(x) })).sort((a, b) => b.score - a.score);
   if (!p.length) return 0.5;
   if (l.cat === 'footwear') p = p.map(x => ({ score: x.score * opt('footwear', 'kind', x.kind).season[qt] })).sort((a, b) => b.score - a.score);   // the right shoe for the season
   if (l.cat === 'hotels') return (p[0].score / 55) ** 1.3 * (0.75 + 0.3 * sum(p, x => x.score / 80));                                               // every hotel counts
-  return (p[0].score / 55) ** 1.3 * (1 + 0.14 * Math.min(3, sum(p.slice(1), x => x.score / 100)));
+  const wide = 1 + 0.025 * Math.min(4, sum(l.products, x => x.n ? x.n[1] : 0));
+  return wide * (p[0].score / 55) ** 1.3 * (1 + 0.14 * Math.min(3, sum(p.slice(1), x => x.score / 100)));
 }
 function priceFit(s, h, l, price) {
   const P = PRICES[price];
@@ -108,7 +118,7 @@ const spread = h => clamp(TUNE.word + h.A / 100 * 0.05 + clamp(h.buzz, -6, 10) *
 function pull(s, h, cat, o = {}) {
   const l = h.lines[cat];
   const could = fameOf(s, h, cat);
-  let v = could * (l.word ? Math.min(1, l.word / could) : 1) * appeal(l, quarter(s)) * priceFit(s, h, l, o.price ?? l.price) * (h.k && h.k[cat] || 1);
+  let v = (1 - tagOf(l) * 0.04) * could * (l.word ? Math.min(1, l.word / could) : 1) * appeal(l, quarter(s)) * priceFit(s, h, l, o.price ?? l.price) * (h.k && h.k[cat] || 1);
   if (cat === 'rtw' && h.lines.bags) v *= 1 + Math.min(0.35, h.lines.bags.wait / 50);   // clients buy a coat while they wait for the bag
   const winter = quarter(s) === 3;
   if (cat === 'accessories' || cat === 'champagne') v *= winter ? 1.6 : 0.8;                     // presents and parties
@@ -139,7 +149,8 @@ function mass(s, cat) {
 const demand = (s, h, cat, o) => { const p = pull(s, h, cat, o); return market(s, cat) * p / (mass(s, cat) - pull(s, h, cat) + p); };
 
 /* ---------- one line, one quarter ---------- */
-const cogsOf = (s, h, l, price) => PRICES[price].cogs * CATS[l.cat].cogs * (1 + CRAFTS[l.aim].cost * (role(s) === 'artisan' ? 0.4 : 1)) * (role(s) === 'designer' ? 1.12 : 1);
+const tagOf = l => { const p = live(l); let a = 0, b = 0; for (const x of p) { const w = now(x) ** 2; a += w * ((x.tag ?? 1) - 1); b += w; } return b ? a / b : 0; };
+const cogsOf = (s, h, l, price) => (1 - tagOf(l) * 0.13) * PRICES[price].cogs * CATS[l.cat].cogs * (1 + CRAFTS[l.aim].cost * (role(s) === 'artisan' ? 0.4 : 1)) * (role(s) === 'designer' ? 1.12 : 1);
 const scarceIn = (s, c, f) => { const v = scarcity(f); return v > 0 ? v * CATS[c].scar : v * CATS[c].flood * (era(s).flood ? 1.5 : 1); };
 const scarcity = f => f < 0.35 ? 11 : f <= 1 ? clamp((1 - f) * 34 - 3, -3, 13) : -3 - Math.min(16, (f - 1) * 38);
 function plan(s, h, cat, o = {}) {
@@ -252,9 +263,9 @@ function hire(s, hid, did) {
 function fire(s, hid) { const h = houseOf(s, hid); if (!h || !h.designer) return false; h.designer = null; return true; }
 
 /* ---------- new creations ---------- */
-const base = (s, h, l) => { const d = h.designer; return 14 + crewTalent(s, h) * 0.46 * (role(s) === 'financier' ? 0.93 : 1) + l.craft * 0.17 + (d && d.style === h.style ? 4 : 0) + (d && d.style === s.mood ? 6 : 0) + (h.bench ? 12 : 0) + (h.auto && h.mgr ? (h.mgr.skill - 65) / 8 : 0); };
+const base = (s, h, l) => { const d = h.designer; return 14 + crewTalent(s, h) * 0.46 * (role(s) === 'financier' ? 0.93 : 1) + l.craft * 0.17 + (d && d.style === h.style ? 4 : 0) + (d && d.style === s.mood ? 6 : 0) + (l.know || 0) * 0.05 + (h.bench ? 12 : 0) + (h.auto && h.mgr ? (h.mgr.skill - 65) / 8 : 0); };
 function launchCost(s, h, cat, o) {
-  const k = size(s, h);
+  const k = size(s, h) * 1.25 * (o.d ? T.costOf(cat, o.d) ** 0.8 : 1) * (cat === 'jewelry' && o.d && o.alt !== 'gold' && s.tray[o.x] ? s.tray[o.x].price : 1) * (cat === 'champagne' && s.cellar[o.x] ? 1 + 0.06 * (s.cellar.length - 1 - o.x) : 1);
   if (cat === 'watches') return Math.round((WATCHES.find(x => x.id === o.kind) || WATCHES[0]).cost * k);
   if (cat === 'bags') return Math.round(1e5 * (LEATHERS.find(x => x.id === o.leather) || LEATHERS[0]).cost * k);
   if (cat === 'fragrance') return Math.round(1.8e5 * k);
@@ -268,6 +279,7 @@ function scent(s, notes) {
 }
 function canLaunch(s, h, cat, o) {
   const l = h && h.lines[cat]; if (!l || l.project) return false;
+  if (o.d && (!T.digits(cat, o.d) || !T.AUD[o.aud])) return false;
   if (cat === 'watches') { const w = WATCHES.find(x => x.id === o.kind); return !!w && l.move >= w.need; }
   if (cat === 'bags') { const x = LEATHERS.find(y => y.id === o.leather); return !!x && BAGS.some(y => y.id === o.kind) && h.D >= x.need; }
   if (cat === 'fragrance') return Array.isArray(o.notes) && o.notes.length === 3 && ['top', 'heart', 'base'].every((k, i) => NOTES[k].some(n => n[0] === o.notes[i]));
@@ -276,16 +288,30 @@ function canLaunch(s, h, cat, o) {
   return !!K && !!A && h.D >= K.need && !(MAKE[cat].place && l.products.some(p => p.kind === o.kind));
 }
 const makeTime = (s, cat, o) => cat === 'watches' ? WATCHES.find(x => x.id === o.kind).time : cat === 'rtw' ? (quarter(s) % 2 === 0 ? 1 : 2) : MAKE[cat] ? MAKE[cat].time + (opt(cat, 'alt', o.alt).wait || 0) : 2;
+const firstOf = (s, cat, o) => cat === 'rtw' ? (THEMES.find(t => t[0] === o.theme) || THEMES[0])[1] : cat === 'fragrance' ? family((o.notes || spec(cat, o.d).notes)[2]) : o.kind || spec(cat, o.d).kind;
+const seedOf = (s, h) => h.id * 7 + Math.floor(s.q / 4);   // what the bench wants shifts a little every year
+// stones: a flaw matters only if the setting shows it
+const FLAWED = [['Clean as water', 5, '', 1.7], ['A colour people remember', 6, '', 1.9], ['A tiny feather near the edge', -3, 'bezel', 0.75], ['Not quite symmetrical', -2, 'claw', 0.8], ['A small cloud in the middle', -3, 'pave', 0.7], ['Cut a little too flat', -4, 'hidden', 0.65], ['An old cut, from before the war', 1, 'bezel', 1.05], ['Bright, but pale', 0, 'pave', 0.9], ['Two stones that belong together', 2, 'hidden', 1.25]];
+const newStone = () => { const f = int(0, FLAWED.length - 1); return { f, ct: Math.round(rand(0.8, 7) * 10) / 10, price: Math.round(FLAWED[f][3] * rand(0.75, 1.3) * 100) / 100 }; };
+const stoneWorth = (x, d) => { const f = FLAWED[x.f], set = T.chosen('jewelry', d).setting; return (f[2] && f[2] === set ? 5 : f[1]) + (x.ct > 5 ? 1.5 : x.ct < 1.5 ? -1 : 0); };
+const clientWorth = (s, d, aud) => { const c = s.client, x = T.chosen('yachts', d); return (T.CLIENTS[c.i][2] === aud ? 3 : -3) + c.likes.reduce((t, [k, v]) => t + (x[k] === v ? 3.5 : -1.5), 0); };
+const newClient = () => { const ps = T.KIT.yachts.parts.slice(1, 5).sort(() => Math.random() - 0.5).slice(0, 2); return { i: int(0, T.CLIENTS.length - 1), likes: ps.map(p => [p.key, pick(p.opts).id]) }; };
 function launch(s, hid, cat, o) {
   const h = houseOf(s, hid); if (!canLaunch(s, h, cat, o)) return false;
   const c = launchCost(s, h, cat, o); if (!pay(s, c)) return false;
   const l = h.lines[cat], time = makeTime(s, cat, o);
-  l.project = { type: 'launch', done: s.q + time, from: s.q, o: { kind: o.kind, alt: o.alt, leather: o.leather, notes: o.notes && [...o.notes], theme: o.theme, scale: o.scale, harvest: s.harvest, paid: c, name: (o.name || '').trim().slice(0, 28) || (cat === 'rtw' ? o.theme : freshName(s, cat)) } };
+  if (!o.d) { o = { ...o, aud: pick(Object.keys(T.AUD)) }; o.d = T.studio(cat, crewTalent(s, h), o.aud, () => true, lockOf(cat, o)); }
+  let harvest = s.harvest, x = 0;   // the thing only this category has: a stone, a year, a client
+  if (cat === 'champagne') { const y = s.cellar[o.x] || s.cellar[s.cellar.length - 1]; if (y) { harvest = y.v; if (o.x != null) s.cellar = s.cellar.filter(z => z !== y); } }
+  if (cat === 'jewelry' && o.alt !== 'gold' && s.tray[o.x]) { x = stoneWorth(s.tray[o.x], o.d); s.tray.splice(o.x, 1); }
+  if (cat === 'yachts' && o.x) x = clientWorth(s, o.d, o.aud);
+  const parent = o.fam && Object.values(h.lines).flatMap(z => z.products).find(p => p.id === o.fam);
+  l.project = { type: 'launch', done: s.q + time, from: s.q, o: { kind: o.kind, alt: o.alt, leather: o.leather, notes: o.notes && [...o.notes], theme: o.theme, scale: o.scale, harvest, paid: c, d: o.d, aud: o.aud, bp: o.bench ? T.bench(o.bench, T.ideal(cat, firstOf(s, cat, o), o.aud, seedOf(s, h))) : clamp(rand(-3, 3) + crewTalent(s, h) / 28, -5, 6), x, care: 0, ...(parent ? { fam: parent.fam || parent.id } : {}), name: parent ? parent.name : (o.name || '').trim().slice(0, 28) || (cat === 'rtw' ? o.theme : freshName(s, cat)) } };
   return true;
 }
 // icons need looking after
 const CARE = { reissue: { name: 'Anniversary edition', k: 1.6, time: 2, every: 16 }, redesign: { name: 'Modernise it', k: 1, time: 2, every: 8 } };
-const careBase = c => c === 'watches' ? 2.2e5 : c === 'bags' ? 1.5e5 : c === 'fragrance' ? 1.6e5 : MAKE[c].cost * 1.2;
+const careBase = c => c === 'watches' ? 2.2e5 : c === 'rtw' ? 2.5e5 : c === 'bags' ? 1.5e5 : c === 'fragrance' ? 1.6e5 : MAKE[c].cost * 1.2;
 const careCost = (s, h, c, how) => Math.round(careBase(c) * CARE[how].k * size(s, h) * (how === 'reissue' && role(s) === 'heir' ? 0.5 : 1));
 const careReady = (s, p, how) => s.q - Math.max(p.cared ?? -99, p.since ?? p.born) >= CARE[how].every;
 const round = (s, p) => { const a = (s.q + 2 - p.born) % 40; return s.q - p.born > 30 && (a <= 3 || a >= 37); };   // ten, twenty, thirty years old
@@ -303,8 +329,8 @@ function develop(s, hid) {
 }
 // the best thing that happened this year goes on the cover
 function star(s, h, p, why, v) { if (!s.star || v > s.star.v) s.star = { v, why, house: h.name, color: h.color, p: snap(p) }; }
-const snap = p => ({ cat: p.cat, kind: p.kind, name: p.name, ...(p.leather ? { leather: p.leather } : {}), ...(p.alt ? { alt: p.alt } : {}) });
-function finishProject(s, h, l, notes) {
+const snap = p => ({ cat: p.cat, kind: p.kind, name: p.name, ...(p.d ? { d: p.d } : {}), ...(p.leather ? { leather: p.leather } : {}), ...(p.alt ? { alt: p.alt } : {}) });
+function finishProject(s, h, l, notes, go) {
   const { type, o } = l.project; l.project = null;
   if (type === 'move') { l.move++; l.craft = clamp(l.craft + 5, 0, 100); h.buzz += 2; notes.push({ type: 'move', house: h.name, level: l.move }); return; }
   if (type === 'care') {
@@ -317,12 +343,12 @@ function finishProject(s, h, l, notes) {
   }
   let up = 0, kind = o.kind, icon = 1, why = [];
   if (l.cat === 'watches') { const w = WATCHES.find(x => x.id === o.kind); up = w.up + l.move * 2.5; icon = w.icon; }
-  else if (l.cat === 'bags') { const x = LEATHERS.find(y => y.id === o.leather); up = x.up; icon = BAGS.find(y => y.id === o.kind).icon; if (s.bagMood === o.kind) { up += 7; why.push('Exactly the shape everyone wants this year.'); } }
+  else if (l.cat === 'bags') { const x = LEATHERS.find(y => y.id === o.leather); up = x.up; icon = BAGS.find(y => y.id === o.kind).icon; if (s.bagMood === o.kind) { up += 6; why.push('Exactly the shape everyone wants this year.'); } }
   else if (l.cat === 'fragrance') { up = scent(s, o.notes); kind = family(o.notes[2]); why.push(up >= 14 ? 'The notes sing together.' : up >= 7 ? 'A pleasant, balanced blend.' : up >= 0 ? 'Nice, but the notes don’t say much to each other.' : 'The notes fight each other.'); }
   else if (MAKE[l.cat]) {
     const K = opt(l.cat, 'kind', o.kind), X = opt(l.cat, 'alt', o.alt), m = MAKE[l.cat]; up = K.up + X.up; icon = K.icon;
-    if (m.hot && (m.hot === 'kind' ? o.kind : o.alt) === s.hot[l.cat]) { up += 7; why.push('Exactly what everyone wants this year.'); }
-    if (K.style && K.style === s.mood) { up += 7; why.push('It suits the fashion of the moment.'); }
+    if (m.hot && (m.hot === 'kind' ? o.kind : o.alt) === s.hot[l.cat]) { up += 6; why.push('Exactly what everyone wants this year.'); }
+    if (K.style && K.style === s.mood) { up += 6; why.push('It suits the fashion of the moment.'); }
     if (l.cat === 'home') up += h.H * 0.06;
     if (l.cat === 'writing') { up += h.H * 0.06; h.H = clamp(h.H + 1.5, 0, 100); }
     if (l.cat === 'champagne') { const v = (o.harvest || 0) * (K.harvest || 0.5); up += v; why.push(v > 5 ? 'A great harvest, and you can taste it.' : v < -5 ? 'The harvest was poor, and you can taste it.' : 'An honest wine from an honest year.'); }
@@ -331,22 +357,80 @@ function finishProject(s, h, l, notes) {
   }
   else { const t = THEMES.find(x => x[0] === o.theme); kind = t[1]; up = (t[1] === s.mood ? 10 : 0) + (t[1] === h.style ? 5 : 0) + (h.designer && h.designer.style === t[1] ? 4 : 0) - 3; why.push(t[1] === s.mood ? 'It caught the mood of the moment.' : 'It went against the mood of the moment.'); s.shows++; }
   const handmade = h.bench;
-  const luck = rand(-9, 9) * (l.cat === 'rtw' && role(s) === 'celebrity' ? 1.3 : 1) - (role(s) === 'celebrity' && l.cat === 'rtw' ? 4 : 0);
-  const score = clamp(base(s, h, l) + up + luck, 12, 99);
+  // the design: does it suit the people it is for, do the choices work together, is the bench right, and was it finished with care
+  if (!o.d) { o.aud = pick(Object.keys(T.AUD)); o.d = T.studio(l.cat, 55, o.aud, () => true, lockOf(l.cat, o)); o.bp = 0; }
+  const fits = T.fit(l.cat, o.d, o.aud), talent = crewTalent(s, h), together = T.pairs(l.cat, o.d).map(q => q.pts < 0 && talent > 76 && Math.random() < (talent - 66) / 60 ? { ...q, pts: 5, genius: true } : q), sum2 = clamp(sum(together, q => q.pts), -11, 12);
+  const design = (fits + sum2 + (o.bp || 0) + (o.x || 0) + (o.care || 0) + (o.fam ? 3 : 0)) * 0.76 + TUNE.design;
+  const luck = rand(-4, 4) * (l.cat === 'rtw' && role(s) === 'celebrity' ? 1.5 : 1) - (role(s) === 'celebrity' && l.cat === 'rtw' ? 4 : 0), first = clamp(base(s, h, l) + up * 0.72 + design + luck, 12, 98);
+  // how it is launched, and who says what
+  const G = go || { tag: 1, run: 1, face: 0, stage: int(0, 4) }, F = T.FACES[G.face], St = T.STAGES[G.stage], v = T.dirs(l.cat, o.d), tier = l.price + G.tag - 1, A = T.AUD[o.aud], off = tier < A.tier[0] ? A.tier[0] - tier : tier > A.tier[1] ? tier - A.tier[1] : 0;
+  const shown = v[St.dir] >= 4 ? 8 : v[St.dir] >= 2 ? 3 : G.stage ? -4 : 0, liked = F.id === 'none' ? 0 : F.id === 'expert' ? (first >= 64 ? 11 : -9) : F.likes.includes(o.aud) ? 9 : -5;
+  const critic = clamp(first + (v.b + v.m + v.l - 8) * 1.3 + shown + (G.tag === 2 ? (first >= 70 ? 4 : -7) : 0) + rand(-6, 6), 3, 99), client = clamp(50 + fits * 2.6 + sum2 * 0.9 + (first - 55) * 0.35 + liked + (off ? -9 * off : 5) + rand(-6, 6), 3, 99), shop = clamp(26 + first * 0.5 + v.u * 2.4 + (G.tag === 0 ? 8 : G.tag === 2 ? -5 : 0) + (G.run === 2 ? (first >= 65 ? 8 : -14) : G.run === 0 ? 2 : 0) + rand(-6, 6), 3, 99);
+  const score = clamp(first + (client - 55) * 0.07 + (critic - 55) * 0.04, 12, 99);
+  const word = (who, g) => { const ks = Object.keys(v).sort((a, b) => v[b] - v[a]), k = g >= 56 ? pick(ks.slice(0, 2)) : ks[4]; return T.SAY[who][k][g >= 56 ? 0 : 1]; };
+  const say = [['The critics', critic, word('critic', critic)], ['The clients', client, word('client', client)], ['The shops', shop, word('shop', shop)]];
+  together.forEach(q => why.push(q.genius ? `“${q.text}” Everybody said so. ${h.designer ? h.designer.name : 'The studio'} did it anyway, and it is wonderful.` : q.text));
+  if (o.bp >= 5) why.push(`${T.KIT[l.cat].place}: exactly right.`); else if (o.bp <= -2) why.push(`${T.KIT[l.cat].place}: something is not right, and you can feel it.`);
+  if (off) why.push(`${A.name} find the price ${tier < A.tier[0] ? 'strangely low' : 'too high'}.`);
   h.bench = false; if (handmade) why.push('You made it with your own hands.');
-  const p = product(s, l.cat, o.name, kind, score); p.top = icon;
+  const p = product(s, l.cat, o.name, kind, score); p.top = icon * (1 + clamp(v.l + v.r - 4, -4, 8) * 0.03) * (G.run === 0 ? 1.3 : G.run === 2 ? 0.8 : 1);
+  Object.assign(p, { d: o.d, aud: o.aud, tag: G.tag, run: G.run, n: [0, 0, 0], heat: clamp((shop - 50) / 5 + (F.id === 'actor' ? 5 : F.id === 'music' ? 3 : 0) + (shown > 5 ? 3 : 0) + (o.fam ? 4 : 0) + (G.run === 2 ? (first >= 65 ? 4 : -6) : 0), -10, 18), trend: Math.round(clamp((client - 55) / 40, -1, 1) * 100) / 100, say: say.map(z => Math.round(z[1])) });
+  if (o.fam) { p.fam = o.fam; const root2 = everyLine(s).flatMap(z => z.products).find(z => z.id === o.fam); if (root2) { root2.fam = root2.id; if (score < 52) { root2.score = Math.max(20, root2.score - 4); why.push(`People are disappointed, and look at the first ${o.name} with different eyes.`); } else if (root2.icon) root2.glow = clamp(root2.glow + 5, 0, 100); } }
+  if (o.risk && Math.random() < 0.6) p.flawAt = s.q + int(1, 3), p.flaw = o.trouble;
+  l.know = clamp((l.know || 0) + (l.cat === 'rtw' ? 4 : 7), 0, 100);
+  if (!h.auto) { const known = s.book[l.cat] = s.book[l.cat] || []; together.forEach(q => { if (!known.includes(q.i)) known.push(q.i); }); p.log = [[s.q, score >= 75 ? 'Launched, to applause.' : score >= 55 ? 'Launched.' : 'Launched, quietly.']]; p.hist = []; }
+  if (F.id === 'actor') h.A = clamp(h.A + 3, 0, 100); if (F.id === 'music') h.A = clamp(h.A + 1.5, 0, 100);
   if (o.leather) p.leather = o.leather;
-  if (MAKE[l.cat]) p.alt = o.alt;
+  if (MAKE[l.cat]) p.alt = o.alt; const sp = spec(l.cat, o.d); if (!p.leather && sp.leather) p.leather = sp.leather; if (!p.alt && sp.alt) p.alt = sp.alt;
   let sale = 0;
   if (l.cat === 'jewelry' && o.kind === 'high') { sale = Math.round((o.paid || 0) * (score / 58) ** 2 * rand(0.9, 1.5)); s.cash += sale; why.push('A private client bought it before the show was over.'); }
-  if (l.cat === 'rtw') { l.products = [p]; h.buzz += (score - 52) / 4 * SHOWS[o.scale].buzz; h.A = clamp(h.A + SHOWS[o.scale].buzz * 1.2, 0, 100); }
-  else { l.products.push(p); h.buzz += (score - 55) / 9; const loose = live(l).filter(x => !x.icon); if (l.products.length > (l.cat === 'hotels' ? 8 : 5) && loose.length) l.products = l.products.filter(x => x !== loose[loose.length - 1]); }
-  why.push(luck > 5 ? 'It came out better than anyone hoped.' : luck < -5 ? 'Something got lost on the way.' : '');
+  if (l.cat === 'rtw') { l.products = [p]; h.buzz += (critic * 0.7 + score * 0.3 - 54) / 4 * SHOWS[o.scale].buzz; h.A = clamp(h.A + SHOWS[o.scale].buzz * 1.2, 0, 100); }
+  else { l.products.push(p); h.buzz += (critic - 55) / 8; const loose = live(l).filter(x => !x.icon); if (l.products.length > (l.cat === 'hotels' ? 8 : 5) && loose.length) l.products = l.products.filter(x => x !== loose[loose.length - 1]); }
   if (l.cat === 'rtw') s.flags.show = Math.max(s.flags.show || 0, score);
   s.flags.piece = Math.max(s.flags.piece || 0, score);
   star(s, h, p, 'launch', score);
-  notes.push({ type: 'launch', hid: h.id, house: h.name, cat: l.cat, p, sale, quiet: h.auto, why: why.filter(Boolean).join(' ') });
+  notes.push({ type: 'launch', hid: h.id, house: h.name, cat: l.cat, p, sale, say, quiet: h.auto, why: why.filter(Boolean).join(' ') });
 }
+/* ---------- the prototype is on the table ---------- */
+const quickCost = (s, l) => Math.round((l.project.o.paid || 0) * 0.14), goCost = (l, g) => Math.round((l.project.o.paid || 0) * (T.FACES[g.face].cost + T.STAGES[g.stage].cost));
+function proto(s, hid, cat, how) {
+  const l = houseOf(s, hid)?.lines[cat], j = l && l.project; if (!j || j.type !== 'launch' || !j.ready) return false; const o = j.o;
+  if (how === 'wait') { if (o.trouble != null || (o.waits || 0) >= (cat === 'champagne' ? 4 : 2)) return false; o.waits = (o.waits || 0) + 1; o.care += cat === 'champagne' ? 2.6 : 1.8; j.ready = false; j.done = s.q + 1; return true; }
+  if (o.trouble == null) return false;
+  if (how === 'fix') { o.care += 4; j.ready = false; j.done = s.q + 1; }
+  else if (how === 'quick') { if (!pay(s, quickCost(s, l))) return false; o.care += 0.5; }
+  else if (how === 'risk') { o.risk = o.trouble + 1; o.care -= 1; return (o.solved = true, true); } else return false;
+  o.solved = true; o.trouble = null; return true;
+}
+function release(s, hid, cat, g) {
+  const h = houseOf(s, hid), l = h && h.lines[cat], j = l && l.project; if (!j || !j.ready || j.o.trouble != null && !j.o.risk) return null;
+  if (!T.TAGS[g.tag] || !T.RUNS[g.run] || !T.FACES[g.face] || !T.STAGES[g.stage] || !pay(s, goCost(l, g))) return null;
+  const notes = []; finishProject(s, h, l, notes, g); version++; return notes[0];
+}
+function scrap(s, hid, cat) { const l = houseOf(s, hid)?.lines[cat]; if (!l || !l.project || l.project.type !== 'launch') return false; s.cash += (l.project.o.paid || 0) * 0.25; l.project = null; return true; }
+
+/* ---------- the life of a product ---------- */
+const ACTS = { colour: { i: 0, k: 0.35 }, size: { i: 1, k: 0.6 }, limited: { i: 2, k: 0.5 }, repair: { k: 0.45 }, up: { k: 0 }, down: { k: 0 }, retire: { k: 0 } };
+const tendCost = (s, h, c, a) => Math.round(careBase(c) * 1.25 * ACTS[a].k * size(s, h));
+function tendable(s, p, a) {
+  if (a === 'retire') return true; if (a === 'repair') return p.flaw != null && !p.flawAt; if ((p.next || 0) > s.q) return false;
+  if (a === 'up') return (p.tag ?? 1) < 2; if (a === 'down') return (p.tag ?? 1) > 0; return a === 'size' ? !p.n || p.n[1] < 2 : true;
+}
+function tend(s, hid, cat, pid, a) {
+  const h = houseOf(s, hid), l = h && h.lines[cat], p = l && l.products.find(x => x.id === pid); if (!p || !ACTS[a] || !tendable(s, p, a) || !pay(s, tendCost(s, h, cat, a))) return null;
+  p.n = p.n || [0, 0, 0]; let text; const bump = (n, g) => { p.score = clamp(p.score + (p.icon ? 0 : n), 12, 99); if (p.icon) { p.glow = clamp(p.glow + g, 1, 100); p.score = iconScore(p); } };
+  if (a === 'retire') { if (l.products.length < 2) { s.cash += 0; return null; } l.products = l.products.filter(x => x !== p); if (p.icon || p.score >= 70) { s.hall.push({ ...snap(p), house: h.name, color: h.color, born: p.born, end: s.q }); if (s.hall.length > 40) s.hall.shift(); h.H = clamp(h.H + 1, 0, 100); } return 'It leaves the shops with its head held high.'; }
+  if (a === 'colour') { const k = p.n[0]++; bump(k < 3 ? 2 : -1, k < 3 ? 6 : -2); p.heat = clamp((p.heat || 0) + (k < 3 ? 6 : 2), -10, 18); text = p.score < 50 ? 'Now people can walk past it in several colours.' : k < 3 ? 'People who already own one want the second.' : 'Another colour. People are losing count.'; }
+  if (a === 'size') { p.n[1]++; bump(p.score >= 60 ? 1 : -1, -1); p.heat = clamp((p.heat || 0) + 4, -10, 18); text = 'It reaches people who loved the idea, but not the size of it.'; }
+  if (a === 'limited') { const k = p.n[2]++; bump(k < 3 ? 2.5 : -3, k < 3 ? 8 : -5); if (!p.icon && k < 3) p.pts += 2.5; p.heat = clamp((p.heat || 0) + (k < 3 ? 9 : 1), -10, 18); h.buzz += k < 3 ? 1.5 : -1; text = k < 3 ? 'Gone in a morning. People are still ringing the bell.' : 'Everybody has a limited edition by now.'; }
+  if (a === 'repair') { p.flaw = null; bump(7, 6); text = 'Every one of them is repaired, free of charge. People respect that more than perfection.'; }
+  if (a === 'up') { p.tag = (p.tag ?? 1) + 1; const ok = p.icon || p.score >= 66; bump(ok ? 1 : -6, ok ? 3 : -4); text = ok ? 'The price goes up. Strangely, so does the queue.' : 'The price goes up. The shop goes quiet.'; }
+  if (a === 'down') { p.tag = (p.tag ?? 1) - 1; bump(-2, -8); p.heat = clamp((p.heat || 0) + 5, -10, 18); h.buzz -= 1; text = 'More people buy it. The first ones feel a little foolish.'; }
+  if (a !== 'repair') p.next = s.q + 3; note2(s, p, text); version++; return text;
+}
+const note2 = (s, p, text) => { if (p.log) { p.log.push([s.q, text]); if (p.log.length > 9) p.log.splice(1, 1); } };
+const unitPrice = (s, h, l, p) => T.KIT[p.cat].unit * [0.45, 1, 2.4, 7][clamp(l.price + (p.tag ?? 1) - 1, 0, 3)] * infl(s);
+
 // a house manager keeps things running, as well as their skill and their one bad habit allow
 function manage(s, h) {
   if (!h.mgr) h.mgr = { id: s.nextId++, name: pick(D.FIRST) + ' ' + pick(D.LAST), skill: 58, flaw: 'timid' };
@@ -387,7 +471,8 @@ function suggest(s, h, c) {
 // what everyone wants this year
 function yearly(s) {
   for (const c in MAKE) if (MAKE[c].hot) s.hot[c] = pick(MAKE[c][MAKE[c].hot].filter(x => !x.need)).id;
-  s.harvest = Math.round(rand(-9, 9));
+  s.harvest = Math.round(rand(-9, 9)); s.cellar.push({ y: year(s), v: s.harvest }); if (s.cellar.length > 5) s.cellar.shift();
+  s.client = newClient();
 }
 function themesFor(s) {
   const a = [...THEMES].sort(() => Math.random() - 0.5), mood = a.find(t => t[1] === s.mood);
@@ -421,7 +506,7 @@ function acquire(s, i, o = {}) {
     const l = newLine(c, clamp(b.D - 6, 30, 92)); h.lines[c] = l; l.price = price; l.aim = b.D > 78 ? 2 : 1; l.vol = CATS[c].chan ? 2 : 1; l.loyal = 0.6;
     if (c === 'watches') l.move = b.D > 85 ? 3 : b.D > 65 ? 2 : 1;
     l.products = [product(s, c, c === 'rtw' ? 'The house collection' : 'The classic ' + CATS[c].one, c === 'watches' ? 'sport' : firstKind(c), 66)];
-    if (MAKE[c]) l.products[0].alt = MAKE[c].alt[0].id;
+    dress(l.products[0]);
     l.cap = market(s, c) * brandPull(b, c) / mass(s, c) * 1.15;
     l.last = { rev: market(s, c) * brandPull(b, c) / mass(s, c), cost: 0, want: 0, sold: 0, f: l.vol === 1 ? 0.8 : 1, vol: l.vol, dumped: false, full: false };
   });
@@ -534,10 +619,15 @@ function endQuarter(s) {
       // craft moves towards what you pay for
       const aim = Math.max(CRAFTS[l.aim].aim, role(s) === 'artisan' ? 80 : 0);
       l.craft += clamp(aim - l.craft, -2, (role(s) === 'merchant' ? 0.9 : 1.5));
+      // who sold what
+      const W = sum(live(l), x => now(x) ** 2.2) || 1; for (const x of l.products) { x.last = x.rest ? 0 : Math.round(r * now(x) ** 2.2 / W); x.sold = (x.sold || 0) + x.last; if (x.hist) { x.hist.push(x.last); if (x.hist.length > 16) x.hist.shift(); } }
       // products age; the wanted ones become icons
       const next = l.products.filter(x => !x.icon).sort((x, y) => y.score - x.score)[0], quick = promiseOf(h) && promiseOf(h).rule.fresh ? 1.4 : 1;
       for (const x of [...l.products]) {
         const age = s.q - x.born;
+        if (x.heat) x.heat = Math.abs(x.heat) < 0.4 ? 0 : Math.round(x.heat * 72) / 100;
+        if (x.flawAt && x.flawAt <= s.q + 1) { delete x.flawAt; x.score = Math.max(12, x.score - 9); if (x.icon) x.glow = Math.max(1, x.glow - 15); h.buzz -= 3; const tx = T.KIT[c].trouble[x.flaw][2]; note2(s, x, tx); notes.push({ type: 'flaw', hid: h.id, house: h.name, p: x, text: tx, quiet: h.auto }); if (h.auto) x.flaw = null; }
+        if (x.log && c !== 'rtw' && age > 2 && Math.random() < 0.09) { const ok = now(x) >= 60, tx = T.KIT[c].talk[(ok ? 0 : 2) + int(0, 1)]; if (!x.log.some(z => z[1] === tx)) { note2(s, x, tx); if (!x.icon) x.score = clamp(x.score + (ok ? 1.5 : -1.5), 12, 99); notes.push({ type: 'text', low: 1, text: `${x.name} by ${h.name}: ${tx}` }); } }
         if (x.icon) {
           if (x.rest) { x.glow = Math.min(100, x.glow + 1.6); x.score = iconScore(x); continue; }
           x.glow -= (c === 'champagne' ? 0.7 : 1.05) * (era(s).icons ? 0.75 : 1) * (h.D < 40 ? 1.4 : 1) + (!frag && l.vol === 3 || frag && l.vol === 3 ? 3 : !frag && l.vol === 2 && CATS[c].scar >= 0.5 ? 0.8 : l.vol === 0 ? -0.4 : 0);
@@ -548,7 +638,7 @@ function endQuarter(s) {
           continue;
         }
         if (c === 'champagne') x.score = age < 24 ? Math.min(98, x.score + 0.35) : Math.max(20, x.score - 0.8);   // good wine gets better, for a while
-        else x.score = Math.max(20, x.score - CATS[c].decay * 0.6 * quick * (x.alt === 'colour' && c === 'slg' ? 1.8 : 1));
+        else x.score = Math.max(20, x.score + (x.trend && age <= 6 ? x.trend * 0.8 : 0) - CATS[c].decay * 0.43 * quick * (x.alt === 'colour' && c === 'slg' ? 1.8 : 1));
         if (c !== 'rtw' && x.score >= 58 && h.D >= 40 && x === next) {
           const hard = frag ? (l.vol <= (c === 'fragrance' ? 1 : 2) && h.A >= 45 ? 0.6 : 0) : f <= 0.9 ? 1 : CATS[c].shelf && f <= 1.05 ? 0.5 : 0;
           x.pts += hard * (x.score - 50) / 13 * (x.top || 1) * (1 / (1 + 0.35 * l.products.filter(y => y.icon).length));
@@ -580,7 +670,13 @@ function endQuarter(s) {
   const interest = s.loan * rate(s); s.cash -= interest; rep.interest = interest;
   if (role(s) === 'heir' && rep.profit > 0) { rep.family = rep.profit * 0.08; s.cash -= rep.family; }
   s.q++;
-  for (const h of s.houses) for (const l of Object.values(h.lines)) if (l.project && l.project.done <= s.q) finishProject(s, h, l, notes);
+  for (const h of s.houses) for (const l of Object.values(h.lines)) if (l.project && l.project.done <= s.q) {
+    const j = l.project, c = l.cat;
+    if (j.type !== 'launch' || h.auto) { if (j.type === 'launch') { j.o.care = (j.o.care || 0) + rand(-1, 2.5); if (j.o.trouble != null && !j.o.risk) j.o.trouble = null; } finishProject(s, h, l, notes, j.type === 'launch' ? { tag: 1, run: 1, face: h.mgr && h.mgr.skill > 70 ? 1 : 0, stage: bestStage(c, j.o.d) } : null); continue; }
+    if (j.ready) continue;
+    j.ready = true; if (!j.o.solved && j.o.trouble == null && Math.random() < 0.72) j.o.trouble = int(0, 2);
+    notes.push({ type: 'proto', hid: h.id, cat: c, text: j.o.name });
+  }
   for (const h of s.houses) for (const g in h.works) if (h.works[g] <= s.q) { delete h.works[g]; h.stores[g] = Math.min(5, h.stores[g] + 1); notes.push({ type: 'shop', house: h.name, region: g, level: h.stores[g] }); }
   world(s, notes);
   rivalsAct(s, notes);
@@ -612,6 +708,8 @@ function world(s, notes) {
   }
   if (--s.moodLeft <= 0) { s.mood = pick(Object.keys(STYLES).filter(x => x !== s.mood)); s.moodLeft = int(6, 11); notes.push({ type: 'text', text: `Fashion has changed its mind: ${STYLES[s.mood].toLowerCase()} is in.` }); }
   if (quarter(s) === 0) { s.family = pick(Object.keys(FAMILIES)); s.bagMood = pick(BAGS).id; yearly(s); }
+  { const kin = {}; for (const l of everyLine(s)) for (const p of l.products) if (p.fam) kin[p.fam] = (kin[p.fam] || 0) + 1; for (const l of everyLine(s)) for (const p of l.products) if (p.fam) p.kin = Math.min(5, (kin[p.fam] - 1) * 1.6); }
+  s.tray.splice(0, 2); while (s.tray.length < 5) s.tray.push(newStone());
   s.stones = clamp(s.stones * rand(0.88, 1.13) + (1 - s.stones) * 0.08, 0.55, 1.8);
   version++;
   if (quarter(s) % 2 === 0) s.themes = themesFor(s);
@@ -630,6 +728,7 @@ function world(s, notes) {
 function feel(s, g, n) { const r = s.rivals[g]; if (r) r.mood = clamp(r.mood + n, -100, 100); }
 const WEIGHTS = { collector: { buy: 5, launch: 2, war: 1 }, raider: { poach: 4, launch: 2, war: 1, buy: 1 }, craftsman: { launch: 6, poach: 1, buy: 1 }, showman: { war: 4, launch: 2, buy: 1 }, copycat: { copy: 4, launch: 2, war: 1 } };
 function choose(w) { let x = Math.random() * sum(Object.values(w), v => v); for (const k in w) if ((x -= w[k]) <= 0) return k; return Object.keys(w)[0]; }
+const bestStage = (c, d) => { if (!d) return 0; const v = T.dirs(c, d); let b = 0; T.STAGES.forEach((x, i) => { if (v[x.dir] > v[T.STAGES[b].dir]) b = i; }); return b; };
 function rivalsAct(s, notes) {
   if (s.over) return;
   const val = groupValue(s), r = ranking(s), top = r.find(x => !x.you).value, heat = clamp(val / top, 0, 1), say = (text, mine) => notes.push({ type: 'text', text, ...(mine ? {} : { low: 1 }) });
@@ -735,7 +834,8 @@ const ACHIEVEMENTS = [
   ['ninetyD', 'Untouchable', 'Reach 90 desirability', s => s.houses.some(h => !h.real && h.D >= 90)], ['known', 'Household name', 'Reach 90 fame', s => s.houses.some(h => !h.real && h.A >= 90)], ['old', 'Living history', 'Reach 95 heritage', s => s.houses.some(h => !h.real && h.H >= 95)],
   ['world', 'On every avenue', 'Reach the top shop level in a region', s => s.houses.some(h => Object.values(h.stores).some(x => x >= 5))], ['hundred', 'Ten zeros', 'Be worth $10 billion', s => s.value >= 1e10], ['clean', 'My own boss', 'Be worth $1 billion and own 100%, without debt', s => s.value >= 1e9 && s.stake >= 100 && s.loan < 1],
   ['patron', 'Good as new', 'Bring a tired icon back to full shine', s => prods(s).some(p => p.icon && p.cared != null && p.glow >= 85)], ['hall5', 'Things we loved', 'Have five icons in the museum of memories', s => s.hall.length >= 5], ['peace', 'Dinner in Geneva', 'Be on very good terms with a rival', s => Object.values(s.rivals).some(r => r.mood >= 60)], ['feud', 'Pistols at dawn', 'Have three rivals who hate you', s => Object.values(s.rivals).filter(r => r.mood <= -50).length >= 3],
-  ['keeper', 'A promise is a promise', 'Keep the promises of three famous houses at once', s => s.houses.filter(h => promiseOf(h) && !h.broken).length >= 3], ['self', 'What you came for', 'Reach all three of your own goals', s => s.goals.length >= 3], ['crash', 'Still standing', 'Get through the crash of 2008', s => s.q >= 84 && s.houses.length > 0], ['legacy', 'After you', 'Reach 2040 with a legacy of 85 or more', s => !!s.verdict && s.verdict.score >= 85],
+  ['keeper', 'A promise is a promise', 'Keep the promises of three famous houses at once', s => s.houses.filter(h => promiseOf(h) && !h.broken).length >= 3], ['kin', 'A family resemblance', 'Have a family of four products', s => { const k = {}; return prods(s).some(p => p.fam && (k[p.fam] = (k[p.fam] || 0) + 1) >= 4); }], ['book', 'The notebook', 'Discover 60 combinations', s => sum(Object.values(s.book), b => b.length) >= 60], ['million', 'Everyone has one', 'Sell $10 billion of one single product', s => prods(s).some(p => p.sold >= 1e10)],
+  ['self', 'What you came for', 'Reach all three of your own goals', s => s.goals.length >= 3], ['crash', 'Still standing', 'Get through the crash of 2008', s => s.q >= 84 && s.houses.length > 0], ['legacy', 'After you', 'Reach 2040 with a legacy of 85 or more', s => !!s.verdict && s.verdict.score >= 85],
   ['one', 'Number one', 'Become the biggest group in the world', s => s.first != null], ['alone', 'One name is enough', 'Be worth $20 billion with a single house', s => s.houses.length === 1 && s.value >= 2e10]
 ];
 function checkAchievements(s) { const got = ACHIEVEMENTS.filter(a => !s.achieved.includes(a[0]) && a[3](s)); got.forEach(a => s.achieved.push(a[0])); return got; }
@@ -755,6 +855,10 @@ function load(x) {
   s.goals = [0, 1, 2].filter(i => Array.isArray(x.goals) && x.goals.includes(i)); s.power = whole(x.power); s.favour = whole(x.favour); s.calm = whole(x.calm); s.rank = whole(x.rank);
   for (const g in GROUPS) { const o = x.rivals && x.rivals[g]; s.rivals[g] = { mood: num(o && o.mood, -100, 100, 0), talked: Number.isInteger(o && o.talked) ? o.talked : -99 }; }
   for (const k of ['founded', 'stolen', 'bought', 'sold', 'show', 'piece', 'authored', 'face']) if (x.flags && typeof x.flags[k] === 'number' && isFinite(x.flags[k])) s.flags[k] = x.flags[k];
+  const stone = z => ({ f: whole(z.f, 0, FLAWED.length - 1), ct: num(z.ct, 0.5, 9, 1), price: num(z.price, 0.3, 3, 1) });
+  if (arr(x.tray).length) s.tray = arr(x.tray).slice(0, 5).map(stone); if (arr(x.cellar).length) s.cellar = arr(x.cellar).slice(-5).map(z => ({ y: whole(z.y, 1980, 3000), v: num(z.v, -9, 9, 0) }));
+  if (x.client && T.CLIENTS[x.client.i] && Array.isArray(x.client.likes)) { const lk = x.client.likes.filter(z => Array.isArray(z) && T.KIT.yachts.parts.some(p => p.key === z[0] && p.opts.some(q => q.id === z[1]))).slice(0, 2).map(z => [z[0], z[1]]); if (lk.length) s.client = { i: x.client.i, likes: lk }; }
+  s.book = {}; for (const c of CAT) if (x.book && Array.isArray(x.book[c])) s.book[c] = [...new Set(x.book[c])].filter(i => Number.isInteger(i) && T.KIT[c].pairs[i]);
   s.first = Number.isInteger(x.first) ? whole(x.first) : null;
   s.econ = { phase: from(x.econ && x.econ.phase, ['boom', 'normal', 'slump'], 'normal'), left: whole(x.econ && x.econ.left, 1, 40, 8) };
   s.mood = from(x.mood, styles, 'classic'); s.moodLeft = whole(x.moodLeft, 1, 40, 6); s.family = from(x.family, fams, 'floral'); s.bagMood = from(x.bagMood, BAGS.map(b => b.id), 'top');
@@ -766,6 +870,8 @@ function load(x) {
   const kinds = { ...Object.fromEntries(Object.keys(MAKE).map(c => [c, MAKE[c].kind.map(y => y.id)])), watches: WATCHES.map(w => w.id), bags: BAGS.map(b => b.id), fragrance: fams, rtw: styles };
   for (const c in MAKE) if (MAKE[c].hot && x.hot && MAKE[c][MAKE[c].hot].some(y => y.id === x.hot[c])) s.hot[c] = x.hot[c];
   s.stones = num(x.stones, 0.5, 2, 1); s.harvest = whole(x.harvest, -9, 9, 0);
+  const life = (p, c) => ({ sold: num(p.sold), last: num(p.last), ...(T.digits(c, p.d) ? { d: p.d } : {}), ...(T.AUD[p.aud] ? { aud: p.aud } : {}), ...(p.heat ? { heat: num(p.heat, -10, 18, 0) } : {}), ...(p.trend ? { trend: num(p.trend, -1, 1, 0) } : {}), ...(p.kin ? { kin: num(p.kin, 0, 5) } : {}), ...(Number.isInteger(p.tag) ? { tag: whole(p.tag, 0, 2, 1), run: whole(p.run, 0, 2, 1) } : {}), ...(Array.isArray(p.n) ? { n: [0, 1, 2].map(i => whole(p.n[i], 0, 99)) } : {}), ...(p.next ? { next: whole(p.next) } : {}), ...(p.fam ? { fam: whole(p.fam) } : {}),
+    ...(Number.isInteger(p.flaw) && T.KIT[c].trouble[p.flaw] ? { flaw: p.flaw, ...(p.flawAt ? { flawAt: whole(p.flawAt) } : {}) } : {}), ...(Array.isArray(p.say) ? { say: [0, 1, 2].map(i => whole(p.say[i], 0, 100)) } : {}), ...(Array.isArray(p.log) ? { log: p.log.filter(z => Array.isArray(z) && typeof z[1] === 'string').slice(-9).map(z => [whole(z[0]), z[1].slice(0, 200)]) } : {}), ...(Array.isArray(p.hist) ? { hist: p.hist.slice(-16).map(v => num(v)) } : {}) });
   s.houses = arr(x.houses).slice(0, 12).map(h => {
     const o = { id: whole(h.id), name: text(h.name, 'Maison'), color: /^#[0-9a-f]{6}$/i.test(h.color) ? h.color : D.COLORS[0], D: num(h.D, 1, 100, 30), A: num(h.A, 1, 100, 10), H: num(h.H, 0, 100), lines: {}, stores: {}, works: {}, mk: whole(h.mk, 0, 3, 1), unsold: whole(h.unsold, 0, 2),
       designer: h.designer && typeof h.designer === 'object' ? person(h.designer) : null, style: from(h.style, styles, 'classic'), buzz: num(h.buzz, -60, 60, 0), licence: h.licence && typeof h.licence === 'object' ? { cash: num(h.licence.cash), left: whole(h.licence.left, 1, 20), image: 8 } : null,
@@ -776,8 +882,8 @@ function load(x) {
     for (const c of CAT) {
       const l = h.lines && h.lines[c]; if (!l || typeof l !== 'object') continue;
       const j = l.project, n = { cat: c, craft: num(l.craft, 5, 100, 40), aim: whole(l.aim, 0, 3, 1), cap: num(l.cap, 1e5, 1e13, CATS[c].cap), build: l.build && typeof l.build === 'object' ? { done: whole(l.build.done, 0, s.q + 12), to: num(l.build.to, 1e5, 1e13) } : null, vol: whole(l.vol, 0, 3, 1), price: whole(l.price, 0, 3, 1),
-        products: arr(l.products).slice(0, 16).map(p => ({ id: whole(p.id), cat: c, name: text(p.name, 'Untitled'), kind: from(p.kind, kinds[c], kinds[c][0]), score: num(p.score, 5, 99, 40), born: whole(p.born), pts: num(p.pts, 0, 99), icon: !!p.icon, top: num(p.top, 0.5, 2, 1), ...(p.icon ? { glow: num(p.glow, 0.1, 100, 75), since: whole(p.since, 0, 1e9, whole(p.born)), rest: !!p.rest, ...(Number.isInteger(p.cared) ? { cared: p.cared } : {}) } : {}), ...(LEATHERS.some(y => y.id === p.leather) ? { leather: p.leather } : {}), ...(MAKE[c] ? { alt: opt(c, 'alt', p.alt).id } : {}) })),
-        hurt: whole(l.hurt, 0, 8), ...(typeof l.word === 'number' && isFinite(l.word) ? { word: num(l.word, 1e-4, 1e4) } : {}), wait: num(l.wait, 0, 36), loyal: num(l.loyal, 0, 1), stock: num(l.stock), project: null, last: l.last && typeof l.last === 'object' ? { rev: num(l.last.rev), cost: num(l.last.cost), want: num(l.last.want), sold: num(l.last.sold), f: num(l.last.f, 0, 3, 1), vol: whole(l.last.vol, 0, 3), dumped: !!l.last.dumped, full: !!l.last.full } : null };
+        products: arr(l.products).slice(0, 80).map(p => ({ id: whole(p.id), cat: c, name: text(p.name, 'Untitled'), kind: from(p.kind, kinds[c], kinds[c][0]), score: num(p.score, 5, 99, 40), born: whole(p.born), pts: num(p.pts, 0, 99), ...life(p, c), icon: !!p.icon, top: num(p.top, 0.5, 2, 1), ...(p.icon ? { glow: num(p.glow, 0.1, 100, 75), since: whole(p.since, 0, 1e9, whole(p.born)), rest: !!p.rest, ...(Number.isInteger(p.cared) ? { cared: p.cared } : {}) } : {}), ...(LEATHERS.some(y => y.id === p.leather) ? { leather: p.leather } : {}), ...(MAKE[c] ? { alt: opt(c, 'alt', p.alt).id } : {}) })),
+        know: num(l.know, 0, 100), hurt: whole(l.hurt, 0, 8), ...(typeof l.word === 'number' && isFinite(l.word) ? { word: num(l.word, 1e-4, 1e4) } : {}), wait: num(l.wait, 0, 36), loyal: num(l.loyal, 0, 1), stock: num(l.stock), project: null, last: l.last && typeof l.last === 'object' ? { rev: num(l.last.rev), cost: num(l.last.cost), want: num(l.last.want), sold: num(l.last.sold), f: num(l.last.f, 0, 3, 1), vol: whole(l.last.vol, 0, 3), dumped: !!l.last.dumped, full: !!l.last.full } : null };
       if (c === 'watches') n.move = whole(l.move, 0, 3);
       if (j && typeof j === 'object' && (j.type === 'care' && j.o && CARE[j.o.how] || j.type === 'move' && c === 'watches' && n.move < 3 || j.type === 'launch' && j.o && typeof j.o === 'object')) {
         const q = { type: j.type, done: whole(j.done, 0, s.q + 30), from: whole(j.from), o: {} }, i = j.o || {}; let ok = true;
@@ -790,6 +896,8 @@ function load(x) {
           if (MAKE[c]) { q.o.kind = i.kind; q.o.alt = i.alt; q.o.harvest = whole(i.harvest, -9, 9, 0); q.o.paid = num(i.paid); ok = kinds[c].includes(i.kind) && MAKE[c].alt.some(y => y.id === i.alt); }
           if (c === 'rtw') { q.o.theme = i.theme; q.o.scale = whole(i.scale, 0, 2); ok = THEMES.some(t => t[0] === i.theme); }
         }
+        if (j.type === 'launch' && ok) { if (T.digits(c, i.d) && T.AUD[i.aud]) Object.assign(q.o, { d: i.d, aud: i.aud, bp: num(i.bp, -7, 7, 0), x: num(i.x, -12, 12, 0), care: num(i.care, -5, 20, 0), ...(i.fam ? { fam: whole(i.fam) } : {}), ...(i.waits ? { waits: whole(i.waits, 0, 9) } : {}), ...(i.solved ? { solved: true } : {}), ...(T.KIT[c].trouble[i.trouble] ? { trouble: i.trouble } : {}), ...(i.risk ? { risk: whole(i.risk, 1, 3) } : {}) }); else { q.o.aud = pick(Object.keys(T.AUD)); q.o.d = T.studio(c, 60, q.o.aud, () => true, lockOf(c, q.o)); q.o.bp = 1; q.o.x = 0; q.o.care = 0; }   // begun before designs existed
+          q.o.paid = num(i.paid); if (j.ready) q.ready = true; }
         if (ok) n.project = q;
       }
       if (h.real) o.k[c] = num(h.k && h.k[c], 0.1, 12, 1);
@@ -803,7 +911,7 @@ function load(x) {
   s.pending = arr(x.pending).filter(e => { const h = houseOf(s, e.hid); return Object.hasOwn(EVENTS, e.k) ? h && (e.k !== 'poach' || h.designer) : SPECIAL.includes(e.k) && (['raid', 'bank'].includes(e.k) || h && (e.k === 'bid' || groups.includes(e.by)) && (e.k !== 'duel' || s.brands[e.i]) && (e.k !== 'war' || h.lines[e.cat])); })
     .slice(0, 5).map(e => ({ k: e.k, hid: whole(e.hid), ...(e.by ? { by: from(e.by, owners.slice(2), 'LVMH') } : {}), price: num(e.price), ...(e.k === 'duel' ? { i: e.i } : {}), ...(e.k === 'war' ? { cat: e.cat } : {}), ...(e.k === 'copy' ? { pid: whole(e.pid), name: text(e.name, 'icon') } : {}) }));
   s.later = arr(x.later).filter(e => Object.hasOwn(EVENTS, e.k) && houseOf(s, e.hid)).slice(0, 20).map(e => ({ k: e.k, hid: whole(e.hid), at: whole(e.at, 0, s.q + 60) }));
-  const hue = c => /^#[0-9a-f]{6}$/i.test(c) ? c : D.COLORS[0], thing = p => p && typeof p === 'object' && CAT.includes(p.cat) && kinds[p.cat].includes(p.kind) ? { cat: p.cat, kind: p.kind, name: text(p.name, 'Untitled'), ...(LEATHERS.some(y => y.id === p.leather) ? { leather: p.leather } : {}), ...(MAKE[p.cat] ? { alt: opt(p.cat, 'alt', p.alt).id } : {}) } : null;
+  const hue = c => /^#[0-9a-f]{6}$/i.test(c) ? c : D.COLORS[0], thing = p => p && typeof p === 'object' && CAT.includes(p.cat) && kinds[p.cat].includes(p.kind) ? { cat: p.cat, kind: p.kind, name: text(p.name, 'Untitled'), ...(T.digits(p.cat, p.d) ? { d: p.d } : {}), ...(LEATHERS.some(y => y.id === p.leather) ? { leather: p.leather } : {}), ...(MAKE[p.cat] ? { alt: opt(p.cat, 'alt', p.alt).id } : {}) } : null;
   s.hall = arr(x.hall).filter(thing).slice(-40).map(p => ({ ...thing(p), house: text(p.house, 'Maison'), color: hue(p.color), born: whole(p.born), end: whole(p.end) }));
   const why = v => from(v, ['launch', 'icon', 'quiet'], 'quiet');
   s.covers = arr(x.covers).filter(c => thing(c.p)).slice(-80).map(c => ({ y: whole(c.y, 1990, 3000), why: why(c.why), v: whole(c.v), house: text(c.house, 'Maison'), color: hue(c.color), p: thing(c.p), up: whole(c.up, -100, 1e6, 0) }));
@@ -821,7 +929,7 @@ function load(x) {
   return s;
 }
 
-const api = { TUNE, fameOf, spread, B, GROUPS, PROMISES, FLAWS, ERAS, POWERS, VERDICTS, era, eraIndex, promiseOf, keeps, hireManager, dropManager, managerFee, CARE, care, careCost, careReady, round, peace, steal, peaceCost, stealCost, canTalk, powerReady, usePower, GOALS, judge,
+const api = { T, TUNE, fameOf, spread, spec, firstOf, seedOf, FLAWED, proto, release, scrap, quickCost, goCost, ACTS, tend, tendCost, tendable, unitPrice, now, B, GROUPS, PROMISES, FLAWS, ERAS, POWERS, VERDICTS, era, eraIndex, promiseOf, keeps, hireManager, dropManager, managerFee, CARE, care, careCost, careReady, round, peace, steal, peaceCost, stealCost, canTalk, powerReady, usePower, GOALS, judge,
    opt, makeTime, suggest, load, ICON_AT, newGame, year, quarter, infl, econ, market, houseOf, houseValue, groupValue, credit, rate, revOf, yearRev, yearProfit, designerFee, stale, crewTalent, demand, mass, allMass, plan, desire, live, appeal, ranking, brandStats, brandPull, askPrice, nameOf,
   set, setLine, storeCost, storeUpkeep, openStore, capCost, expand, lineCost, extend, foundCost, found, hire, fire, launchCost, canLaunch, launch, moveCost, develop, scent, family, size, borrow, repay, sharePrice, sellShares, buyShares, acquire, sellHouse,
   question, answer, endQuarter, stepDone, EVENTS, ACHIEVEMENTS, checkAchievements };
