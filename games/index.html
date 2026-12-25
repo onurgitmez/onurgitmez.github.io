@@ -4,9 +4,9 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Games by Ali Onur Gitmez</title>
-<meta name="description" content="Ten free browser games: Civilization Clicker, Factory OS, Empire Tycoon, Silver Screen Studio, Golden Groove Studio, Harvest Manager, PokéCatch, Ankara Yolu, Grand Maison and Super Bakkal.">
+<meta name="description" content="Eleven free browser games: Civilization Clicker, Factory OS, Empire Tycoon, Silver Screen Studio, Golden Groove Studio, Harvest Manager, PokéCatch, Ankara Yolu, Grand Maison, Super Bakkal and Garage to Giant.">
 <meta property="og:title" content="Games by Ali Onur Gitmez">
-<meta property="og:description" content="Ten free browser games. No downloads, they save in your browser.">
+<meta property="og:description" content="Eleven free browser games. No downloads, they save in your browser.">
 <meta property="og:image" content="https://gitmez.com/images/profile2.png">
 <meta name="twitter:card" content="summary">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -189,12 +189,12 @@ section{padding:48px 0}
 <div class="wrap intro">
   <div class="eyebrow">PRESS START</div>
   <h1>Play my <mark>games</mark>.</h1>
-  <p>Ten browser games I designed and built. Free, no downloads and no sign-up needed. Each one saves your progress in your browser, so you can close the tab and come back later.</p>
+  <p>Eleven browser games I designed and built. Free, no downloads and no sign-up needed. Each one saves your progress in your browser, so you can close the tab and come back later.</p>
   <p class="note"><b>Tip</b> Want the same progress on your phone and laptop? <a href="#cloud" style="color:inherit;font-weight:700">Sign in with Google</a> at the bottom of this page and your saves follow you.</p>
 </div>
 <section id="games" style="padding-top:36px">
   <div class="wrap">
-    <div class="sec-head"><h2>All games</h2><span>10 CABINETS</span></div>
+    <div class="sec-head"><h2>All games</h2><span>11 CABINETS</span></div>
     <div class="cabs">
       <article class="cab" style="--screen:#2D5BFF">
         <div class="sticker">PLAY ME</div>
@@ -324,6 +324,19 @@ section{padding:48px 0}
           <a class="btn primary" href="../supermarket/">Insert coin &rarr;</a>
         </div>
       </article>
+      <article class="cab" style="--screen:#2D6BFF">
+        <div class="sticker">NEW</div>
+        <div class="cab-top"><span>SIM / TECH</span><span>1P</span></div>
+        <div class="screen">
+          <img src="../images/garage.png" alt="Cover art for Garage to Giant" onerror="this.remove()">
+          <div class="ph"><span class="em">🛠️</span>GARAGE TO GIANT</div>
+        </div>
+        <div class="cab-body">
+          <h3>Garage to Giant</h3>
+          <p>Start in a garage in 1977. Design phones, consoles, chips and robots, then make every part yourself and outgrow the tech giants.</p>
+          <a class="btn primary" href="../garage/">Insert coin &rarr;</a>
+        </div>
+      </article>
     </div>
   </div>
 </section>
@@ -350,7 +363,7 @@ section{padding:48px 0}
     <div class="sec-head"><h2>Move your saves</h2><span>NEW DEVICE?</span></div>
     <div class="xfer">
       <h3>Take your progress with you</h3>
-      <p>Saves live in each browser, so a new computer or phone starts fresh. Export on the old device, import on the new one. It covers all ten games at once. Close other game tabs before importing.</p>
+      <p>Saves live in each browser, so a new computer or phone starts fresh. Export on the old device, import on the new one. It covers all eleven games at once. Close other game tabs before importing.</p>
       <div class="row">
         <button class="btn primary" id="x-file" type="button">Download save file</button>
         <button class="btn" id="x-copy" type="button">Copy save code</button>
@@ -387,10 +400,10 @@ mail.addEventListener('click', function () {
   else window.location.href = 'mailto:' + addr;
 });
 </script>
-<script src="../sync.js?v=13"></script>
+<script src="../sync.js?v=14"></script>
 <script>
 (function(){
-  var KEYS=['civIdleSave','civIdleMuted','factory_v5','factoryOS_save','empireV1','silverscreen_v1','goldengroove_v2','farm_v8','farm_muted','pokeCatcherSave','grandmaison_v1','siyaset_v1','superbakkal_v1'];
+  var KEYS=['civIdleSave','civIdleMuted','factory_v5','factoryOS_save','empireV1','silverscreen_v1','goldengroove_v2','farm_v8','farm_muted','pokeCatcherSave','grandmaison_v1','siyaset_v1','superbakkal_v1','garage_v1'];
   var $=function(i){return document.getElementById(i)}, msg=function(t,bad){var m=$('x-msg');m.textContent=t;m.style.color=bad?'var(--red)':'var(--ink)'};
   function collect(){var o={};KEYS.forEach(function(k){try{var v=localStorage.getItem(k);if(v!==null)o[k]=v}catch(e){}});return o}
   function pack(){var o=collect();if(!Object.keys(o).length)return null;return JSON.stringify({gitmez:1,at:new Date().toISOString(),saves:o})}
