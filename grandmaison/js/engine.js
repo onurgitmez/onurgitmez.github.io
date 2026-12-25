@@ -219,7 +219,7 @@ const allMass = s => Object.fromEntries(CAT.map(c => [c, mass(s, c)]));
 function ranking(s) {
   const m = allMass(s), g = {};
   for (const b of s.brands) if (b.owner !== 'you') { const k = b.owner || B[b.i][0]; g[k] = (g[k] || 0) + brandStats(s, b, m).value; }
-  return [{ name: s.houses.length > 1 ? 'Your group' : s.houses[0].name, value: groupValue(s), you: true }, ...Object.entries(g).map(([name, value]) => ({ name, value }))].sort((a, b) => b.value - a.value);
+  return [{ name: s.houses[0].name, value: groupValue(s), you: true }, ...Object.entries(g).map(([name, value]) => ({ name, value }))].sort((a, b) => b.value - a.value);
 }
 
 /* ---------- decisions ---------- */
