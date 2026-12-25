@@ -2,14 +2,26 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Silver Screen Studio</title>
-<link rel="stylesheet" href="style.css?v=5">
+<meta name="description" content="Run a film studio from the silent era to the future: pick scripts, cast stars, release films and win awards. Free, in your browser.">
+<link rel="canonical" href="https://gitmez.com/studio/">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎬</text></svg>">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://gitmez.com/studio/">
+<meta property="og:title" content="Silver Screen Studio">
+<meta property="og:description" content="Run a film studio from the silent era to the future. Free, in your browser.">
+<meta property="og:image" content="https://gitmez.com/images/studio-share.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#120f14">
+<link rel="stylesheet" href="style.css?v=6">
 <script src="../sync.js?v=8"></script>
 </head>
 <body>
 <header>
-  <a class="back" href="../" aria-label="Back">←</a>
+  <a class="back" href="../games/" aria-label="Back to all games">←</a>
   <h1>Silver Screen Studio<small id="date"></small></h1>
   <div class="stat"><b id="cash"></b><small id="fame"></small></div>
 </header>
@@ -18,21 +30,23 @@
   <button data-speed="1" aria-label="Play">▶</button>
   <button data-speed="3" aria-label="Fast">⏩</button>
   <button id="skip">Next season ⏭</button>
+  <button id="mute" aria-label="Sound on or off" title="Sound on or off">🔊</button>
   <span id="trend"></span>
 </div>
 <nav id="tabs">
-  <button data-tab="lot">🎬 Studio<i></i></button>
-  <button data-tab="make">📝 New film</button>
-  <button data-tab="talent">⭐ Talent</button>
-  <button data-tab="build">🏗️ Lot</button>
-  <button data-tab="charts">📈 Charts</button>
-  <button data-tab="archive">🏆 Archive</button>
+  <button data-tab="lot"><b>🎬</b> <span>Studio</span><i></i></button>
+  <button data-tab="make"><b>📝</b> <span>New film</span></button>
+  <button data-tab="talent"><b>⭐</b> <span>Talent</span></button>
+  <button data-tab="build"><b>🏗️</b> <span>Lot</span></button>
+  <button data-tab="charts"><b>📈</b> <span>Charts</span></button>
+  <button data-tab="archive"><b>🏆</b> <span>Archive</span></button>
 </nav>
 <main id="main"></main>
 <dialog id="dlg"></dialog>
 <div id="toast"></div>
-<script src="js/data.js?v=5"></script>
-<script src="js/engine.js?v=5"></script>
-<script src="js/ui.js?v=5"></script>
+<script src="js/data.js?v=6"></script>
+<script src="js/engine.js?v=6"></script>
+<script src="js/sound.js?v=6"></script>
+<script src="js/ui.js?v=6"></script>
 </body>
 </html>

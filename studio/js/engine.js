@@ -1,20 +1,21 @@
 (function (root) {
 const D = typeof module !== 'undefined' ? require('./data.js') : root.Data;
-const { ERAS, GENRES, FORMATS, DIRECTIONS, CERTS, BUDGETS, MARKETING, FACILITIES, EVENTS } = D;
+const { ERAS, GENRES, FORMATS, DIRECTIONS, CERTS, BUDGETS, MARKETING, CROWD, EFFECTS, FACILITIES, EVENTS } = D;
 const rand = (a, b) => a + Math.random() * (b - a);
 const int = (a, b) => Math.floor(rand(a, b + 1));
 const pick = a => a[Math.floor(Math.random() * a.length)];
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
 const market = s => ERAS[s.era].market;
-const year = s => 1920 + Math.floor(s.week / 52);
+// entering an era jumps the calendar to its time; shift holds the skipped years
+const year = s => 1920 + Math.floor(s.week / 52) + (s.shift || 0);
 const season = s => Math.floor((s.week % 52) / 13);
 const genresOpen = s => Object.keys(GENRES).filter(g => GENRES[g].era <= s.era);
 const level = (s, k) => s.fac[k] || 0;
 const personOf = (s, id) => s.talent.find(t => t.id === id);
 
 function newState() {
-  const s = { v: 3, cash: 150e3, fame: 0, era: 0, week: 0, nextId: 1, fac: {}, talent: [], scripts: [], films: [], work: [], offers: [], library: [], awards: [], log: [],
+  const s = { v: 4, shift: 0, rerolls: 0, held: null, cash: 150e3, fame: 0, era: 0, week: 0, nextId: 1, fac: {}, talent: [], scripts: [], films: [], work: [], offers: [], library: [], awards: [], log: [],
     trend: { hot: 'comedy', cold: 'western' }, rivals: D.RIVALS.map(name => ({ name, year: 0, film: null })), totalGross: 0, released: 0, hits: 0, certs: 0, press: 0,
     legacy: 0, achieved: [], yearGross: 0 };
   for (let i = 0; i < 7; i++) s.talent.push(person(s, 'actor'));
@@ -36,7 +37,8 @@ function person(s, role) {
 
 function salary(s, t) {
   const share = (0.015 + (t.star / 100) ** 2 * 0.5 + (t.skill / 100) ** 2 * 0.14) * (t.role === 'director' ? 0.8 : 1);
-  return Math.round(market(s) * share * (1 - level(s, 'school') * 0.04));
+  // stars ask a famous studio for more
+  return Math.round(market(s) * share * (1 + Math.min(s.fame, 1000) / 600) * (1 - level(s, 'school') * 0.04));
 }
 const fee = (s, t) => t.contract > 0 ? 0 : salary(s, t);
 
@@ -50,14 +52,16 @@ function script(s, sequelOf) {
     hype: sequelOf ? clamp(1 + (sequelOf.q - 55) / 80, 0.8, 1.55) * 0.93 ** (part - 2) : 1 };
 }
 function newScripts(s) {
-  const sequels = s.scripts.filter(x => x.part > 1);
-  s.scripts = sequels.slice(-3);
+  const held = s.scripts.find(x => x.id === s.held);   // the one on your desk stays
+  s.scripts = s.scripts.filter(x => x.part > 1 && x !== held).slice(-3);
+  if (held) s.scripts.unshift(held);
   for (let i = 0; i < 4; i++) s.scripts.push(script(s));
 }
-const rewriteCost = s => Math.round(market(s) * 0.03);
+// asking again and again gets expensive; the regular scripts every 8 weeks reset the price
+const rewriteCost = s => Math.round(market(s) * 0.03 * 2 ** (s.rerolls || 0));
 function refreshScripts(s) {
   if (s.cash < rewriteCost(s)) return false;
-  s.cash -= rewriteCost(s); newScripts(s); return true;
+  s.cash -= rewriteCost(s); s.rerolls = (s.rerolls || 0) + 1; newScripts(s); return true;
 }
 
 const slots = s => 1 + level(s, 'stages');
@@ -69,7 +73,7 @@ function quality(s, genre, scriptQ, director, cast, budget, o = {}) {
   const format = o.format ?? 1, dir = o.dir ?? 1;
   const acting = cast.reduce((a, t) => a + t.skill, 0) / cast.length;
   let q = scriptQ * 0.4 + director.skill * 0.3 + acting * 0.3 + BUDGETS[budget].q + level(s, 'backlot') - s.era * 2.5;   // audiences expect more each era
-  if (['action', 'scifi', 'adventure', 'epic', 'horror', 'superhero', 'fantasy', 'disaster'].includes(genre)) q += level(s, 'effects') * 1.5;
+  if (EFFECTS.includes(genre)) q += level(s, 'effects') * 1.5;
   q += [director, ...cast].filter(t => t.likes === genre).length * 2;
   q += FORMATS[format].q + DIRECTIONS[dir].q;
   if (format === 2) q -= clamp((78 - director.skill) / 4, 0, 12);                  // an epic drags in weak hands
@@ -84,12 +88,19 @@ function cost(s, sc, director, cast, budget, o = {}) {
   return Math.round(sc.price + fee(s, director) + cast.reduce((a, t) => a + fee(s, t), 0) + (o.cameo ? salary(s, o.cameo) * 0.5 : 0)
     + market(s) * BUDGETS[budget].cost * FORMATS[format].cost);
 }
-// expected ticket sales before marketing, trend, season and luck
+// how famous the cast is, 0 to 1: the lead counts most, a cameo helps a little
+const fame01 = (cast, cameo) => Math.min(1, cast.map(t => t.star).sort((a, b) => b - a).reduce((a, v, i) => a + v * [0.6, 0.25, 0.15][i], 0) / 100 + (cameo ? cameo.star * 0.0015 : 0));
+const budgetGross = (budget, genre, f) => BUDGETS[budget].gross + BUDGETS[budget].stars * f + (EFFECTS.includes(genre) ? BUDGETS[budget].fx : 0);
+const cutGross = (dir, f, director) => DIRECTIONS[dir].gross + DIRECTIONS[dir].stars * f + DIRECTIONS[dir].skill * (director ? director.skill : 50) / 100;
+const marketingGross = (m, q, cast, cameo) => MARKETING[m].gross + MARKETING[m].quality * clamp((q - 40) / 50, 0, 1) + MARKETING[m].stars * fame01(cast, cameo);
+// films that run at the same time share their audience
+const crowd = (s, except) => 1 / (1 + CROWD * s.films.filter(f => f.stage === 'cinema' && f !== except).length);
+// expected ticket sales before marketing, trend, season and luck; o = { format, dir, cameo, genre, director }
 function appeal(s, q, cast, budget, hype, o = {}) {
-  const stars = cast.reduce((a, t) => a + t.star, 0) + (o.cameo ? o.cameo.star * 0.6 : 0);
-  return market(s) * 1.22 * (Math.max(q, 8) / 55) ** 1.8 * BUDGETS[budget].gross * (1 + stars / 500) * (1 + Math.min(s.fame, 1000) / 4000)
-    * FORMATS[o.format ?? 1].gross * DIRECTIONS[o.dir ?? 1].gross
-    * (1 + level(s, 'publicity') * 0.03) * (1 + s.legacy * 0.1) * (1 + Math.max(0, 3 - s.era) * 0.12) * hype;   // early audiences are easy to please
+  const f = fame01(cast, o.cameo);
+  return market(s) * 1.2 * (Math.max(q, 8) / 55) ** 1.8 * budgetGross(budget, o.genre, f) * cutGross(o.dir ?? 1, f, o.director) * (1 + f * 0.35)
+    * (1 + Math.min(s.fame, 1000) / 4000) * FORMATS[o.format ?? 1].gross
+    * (1 + level(s, 'publicity') * 0.03) * (1 + s.legacy * 0.1) * (1 + Math.max(0, 3 - s.era) * 0.2) * hype;   // early audiences are easy to please
 }
 const keep = s => 0.55 + level(s, 'cinemas') * 0.03;
 function demand(s, genre, when) {
@@ -112,12 +123,15 @@ function greenlight(s, scriptId, directorId, castIds, budget, o = {}) {
   const total = cost(s, sc, director, cast, budget, opts);
   if (s.cash < total) return false;
   s.cash -= total;
+  s.last = { directorId, castIds: cast.map(t => t.id), format, dir, budget };
+  if (s.held === scriptId) s.held = null;
   const crew = [director, ...cast];
   const debut = crew.some(t => t.films === 0 && t.role === 'actor');
   crew.forEach(t => { t.busy = true; t.fatigue = clamp((t.fatigue || 0) + FORMATS[format].fat, 0, 100); if (t.contract > 0) t.contract--; });
   s.scripts = s.scripts.filter(x => x !== sc);
   s.films.push({ id: s.nextId++, title: sc.title, base: sc.base, part: sc.part, genre: sc.genre, budget, format, dir, hype: sc.hype, spent: total, teasers: 0,
-    directorId, castIds: cast.map(t => t.id), cameoId: cameo ? cameo.id : null, debut, q: quality(s, sc.genre, sc.quality, director, cast, budget, opts) + rand(-12, 12),
+    directorId, castIds: cast.map(t => t.id), cameoId: cameo ? cameo.id : null, debut,
+    crew: { cast: cast.map(t => ({ star: t.star })), cameo: cameo ? { star: cameo.star } : null, director: { skill: director.skill } }, q: quality(s, sc.genre, sc.quality, director, cast, budget, opts) + rand(-12, 12),
     stage: 'shoot', done: 0, weeks: weeksFor(format, budget), event: null, hadEvent: false, earned: 0, gross: 0 });
   return true;
 }
@@ -135,40 +149,46 @@ function choose(s, filmId, key) {
 }
 
 // a teaser trailer while the film is still shooting: buzz that lifts the opening
-const teaserCost = s => Math.round(market(s) * 0.04);
+// It shows what is there: great footage builds buzz, weak footage scares people off.
+const teaserCost = s => Math.round(market(s) * 0.12);
+const footage = f => f.q >= 72 ? 'great' : f.q >= 60 ? 'good' : f.q >= 50 ? 'so-so' : 'weak';
 const teaserReady = f => f.stage === 'shoot' && f.event == null && !f.teasers && f.done >= Math.ceil(f.weeks / 2);
 function teaser(s, filmId) {
   const f = s.films.find(x => x.id === filmId);
   if (!f || !teaserReady(f) || s.cash < teaserCost(s)) return false;
   s.cash -= teaserCost(s); f.spent += teaserCost(s); f.teasers = 1;
-  f.hype *= 1.06 + clamp((f.q - 45) / 250, 0, 0.14);
+  f.hype *= 1 + clamp((f.q - 52) / 200, -0.08, 0.14);
   return true;
 }
 
 // a press tour: the cast sell the film that is already in cinemas, and get tired doing it
-const pressCost = s => Math.round(market(s) * 0.1);
+const pressCost = s => Math.round(market(s) * 0.15);
 const canPress = (s, f) => f.stage === 'cinema' && !f.pressed && f.ran < f.legs - 1 && f.castIds.some(id => { const t = personOf(s, id); return t && !t.busy; });
 function pressTour(s, filmId) {
   const f = s.films.find(x => x.id === filmId);
   if (!f || !canPress(s, f) || s.cash < pressCost(s)) return false;
-  s.cash -= pressCost(s); f.spent += pressCost(s); f.pressed = true; f.next *= 1.18;
+  s.cash -= pressCost(s); f.spent += pressCost(s); f.pressed = true; f.next *= 1.04 + 0.16 * fame01(f.castIds.map(id => personOf(s, id)).filter(Boolean));
   const crew = f.castIds.map(id => personOf(s, id)).filter(t => t && !t.busy);
   crew.forEach(t => { t.busy = true; t.fatigue = clamp((t.fatigue || 0) + 12, 0, 100); });
   s.work.push({ id: s.nextId++, kind: 'press', filmId, title: f.title, castIds: crew.map(t => t.id), done: 0, weeks: 2 });
   return true;
 }
 
+// The people a film was made with. Whoever has left the studio since still counts as they were while filming.
+function starsOf(s, f) {
+  const crew = f.crew || {}, cast = f.castIds.map((id, i) => personOf(s, id) || (crew.cast && crew.cast[i])).filter(Boolean);
+  return { cast: cast.length ? cast : [{ star: 20 }], cameo: f.cameoId ? personOf(s, f.cameoId) || crew.cameo || null : null, director: personOf(s, f.directorId) || crew.director || null };
+}
 const marketingCost = (s, m) => Math.round(market(s) * MARKETING[m].cost);
 function release(s, filmId, m) {
   const f = s.films.find(x => x.id === filmId && x.stage === 'ready');
   if (!f || s.cash < marketingCost(s, m)) return false;
   s.cash -= marketingCost(s, m); f.spent += marketingCost(s, m);
-  const cast = f.castIds.map(id => personOf(s, id)).filter(Boolean);
-  const cameo = f.cameoId ? personOf(s, f.cameoId) : null;
+  const { cast, cameo, director } = starsOf(s, f);
   f.q = Math.round(clamp(f.q, 5, 100));
-  const total = appeal(s, f.q, cast.length ? cast : [{ star: 20 }], f.budget, f.hype, { format: f.format, dir: f.dir, cameo }) * MARKETING[m].gross * demand(s, f.genre, season(s))
-    * rand(0.55, 1.45) * (f.re ? 0.6 : 1);
-  const legs = 4 + Math.floor(f.q / 14);           // good films stay longer
+  const total = appeal(s, f.q, cast, f.budget, f.hype, { format: f.format, dir: f.dir, cameo, director, genre: f.genre }) * marketingGross(m, f.q, cast, cameo)
+    * demand(s, f.genre, season(s)) * crowd(s, f) * rand(0.6, 1.4) * (f.re ? 0.3 : 1);
+  const legs = Math.max(4, 4 + Math.floor(f.q / 14) + DIRECTIONS[f.dir ?? 1].legs);           // good films stay longer
   const decay = 0.45 + f.q / 250;
   const first = total * (1 - decay) / (1 - decay ** legs);
   Object.assign(f, { stage: 'cinema', legs, decay, next: first, total: Math.round(total), ran: 0, mk: market(s), me: s.era });
@@ -198,7 +218,7 @@ function finish(s, f, notes) {
     });
   }
   s.films = s.films.filter(x => x !== f);
-  const entry = { id: f.id, title: f.title, base: f.base, part: f.part, genre: f.genre, q: f.q, gross: Math.round(f.gross), profit: Math.round(profit), year: year(s),
+  const entry = { id: f.id, title: f.title, base: f.base, part: f.part, genre: f.genre, q: f.q, gross: Math.round(f.gross), profit: Math.round(profit), year: year(s), week: s.week,
     directorId: f.directorId, castIds: f.castIds, budget: f.budget, cert, debut: !!f.debut, re: !!f.re, format: f.format ?? 1,
     x: f.mk ? Math.round(f.gross / f.mk * 100) / 100 : 0 };
   s.library.push(entry);
@@ -208,10 +228,11 @@ function finish(s, f, notes) {
 
 function awards(s, notes) {
   const y = year(s) - 1;
-  const mine = s.library.filter(f => f.year === y && !f.re);
+  const mine = s.library.filter(f => (f.week != null ? f.week > s.week - 52 : f.year === y) && !f.re);
   if (mine.length) {
     const best = mine.reduce((a, b) => (b.q > a.q ? b : a));
     const won = [];
+    let newcomer = null;
     for (const [cat, bar] of [['Best Picture', 83], ['Best Director', 79], ['Best Performance', 75]]) {
       if (best.q + rand(-4, 4) >= bar + rand(0, 9)) won.push(cat);
     }
@@ -219,16 +240,16 @@ function awards(s, notes) {
     if (debuts.length) {
       const nb = debuts.reduce((a, b) => (b.q > a.q ? b : a));
       if (nb.q + rand(-4, 4) >= 66 + rand(0, 8)) {
-        won.push('Best New Talent');
+        won.push('Best New Talent'); newcomer = nb;
         const t = nb.castIds.map(id => personOf(s, id)).find(Boolean);
         if (t) t.star = clamp(t.star + 10, 1, 100);
       }
     }
-    won.forEach(cat => s.awards.push({ year: y, cat, title: best.title }));
+    won.forEach(cat => s.awards.push({ year: y, cat, title: (cat === 'Best New Talent' ? newcomer : best).title }));
     const prize = Math.round(market(s) * 0.4 * won.length);
     s.cash += prize; s.fame += won.length * 8;
     if (won.length) s.talent.forEach(t => { if (t.id === best.directorId || best.castIds.includes(t.id)) t.star = clamp(t.star + 10, 1, 100); });
-    notes.push({ type: 'awards', year: y, won, film: best, prize });
+    notes.push({ type: 'awards', year: y, won, film: best, prize, newcomer: newcomer && newcomer !== best ? newcomer.title : null });
   }
   const table = [{ name: 'Your studio', gross: s.yearGross, you: true }, ...s.rivals.map(r => ({ name: r.name, gross: r.year }))].sort((a, b) => b.gross - a.gross);
   s.lastTable = { year: y, table };
@@ -306,7 +327,7 @@ function tick(s) {
     }
     r.film.sales = r.film.next; r.film.next *= 0.7; r.film.left--; r.year += r.film.sales;
   }
-  if (s.week % 8 === 0) newScripts(s);
+  if (s.week % 8 === 0) { s.rerolls = 0; newScripts(s); }
   if (s.week % 26 === 0) {
     const g = genresOpen(s).sort(() => Math.random() - .5);
     s.trend = { hot: g[0], cold: g[1] };
@@ -321,7 +342,7 @@ function royalties(s) {
   return Math.min(sum * level(s, 'vault') * 0.0012, market(s) * level(s, 'vault') * 0.015);
 }
 
-const facCost = (s, k) => Math.round(FACILITIES[k].base * 4.5 ** level(s, k));
+const facCost = (s, k) => Math.round(FACILITIES[k].base * 5 ** level(s, k));
 const facLocked = (s, k) => level(s, k) > s.era;
 function build(s, k) {
   if (!FACILITIES[k] || level(s, k) >= FACILITIES[k].max || facLocked(s, k) || s.cash < facCost(s, k)) return false;
@@ -355,8 +376,8 @@ function scout(s, role) {
 }
 
 // a restored classic: an old hit goes back to cinemas. No shooting, cheap, and it sells on its name
-const restoreCost = s => Math.round(market(s) * 0.1);
-const canRestore = (s, e) => !!e && e.q >= 60 && !e.re && !e.reDone && year(s) - e.year >= 2;
+const restoreCost = s => Math.round(market(s) * 0.25);
+const canRestore = (s, e) => !!e && e.q >= 60 && !e.re && !e.reDone && (e.week != null ? s.week - e.week >= 104 : year(s) - e.year >= 2);
 function restore(s, entryId) {
   const e = s.library.find(x => x.id === entryId);
   if (!canRestore(s, e) || s.cash < restoreCost(s)) return false;
@@ -375,27 +396,11 @@ function nextEra(s) {
 function advance(s) {
   const n = nextEra(s);
   if (!n || !n.ok) return false;
-  s.era++; newScripts(s);
+  s.era++; s.shift = (s.shift || 0) + Math.max(0, ERAS[s.era].year - year(s)); newScripts(s);
   s.talent.push(person(s, 'actor'), person(s, 'director'));
   return true;
 }
 
-// old saves paid to enter each era: give that money back once. v3 adds careers: mood, energy, potential, offers
-function migrate(s) {
-  if (s.v < 2) { for (let i = 1; i <= s.era; i++) s.cash += ERAS[i].market * 2.5; s.v = 2; }
-  if (s.v < 3) {
-    s.talent.forEach(t => {
-      if (t.potential == null) t.potential = clamp(t.skill + int(8, 35), t.skill + 5, 98);
-      if (t.mood == null) t.mood = 70;
-      if (t.fatigue == null) t.fatigue = 0;
-    });
-    s.work = s.work || []; s.offers = s.offers || [];
-    s.certs = s.certs || 0; s.press = s.press || 0;
-    s.v = 3;
-  }
-  s.work = s.work || []; s.offers = s.offers || [];
-  return s;
-}
 // a studio that runs out of money can always shoot a commercial and earn its way back
 const broke = s => !s.films.length && !s.work.length && s.cash < market(s) * 1.2;
 function takeJob(s) {
@@ -404,7 +409,8 @@ function takeJob(s) {
   return true;
 }
 
-const legacyGain = s => s.era < 4 ? 0 : Math.max(0, Math.floor(Math.sqrt(s.totalGross / 4e7)));
+// one point per era from the Blockbuster era on, plus one for every tenfold above a billion in tickets
+const legacyGain = s => s.era < 4 ? 0 : s.era - 3 + Math.max(0, Math.floor(Math.log10(Math.max(1, s.totalGross) / 1e9)));
 function sell(s) {
   const gain = legacyGain(s);
   if (!gain) return s;
@@ -447,8 +453,68 @@ function checkAchievements(s) {
   return got;
 }
 
-const api = { newState, tick, greenlight, choose, teaser, pressTour, release, build, sign, resign, letGo, scout, restore, advance, takeJob, migrate, sell, refreshScripts,
-  market, year, season, genresOpen, level, personOf, salary, fee, quality, cost, appeal, keep, demand, slots, shooting, weeksFor, marketingCost, teaserCost, teaserReady,
+// Saves can come from a code or file someone else made, so every value is checked and anything
+// unknown is dropped. Returns null when there is nothing usable.
+const LEGACY_CAP = 20;
+function load(x) {
+  if (!x || typeof x !== 'object' || !Array.isArray(x.talent)) return null;
+  const num = (v, a = 0, b = Number.MAX_VALUE) => typeof v === 'number' && isFinite(v) ? clamp(v, a, b) : a;
+  const or = (v, d, a, b) => typeof v === 'number' && isFinite(v) ? clamp(v, a, b) : d;
+  const whole = (v, a = 0, b = 1e9) => Math.floor(num(v, a, b));
+  const arr = v => Array.isArray(v) ? v.filter(i => i && typeof i === 'object') : [];
+  const ids = v => Array.isArray(v) ? v.filter(i => Number.isInteger(i) && i > 0).slice(0, 3) : [];
+  const text = (v, d) => typeof v === 'string' && v ? v.slice(0, 80) : d;
+  const gen = g => typeof g === 'string' && Object.hasOwn(GENRES, g) ? g : 'drama';
+  const s = newState();
+  s.talent = []; s.scripts = []; s.films = [];
+  for (const k of ['cash', 'totalGross', 'yearGross']) s[k] = num(x[k]);
+  for (const k of ['fame', 'week', 'released', 'hits', 'certs', 'press', 'shift']) s[k] = whole(x[k]);
+  s.era = whole(x.era, 0, ERAS.length - 1);
+  s.rerolls = whole(x.rerolls, 0, 20);
+  if (x.shift === undefined) s.shift = Math.max(0, ERAS[s.era].year - year(s));   // from before the calendar followed the eras
+  if (x.v === undefined || x.v < 2) for (let i = 1; i <= s.era; i++) s.cash += ERAS[i].market * 2.5;   // the oldest saves paid to enter each era
+  s.legacy = whole(x.legacy, 0, LEGACY_CAP);
+  for (const k in FACILITIES) { const l = whole(x.fac && x.fac[k], 0, FACILITIES[k].max); if (l) s.fac[k] = l; }
+  s.talent = arr(x.talent).map(t => { const skill = whole(t.skill, 1, 100); return { id: whole(t.id), role: t.role === 'director' ? 'director' : 'actor', name: text(t.name, 'Unknown'), skill, star: whole(t.star, 1, 100), likes: gen(t.likes),
+    age: whole(t.age, 16, 120), films: whole(t.films), contract: whole(t.contract, 0, 5), busy: false, potential: or(t.potential, clamp(skill + int(8, 35), skill, 98), 1, 100), mood: or(t.mood, 70, 0, 100), fatigue: num(t.fatigue, 0, 100) }; });
+  const idea = f => ({ id: whole(f.id), genre: gen(f.genre), title: text(f.title, 'Untitled'), base: text(f.base, text(f.title, 'Untitled')), part: whole(f.part, 1, 999) });
+  s.scripts = arr(x.scripts).map(f => ({ ...idea(f), quality: whole(f.quality, 10, 99), price: num(f.price), hype: or(f.hype, 1, 0.1, 3) }));
+  s.held = s.scripts.some(f => f.id === x.held) ? x.held : null;
+  const face = t => t && typeof t === 'object' ? { star: whole(t.star, 1, 100) } : null;
+  s.films = arr(x.films).filter(f => ['job', 'shoot', 'ready', 'cinema'].includes(f.stage)).map(f => {
+    if (f.stage === 'job') return { id: whole(f.id), stage: 'job', done: whole(f.done), weeks: 4, pay: num(f.pay), castIds: [] };
+    const o = { ...idea(f), budget: whole(f.budget, 0, BUDGETS.length - 1), format: whole(or(f.format, 1, 0, 2)), dir: whole(or(f.dir, 1, 0, 2)), hype: or(f.hype, 1, 0.1, 5), spent: num(f.spent), teasers: whole(f.teasers, 0, 1),
+      directorId: whole(f.directorId), castIds: ids(f.castIds), cameoId: f.cameoId ? whole(f.cameoId) : null, debut: !!f.debut, q: num(f.q, -50, 150), stage: f.stage, done: whole(f.done), weeks: whole(f.weeks, 0, 100),
+      event: Number.isInteger(f.event) && EVENTS[f.event] ? f.event : null, hadEvent: !!f.hadEvent, earned: num(f.earned), gross: num(f.gross), ...(f.re ? { re: true } : {}) };
+    if (f.crew && typeof f.crew === 'object') o.crew = { cast: arr(f.crew.cast).slice(0, 3).map(face), cameo: face(f.crew.cameo), director: f.crew.director && typeof f.crew.director === 'object' ? { skill: whole(f.crew.director.skill, 1, 100) } : null };
+    if (o.stage === 'cinema') Object.assign(o, { legs: whole(f.legs, 1, 40), decay: num(f.decay, 0.1, 0.99), next: num(f.next), total: num(f.total), ran: whole(f.ran), mk: num(f.mk, 1), me: whole(f.me, 0, 7), ...(f.pressed ? { pressed: true } : {}) });
+    if (o.stage === 'shoot') s.talent.forEach(t => { if (t.id === o.directorId || o.castIds.includes(t.id)) t.busy = true; });
+    return o;
+  });
+  s.work = arr(x.work).map(w => ({ id: whole(w.id), kind: 'press', filmId: whole(w.filmId), title: text(w.title, 'a film'), castIds: ids(w.castIds), done: whole(w.done), weeks: whole(w.weeks, 1, 10) }));
+  s.work.forEach(w => s.talent.forEach(t => { if (w.castIds.includes(t.id)) t.busy = true; }));
+  s.offers = arr(x.offers).filter(o => personOf(s, o.id)).map(o => ({ id: o.id, price: num(o.price), until: whole(o.until), by: D.RIVALS.includes(o.by) ? o.by : D.RIVALS[0] }));
+  s.library = arr(x.library).map(f => ({ ...idea(f), q: whole(f.q, 0, 100), gross: num(f.gross), profit: typeof f.profit === 'number' && isFinite(f.profit) ? f.profit : 0, year: whole(f.year), ...(typeof f.week === 'number' ? { week: whole(f.week) } : {}),
+    directorId: whole(f.directorId), castIds: ids(f.castIds), budget: whole(f.budget, 0, 3), cert: whole(f.cert, 0, CERTS.length), debut: !!f.debut, re: !!f.re, format: whole(or(f.format, 1, 0, 2)), x: num(f.x), ...(f.reDone ? { reDone: true } : {}) }));
+  s.awards = arr(x.awards).map(a => ({ year: whole(a.year), cat: ['Best Picture', 'Best Director', 'Best Performance', 'Best New Talent'].includes(a.cat) ? a.cat : 'Award', title: text(a.title, '') }));
+  const open = genresOpen(s);
+  s.trend = { hot: open.includes(x.trend && x.trend.hot) ? x.trend.hot : open[0], cold: open.includes(x.trend && x.trend.cold) ? x.trend.cold : open[1] };
+  s.rivals = D.RIVALS.map((name, i) => { const q = arr(x.rivals)[i] || {}, f = q.film;
+    return { name, year: num(q.year), film: f && typeof f === 'object' ? { title: text(f.title, 'Untitled'), genre: gen(f.genre), next: num(f.next), left: whole(f.left, 0, 20), sales: num(f.sales) } : null }; });
+  s.achieved = ACHIEVEMENTS.map(a => a[0]).filter(k => Array.isArray(x.achieved) && x.achieved.includes(k));
+  const t = x.lastTable;
+  s.lastTable = t && Array.isArray(t.table) && t.table.length ? { year: whole(t.year), table: arr(t.table).map(q => ({ name: q.you ? 'Your studio' : text(q.name, ''), gross: num(q.gross), ...(q.you ? { you: true } : {}) })) } : null;
+  if (s.lastTable && !s.lastTable.table.length) s.lastTable = null;
+  if (x.last && typeof x.last === 'object') s.last = { directorId: whole(x.last.directorId), castIds: ids(x.last.castIds), format: whole(x.last.format, 0, 2), dir: whole(x.last.dir, 0, 2), budget: whole(x.last.budget, 0, 3) };
+  s.nextId = Math.max(whole(x.nextId, 1), 1, ...[...s.talent, ...s.scripts, ...s.films, ...s.work, ...s.library].map(i => i.id + 1));
+  while (s.talent.filter(t => t.role === 'actor').length < 5) s.talent.push(person(s, 'actor'));
+  while (s.talent.filter(t => t.role === 'director').length < 3) s.talent.push(person(s, 'director'));
+  if (!s.scripts.length) newScripts(s);
+  return s;
+}
+
+const api = { load, newState, tick, greenlight, choose, teaser, pressTour, release, build, sign, resign, letGo, scout, restore, advance, takeJob, sell, refreshScripts,
+  market, year, season, genresOpen, level, personOf, salary, fee, quality, cost, appeal, marketingGross, fame01, crowd, starsOf, footage, keep, demand, slots, shooting, weeksFor, marketingCost, teaserCost, teaserReady,
   pressCost, canPress, restoreCost, canRestore, certOf, rewriteCost, facCost, facLocked, scoutCost, nextEra, broke, legacyGain, royalties, ACHIEVEMENTS, checkAchievements };
 if (typeof module !== 'undefined') module.exports = api; else root.Engine = api;
 })(this);
