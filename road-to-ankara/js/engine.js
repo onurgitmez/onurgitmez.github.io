@@ -156,7 +156,17 @@ function calcMood(init) {
 function econScore() { var e = G.eco; return cl(.9 * (e.growth - 3.2), -9, 7) - .75 * (e.un - 10) - cl(.17 * (e.infl - 35), -6, 16) + cl(((e.rw.min + e.rw.pub + e.rw.pen) / 3 - 1) * 45, -14, 14) - cl((e.depr - e.infl) * .06, -2, 8); }
 function approve() { var a = 0, w = 0; for (var s = 0; s < NS; s++) { var x = natSeg(s); a += x / (1 + Math.exp(-(G.sm[s] - 47) / 9)); w += x; } return a / w * 100; }
 var NSW = null; function natSeg(s) { if (!NSW) { NSW = new Array(NS).fill(0); for (var i = 0; i < ND; i++) for (var k = 0; k < NS; k++) NSW[k] += W[i * NS + k] * VD.d[i][4]; var z = NSW.reduce(function (a, b) { return a + b; }); NSW = NSW.map(function (v) { return v / z; }); } return NSW[s] * G.segw[s]; }
-function weekSupport(init) { G.pl.forEach(function (id) { var P = G.P[id]; for (var s = 0; s < NS; s++) { var tg = P.B[s] + Vt(P, s), sp = id === 'oth' ? .05 : .085; P.U[s] += (tg - P.U[s]) * sp; var d = P.mom[s] * .035; P.mom[s] -= d; if (!P.Bz) P.Bz = P.B.slice(); P.B[s] = cl(P.B[s] + d * .11 + (init ? 0 : gauss() * .004) + (P.Bz[s] - P.B[s]) * .0016, -9.5, 4.5); P.Bz[s] += (P.B[s] - P.Bz[s]) * .0006; } }); calcSup(); }
+/* A party the player founded has no inherited voters. Its base follows the leader's popularity and name, the branches, and in office the government's record. It moves both ways. */
+var NEWP = { base: -5.4, pop: .05, org: .05, rec: .01, max: -.6, up: .04, down: .025, gov: .03 };
+function ownGoal() {
+ var F = G.P[G.me.party]; if (!F || !F.y0 || F.par != null || F.lead !== 'me') return null; var K = NEWP;
+ return Math.min(K.max, K.base + G.me.pop * K.pop + avgOrg(F) * K.org + G.me.rec * K.rec) + (isGovP(F.id) ? cl((approve() - 45) * K.gov, -1.6, .3) : 0);
+}
+function ownBase() {
+ var goal = ownGoal(), F = G.P[G.me.party]; if (goal == null) return; if (!F.Bz) F.Bz = F.B.slice();
+ for (var s = 0; s < NS; s++) { var d = (goal - F.B[s]) * (goal > F.B[s] ? NEWP.up : NEWP.down); F.B[s] += d; F.Bz[s] += d; }
+}
+function weekSupport(init) { if (!init) ownBase(); G.pl.forEach(function (id) { var P = G.P[id]; for (var s = 0; s < NS; s++) { var tg = P.B[s] + Vt(P, s), sp = id === 'oth' ? .05 : .085; P.U[s] += (tg - P.U[s]) * sp; var d = P.mom[s] * .035; P.mom[s] -= d; if (!P.Bz) P.Bz = P.B.slice(); P.B[s] = cl(P.B[s] + d * .11 + (init ? 0 : gauss() * .004) + (P.Bz[s] - P.B[s]) * .0016, -9.5, 4.5); P.Bz[s] += (P.B[s] - P.Bz[s]) * .0006; } }); calcSup(); }
 function bump(pid, v, segs) { var P = G.P[pid]; if (!P) return; for (var s = 0; s < NS; s++) P.mom[s] = cl(P.mom[s] + v * (segs ? (segs[SEGS[s][0]] || 0) : 1), -1.4, 1.4); }
 
 /* ---------- applying effects ---------- */

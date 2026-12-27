@@ -151,8 +151,8 @@ function conPop(b, il) { if (!b.cp) b.cp = {}; if (b.cp[il] != null) return b.cp
 function finMonth(p) {
  var P = G.P[p], c = G.eco.cpi, y = ymd(G.day), F0 = P.fin = P.fin || { y: y.y, in: {}, out: {}, prev: null }; if (F0.y !== y.y) { F0.prev = { y: F0.y, in: F0.in, out: F0.out }; F0.y = y.y; F0.in = {}; F0.out = {}; }
  P.ast = P.ast == null ? P.money * .35 : P.ast; function inn(k, v) { F0.in[k] = (F0.in[k] || 0) + v; P.money += v; } function out(k, v) { v = Math.min(v, Math.max(0, P.money)); F0.out[k] = (F0.out[k] || 0) + v; P.money -= v; }
- inn('mem', P.mem * .011 * c * .98); inn('don', NAT[p] * 60 * c * .98); inn('ast', P.ast * .004);
- var up = avgOrg(P) * 1.15 * (P.last > .03 ? .95 : .3) * c; out('per', up * .62); out('ren', up * .38); out('brn', (P.mem * .004 + (P.wo + P.yo) * .06) * c);
+ inn('mem', P.mem * .011 * c * .98); var own = P.y0 && P.par == null && P.lead === 'me'; inn('don', (NAT[p] * 60 + (own ? G.me.pop * G.me.rec * .0025 : 0)) * c * .98); inn('ast', P.ast * .004);
+ var up = avgOrg(P) * 1.15 * (P.last > .03 ? .95 : .3) * c; out('per', up * .62); out('ren', up * .38); out('brn', (P.mem * .004 + (P.wo + P.yo) * .06 * (P.y0 ? Math.min(1, P.mem / 100) : 1)) * c);
  if (y.m === 1) { var E = big3().filter(function (q) { return G.P[q].last * 100 >= G.rules.aid; }), z = 0; E.forEach(function (q) { z += G.P[q].last; }); if (E.indexOf(p) >= 0) { var k = y.y === ymd(Math.min(G.cal.gen, 9e6)).y ? 2.4 : y.y === ymd(Math.min(G.cal.loc, 9e6)).y ? 1.7 : 1; inn(k > 1 ? 'ele' : 'sta', 0); var pool = 3300 * G.rules.aidx * c, b = pool * P.last / z; inn('sta', b); if (k > 1) inn('ele', b * (k - 1)); } }
  if (y.m === 6 && chance(.05 + (P.id === G.me.party ? G.me.heat * .002 : 0))) { var f = P.money * rr(.01, .05); out('fin', f); P.img = cl(P.img - 2, 5, 95); news('pty', ['Anayasa Mahkemesi mali denetimi: ' + P.n + ' için usulsüz gider kararı', 'Constitutional Court audit finds irregular spending by ' + P.n], { i: P.id === G.me.party ? 3 : 1 }); if (amLead() && P.id === G.me.party) rep('int', -2); }
 }
