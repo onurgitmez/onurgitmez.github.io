@@ -16,6 +16,7 @@ Ali Onur Gitmez's personal site: browser games and small tools, served by GitHub
 | [Super Bakkal](https://gitmez.com/supermarket/) | `supermarket/` | From a corner shop to the biggest supermarket chain |
 | [Silicon Giant](https://gitmez.com/silicon/) | `silicon/` | Design devices from 1977 to the robot age and make your own chips |
 | [Automotive](https://gitmez.com/automotive/) | `automotive/` | Design engines and cars from 1908 to the electric age |
+| [Jet Age](https://gitmez.com/airline/) | `airline/` | Build an airline from two old propeller planes in 1950 |
 
 Game saves live in the browser. Signing in on the games page syncs them between devices (`sync.js`).
 

@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Jet Age</title>
+<meta name="description" content="Start with two old propeller planes in 1950 and build the biggest airline in the world. 143 real cities, 56 aircraft, your own colours on every tail. Free, in your browser.">
+<link rel="canonical" href="https://gitmez.com/airline/">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>✈️</text></svg>">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://gitmez.com/airline/">
+<meta property="og:title" content="Jet Age">
+<meta property="og:description" content="Build an airline from two old propeller planes in 1950. Free, in your browser.">
+<meta name="twitter:card" content="summary">
+<meta name="theme-color" content="#0f1520">
+<link rel="stylesheet" href="style.css?v=1">
+<script src="../sync.js?v=16"></script>
+</head>
+<body>
+<div id="top">
+  <header>
+    <a class="back" href="../games/" aria-label="Back to all games">←</a>
+    <h1><span id="name"></span><small id="date"></small></h1>
+    <div class="stat"><b id="cash"></b><small id="fame"></small></div>
+  </header>
+  <div id="clock">
+    <button data-speed="0" aria-label="Pause">⏸</button>
+    <button data-speed="1" aria-label="Play">▶</button>
+    <button data-speed="3" aria-label="Fast">⏩</button>
+    <button data-speed="9" aria-label="Very fast">⏩⏩</button>
+    <button id="skip">Next month ⏭</button>
+    <button id="mute" aria-label="Sound on or off">🔊</button>
+  </div>
+</div>
+<nav id="tabs">
+  <button data-tab="map"><b>🌍</b><span>Map</span><i></i></button>
+  <button data-tab="routes"><b>🧭</b><span>Routes</span><i></i></button>
+  <button data-tab="planes"><b>✈️</b><span>Planes</span><i></i></button>
+  <button data-tab="serve"><b>🥂</b><span>Service</span><i></i></button>
+  <button data-tab="comp"><b>🏢</b><span>Company</span></button>
+  <button data-tab="world"><b>🏆</b><span>World</span></button>
+</nav>
+<main id="main"></main>
+<dialog id="dlg"></dialog>
+<div id="toast" role="status"></div>
+<script src="js/map.js?v=1"></script>
+<script src="js/data.js?v=1"></script>
+<script src="js/engine.js?v=1"></script>
+<script src="js/sound.js?v=1"></script>
+<script src="js/art.js?v=1"></script>
+<script src="js/world.js?v=1"></script>
+<script src="js/ui.js?v=1"></script>
+</body>
+</html>
