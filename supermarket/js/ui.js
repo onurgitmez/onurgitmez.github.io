@@ -227,7 +227,7 @@ dlg.addEventListener('cancel', e => { e.preventDefault(); if (!dlg.dataset.stick
 
 function askEvent() {
   const ev = S.event, e = EVENTS.find(x => x.id === ev.id), fillIn = t => t.replace('{p}', ev.p ? GOOD[ev.p].name : ''); M.play('ask');
-  show(`<h2>${e.icon} ${e.title}</h2><p>${fillIn(e.text)}</p><div class="actions">${e.opts.map((o, i) => { const c = E.eventCost(S, o); return btn('choose:' + i, `<span>${o.t}</span><span>${c ? tl(c) : ''}</span>`, c <= S.cash || e.opts.length === 1, i ? 'ghost' : ''); }).join('')}</div>`, true);
+  show(`<h2>${e.icon} ${e.title}</h2><p>${fillIn(e.text)}</p><div class="actions">${e.opts.map((o, i) => { const c = E.eventCost(S, o); return btn('choose:' + i, `<span>${o.t}</span><span>${c ? tl(c) : ''}</span>`, !c || c <= S.cash || e.opts.length === 1, i ? 'ghost' : ''); }).join('')}</div>`, true);
 }
 function flyerDialog() {
   const slots = E.flyerSlots(S); if (!draft) draft = E.flyerIdeas(S);

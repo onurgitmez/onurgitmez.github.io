@@ -494,7 +494,7 @@ function rollEvent(s) {
 }
 const eventCost = (s, o) => o.cost ? Math.round(takings(s) * o.cost / 10) * 10 : 0;
 function choose(s, i) {
-  const ev = s.event, e = EVENTS.find(x => x.id === ev.id), o = e.opts[i], c = eventCost(s, o); if (c > s.cash) return null;
+  const ev = s.event, e = EVENTS.find(x => x.id === ev.id), o = e.opts[i], c = eventCost(s, o); if (c && c > s.cash) return null;
   s.cash -= c; s.today.other -= c; if (o.rep) s.rep = clamp(s.rep + o.rep, 1, 100);
   let msg = o.say || ''; s.event = null;
   const spoil = (test, k) => { let v = 0; for (const g of GOODS) if (test(AISLE[g.aisle])) { const p = s.p[g.id], q = Math.floor(p.n * k); if (q) { v += q * p.c; drop(p, q); } } s.today.waste += v; return Math.round(v); };

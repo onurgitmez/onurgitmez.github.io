@@ -142,7 +142,7 @@ function askEvent() {
   const v = S.event; M.play('ask');
   if (v.id === 'fault') { const x = it(v.it); if (!x) { S.event = null; return; } const c = E.faultCost(x); return show(`<h2>⚠️ ${esc(x.name)} has a problem</h2><p>Customers say theirs stops working, gets hot or makes a noise it should not make.</p><div class="actions">${btn('choose:0', `<span>Take them all back</span><span>${usd(c[0])}</span>`)}${btn('choose:1', `<span>Repair the ones that break</span><span>${usd(c[1])}</span>`, true, 'ghost')}${btn('choose:2', 'Say they are using it wrong', true, 'ghost')}</div>`, 1); }
   const e = EVENTS.find(z => z.id === v.id), x = it(v.it), f = t => esc(t.replace('{part}', v.p ? PARTS[v.p].name : '').replace('{rival}', v.r).replace('{product}', x ? x.name : 'device').replace(/^\w/, z => z.toUpperCase()));
-  show(`<h2>${e.icon} ${e.title}</h2><p>${f(e.text)}</p><div class="actions">${e.opts.map((o, i) => { const c = E.evCost(S, o.c); return btn('choose:' + i, `<span>${o.t}</span><span>${c ? usd(c) : ''}</span>`, c <= S.cash, i ? 'ghost' : ''); }).join('')}</div>`, 1);
+  show(`<h2>${e.icon} ${e.title}</h2><p>${f(e.text)}</p><div class="actions">${e.opts.map((o, i) => { const c = E.evCost(S, o.c); return btn('choose:' + i, `<span>${o.t}</span><span>${c ? usd(c) : ''}</span>`, !c || c <= S.cash, i ? 'ghost' : ''); }).join('')}</div>`, 1);
 }
 function after() {
   if (!S || dlg.open) return;

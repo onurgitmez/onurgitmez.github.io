@@ -258,7 +258,7 @@ function choose(s, i) {
     else { it.dent += 9 * hurt; s.rep -= 7 * hurt; it.bugs *= 0.6; msg = '"You are holding it wrong" is now a joke on late-night television.'; }
     s.rep = clamp(s.rep, 1, 100); return msg;
   }
-  const o = EVENTS.find(e => e.id === ev.id).opts[i], c = evCost(s, o.c); if (c > s.cash) return null; s.event = null; spend(s, c); if (o.fame) s.aware = Math.min(100, s.aware + o.fame); if (o.rep) s.rep = clamp(s.rep + o.rep, 1, 100); msg = o.say || '';
+  const o = EVENTS.find(e => e.id === ev.id).opts[i], c = evCost(s, o.c); if (c && c > s.cash) return null; s.event = null; spend(s, c); if (o.fame) s.aware = Math.min(100, s.aware + o.fame); if (o.rep) s.rep = clamp(s.rep + o.rep, 1, 100); msg = o.say || '';
   const lose = k => { const v = Math.round(Math.max(1500, yearRev(s) * k)); spend(s, v); return '$' + v.toLocaleString('en-US'); };
   switch (o.do) {
     case 'short': s.short = { p: ev.p, to: s.week + 24 }; msg = 'Expect thinner margins for a while.'; break;
