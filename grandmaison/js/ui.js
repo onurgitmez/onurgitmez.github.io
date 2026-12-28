@@ -95,8 +95,9 @@ function finder(list) {
   return `<div class="finder"><input type="search" id="hq" placeholder="Find a house" aria-label="Find a house" value="${esc(find)}" autocomplete="off">${pickers('sort', SORTS, sortBy, 'Sort by')}${pickers('only', ONLY, only, 'Show')}<small id="hn">${count(list)}</small></div>`;
 }
 const count = list => { const n = list.filter(h => !seen(h)).length; return n === S.houses.length ? `${n} houses` : n ? `${n} of ${S.houses.length} houses` : 'No house like that'; };
+document.addEventListener('input', ev => { if (ev.target.id !== 'bq' || !S) return; brandFind = ev.target.value.trim(); $('#buys').innerHTML = buyList(); });
 document.addEventListener('input', ev => { if (ev.target.id !== 'hq' || !S) return; find = ev.target.value.trim(); document.querySelectorAll('[data-find]').forEach(x => { const h = E.houseOf(S, +x.dataset.find); if (h) x.hidden = !!seen(h); }); $('#hn').textContent = count(sorted()); });
-document.addEventListener('change', ev => { const k = ev.target.dataset && ev.target.dataset.pick; if (!k || !S) return; if (k === 'sort') sortBy = ev.target.value; else only = ev.target.value; draw(); });
+document.addEventListener('change', ev => { const k = ev.target.dataset && ev.target.dataset.pick; if (!k || !S) return; if (k === 'brand') brandSort = ev.target.value; else if (k === 'sort') sortBy = ev.target.value; else only = ev.target.value; draw(); });
 function street() {
   const list = sorted();
   const q = E.quarter(S), best = h => Object.values(h.lines).flatMap(l => E.live(l)).sort((a, b) => (b.icon - a.icon) || b.score - a.score);
@@ -340,6 +341,14 @@ function viewMuseum() {
 }
 
 /* ---------- rivals ---------- */
+// everything you could buy: the ones you can have today come first
+let brandFind = '', brandSort = 'high', brandAll = false;
+function buyList(m = E.allMass(S)) {
+  const q = plainText(brandFind), hit = b => plainText(E.nameOf(b)).includes(q);
+  const list = S.brands.filter(b => b.owner !== 'you' && (q ? hit(b) : E.B[b.i][5][mcat] >= 0.3)).map(b => { const a = E.askPrice(S, b, m); return { b, a, now: a.open && S.cash >= a.price ? 2 : a.open ? 1 : 0 }; })
+    .sort((x, y) => y.now - x.now || (brandSort === 'want' ? y.b.D - x.b.D : brandSort === 'low' ? x.a.price - y.a.price : y.a.price - x.a.price)), have = q ? S.houses.filter(h => h.b != null && plainText(h.name).includes(q)) : [], show1 = brandAll || q ? list : list.slice(0, 14);
+  return `${have.map(h => `<p>You already own <b>${esc(h.name)}</b>. ${btn('house:' + h.id, 'Go there', true, 'link')}</p>`).join('')}${!list.length && !have.length ? '<p class="sub">No brand like that in this world.</p>' : ''}<table>${show1.map(({ b, a }) => `<tr><td><b>${E.nameOf(b)}</b><br><small>${b.owner ? 'Owned by ' + b.owner : a.proud ? 'A proud family' : 'Independent'} · desirability ${Math.round(b.D)} · ${CAT.filter(c => E.B[b.i][5][c] >= 0.3).map(c => CATS[c].name.toLowerCase()).join(', ')}${a.ask ? '<br>' + a.ask : ''}</small></td><td>${a.open ? btn('buy:' + b.i, money(a.price), S.cash >= a.price, 'ghost') : `<small>${money(a.price)}<br>${a.feud ? 'not to you, not after that' : a.ask ? 'has a condition' : 'won’t talk to you yet'}</small>`}</td></tr>`).join('')}</table>${show1.length < list.length ? `<p class="acts">${btn('brandall', `Show all ${list.length}`, true, 'ghost')}</p>` : ''}`;
+}
 const mood = v => v >= 60 ? 'Almost a friend' : v >= 25 ? 'On good terms' : v > -20 ? 'Polite' : v > -50 ? 'Offended' : 'At war with you';
 function bosses(rk) {
   return `<h2>The people across the avenue</h2><div class="bosses">${Object.entries(GROUPS).map(([g, G]) => { const R = S.rivals[g], v = rk.find(x => x.name === g), can = E.canTalk(S, g) && !!v; return `<div class="panel ${R.mood <= -50 ? 'foe' : ''}"><small>${esc(g)}${v ? ' · ' + money(v.value) : ''}</small><h3>${G.boss}</h3><p class="sub">${G.line}</p><p style="margin-top:8px"><b>${mood(R.mood)}</b><br><small>${NATURES[G.nature]}</small></p><div class="moodbar"><i style="left:${(R.mood + 100) / 2}%"></i></div><div class="acts">${btn('peace:' + g, `Dinner<br><small>${money(E.peaceCost(S))}</small>`, can && S.cash >= E.peaceCost(S), 'ghost')}${btn('take:' + g, `Steal a designer<br><small>${money(E.stealCost(S))}</small>`, can && S.cash >= E.stealCost(S), 'ghost')}</div>${!can && v ? '<small>Give it a year before you call again.</small>' : ''}</div>`; }).join('')}</div>
@@ -351,11 +360,11 @@ function viewRivals() {
   const rows = [...S.brands.filter(b => b.owner !== 'you' && E.B[b.i][5][mcat]).map(b => ({ name: E.nameOf(b), v: total * E.brandPull(b, mcat) / m[mcat] })), ...S.houses.filter(h => h.lines[mcat]).map(h => ({ name: h.name, v: h.lines[mcat].last ? h.lines[mcat].last.rev : 0, you: true, c: h.color }))].sort((a, b) => b.v - a.v);
   const top = rows.slice(0, 8), mine = rows.filter(r => r.you && !top.includes(r)), max = Math.max(top[0].v, 1);
   const rk = E.ranking(S), me = rk.findIndex(x => x.you);
-  const buys = S.brands.filter(b => b.owner !== 'you' && E.B[b.i][5][mcat] >= 0.3).map(b => ({ b, a: E.askPrice(S, b, m) })).sort((x, y) => (y.a.open - x.a.open) || (x.a.price - y.a.price));
   const row = (r, i) => `<tr class="${r.you ? 'you' : ''}" ${r.c ? `style="${tint(r.c)}"` : ''}><td style="width:34px">${i + 1}</td><td>${esc(r.name)}<div class="share" style="width:${Math.max(0.5, r.v / max * 100)}%"></div></td><td>${money(r.v)}</td></tr>`;
   return `${bosses(rk)}<div class="cols" style="margin-top:30px"><div><h2>Who sells the most</h2><div class="chips slide">${CAT.map(c => btn('mcat:' + c, CATS[c].name, true, c === mcat ? 'on' : '')).join('')}</div><table>${top.map(row).join('')}${mine.map(r => row(r, rows.indexOf(r))).join('')}</table>
     <h2>Houses you could buy in ${CATS[mcat].name.toLowerCase()}</h2><p class="sub" style="margin:-6px 0 8px">Independents sell for a fair premium. Groups ask double. The proudest families wait until you are somebody.</p>
-    <table>${buys.slice(0, 14).map(({ b, a }) => `<tr><td><b>${E.nameOf(b)}</b><br><small>${b.owner ? 'Owned by ' + b.owner : a.proud ? 'A proud family' : 'Independent'} · desirability ${Math.round(b.D)} · ${CAT.filter(c => E.B[b.i][5][c] >= 0.3).map(c => CATS[c].name.toLowerCase()).join(', ')}${a.ask ? '<br>' + a.ask : ''}</small></td><td>${a.open ? btn('buy:' + b.i, money(a.price), S.cash >= a.price, 'ghost') : `<small>${money(a.price)}<br>${a.feud ? 'not to you, not after that' : a.ask ? 'has a condition' : 'won’t talk to you yet'}</small>`}</td></tr>`).join('')}</table></div>
+    <div class="finder"><input type="search" id="bq" placeholder="Find any brand" aria-label="Find any brand" value="${esc(brandFind)}" autocomplete="off"><label>Sort by <select data-pick="brand"><option value="high" ${brandSort === 'high' ? 'selected' : ''}>Highest price</option><option value="low" ${brandSort === 'low' ? 'selected' : ''}>Lowest price</option><option value="want" ${brandSort === 'want' ? 'selected' : ''}>Desirability</option></select></label></div>
+    <div id="buys">${buyList(m)}</div></div>
   <div><h2>The biggest groups</h2><table>${rk.slice(0, 12).map((r, i) => `<tr class="${r.you ? 'you' : ''}"><td style="width:34px">${i + 1}</td><td>${esc(r.name)}</td><td>${money(r.value)}</td></tr>`).join('')}${me >= 12 ? `<tr class="you"><td>${me + 1}</td><td>${esc(rk[me].name)}</td><td>${money(rk[me].value)}</td></tr>` : ''}</table><p class="sub" style="margin-top:10px">Real names, invented numbers.</p></div></div>`;
 }
 /* ---------- records ---------- */
@@ -513,6 +522,7 @@ function act(str) {
   else if (a === 'foundyes') { const n = E.found(S, { ...setup, name: ($('#nm').value.trim() || 'Maison').slice(0, 24) }); if (n) { hid = n.id; tab = 'house'; dlg.close(); scrollTo(0, 0); } }
   else if (a === 'mcat') mcat = x;
   else if (a === 'line') lcat = x;
+  else if (a === 'brandall') brandAll = true;
   else if (a === 'buy') { const b = S.brands[id], p = E.askPrice(S, b), P = E.PROMISES[E.nameOf(b)]; show(`<h2>Buy ${E.nameOf(b)}?</h2><p>It costs ${money(p.price)}. The house, its workshops, boutiques and people become yours, and you decide what happens next.</p>${P ? `<div class="panel vow"><small>What it asks of its owner</small><p><i>${P.text}</i></p></div>` : ''}${officeLine()}<div class="acts">${btn('buyyes:' + id, `Buy for ${money(p.price)}`, S.cash >= p.price)}${btn('close', 'Not now', true, 'ghost')}</div>`); }
   else if (a === 'buyyes') { const n = E.acquire(S, id); if (n) { hid = n.id; tab = 'house'; dlg.close(); scrollTo(0, 0); toast(`${n.name} is yours. ${n.mgr.name} runs it until you take over`); } }
   else if (a === 'sellhouse') show(`<h2>Sell ${esc(h.name)}?</h2><p>You get ${money(E.houseValue(S, h))}, and the house is gone from your group.</p><div class="acts">${btn('sellyes', 'Sell it')}${btn('close', 'Keep it', true, 'ghost')}</div>`);
