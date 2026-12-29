@@ -94,4 +94,14 @@ const finite=(o,p='',out=[])=>{for(const k in o){const v=o[k];if(typeof v==='num
  E=mk();E.G.me.role='gb';E.G.gov.pres=E.mkP('chp',6,'pres');E.sysInit(1);T('a president who really lost stays out',E.G.gov.pres!=='me');
  E=mk();E.setPol('system',2,['a','a']);E.setPM(['chp'],'me');const g2=E.G.cal.gen;E.presGone();T('parliamentary: a new president without elections',E.G.cal.gen===g2&&E.G.gov.pm==='me'&&E.G.gov.pres!=='me');
 }
+{ // national programmes
+ const mk=()=>{const E=NG({seed:5,party:'chp',role:'pres',il:6,age:40});E.G.nodeath=1;for(let i=0;i<4;i++){E.tick();E.G.q=[]}return E};
+ let E=mk(),b=E.budCalc().bal;T('five fields, Türkiye starts low',E.NPK.length===5&&E.npRank('chips')>15,E.NPK.map(E.npRank));T('no cost without funding',E.npBill()===0);
+ E.npSet('ai',3);T('funding costs money',Math.abs(b-E.budCalc().bal-.7)<.02,b-E.budCalc().bal);const p1=E.npPace('ai',3);E.npSet('space',3);T('two fields run at full speed',E.npFocus()===1);E.npSet('chips',2);T('a third slows them all',E.npPace('ai',3)<p1*.75);
+ E=mk();const c0=E.npCond('ai');E.G.np.tal=80;E.G.eco.ene=60;['us','eu'].forEach(c=>E.G.ct[c]&&(E.G.ct[c].rel=80));T('better conditions, faster progress',E.npCond('ai')>c0+.1,[c0,E.npCond('ai')]);
+ E=mk();E.G.np.f.def.x=60;const e0=E.npEdge('def');E.npMonth();T('progress pays off',e0>.2&&E.G.eco.npml>2&&E.G.eco.npp>0);
+ E=mk();E.G.me.role='gb';E.G.gov.pres=E.mkP('akp',6,'pres');T('only the head of government decides',!!E.npSet('ai',2)&&E.G.np.f.ai.lv===0);
+ E=mk();delete E.G.np;E.G.day+=365*14;E.sysInit(1);T('an old save gets programmes at today\'s level',E.G.np.f.ai.w.us>100&&E.npRank('ai')>12,[E.G.np.f.ai.w.us,E.npRank('ai')]);
+ for(const k of ['npfail','npbrain','npjobs','nppart','nppress']){let bad=0;for(let i=0;i<5;i++){E=mk();E.G.q=[];E.ask(k,{k:'ai',m:0,w:'us'});const q=E.G.q[0],L=E.EV[k].o(q.c);if(!L[i])continue;E.EV[k].t(q.c);E.EV[k].b(q.c);E.runEv(q,i);if(finite(E.G).length)bad++}T('event '+k+' works',!bad)}
+}
 console.log('passed',ok,'failed',bad.length);bad.forEach(b=>console.log(' ✗',b.slice(0,260)));

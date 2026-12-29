@@ -24,9 +24,9 @@ function txPeak(id) { var p = POL[PI[id]]; return Math.min(p.hi, p.lo + (P0X[PI[
 function budCalc() {
  var e = G.eco, gv = G.gov, r = { tx: {}, tax: 0, sup: 0, mb: 0, pj: 0 };
  POL.forEach(function (p) { if (!p.f) return; if (p.cat === 'tax') { var g = txGain(p.id); r.tax += g; r.tx[p.id] = Math.max(0, (TXB[p.id] || 0) + g); } else r.sup += p.f * pdx(p.id); }); MIN.forEach(function (m) { r.mb += gv.bud[m[0]]; });
- G.pr.forEach(function (p) { if (p.st === 1) r.pj += p.cost / p.mo * 12 * (p.ppp ? .25 : 1); }); r.pj = (r.pj + (e.mntc || 0)) / gdpusd() * 100; r.war = 0; G.wars.forEach(function (w) { r.war += w.cost; });
+ G.pr.forEach(function (p) { if (p.st === 1) r.pj += p.cost / p.mo * 12 * (p.ppp ? .25 : 1); }); r.pj = (r.pj + (e.mntc || 0)) / gdpusd() * 100; r.np = npBill(); r.war = 0; G.wars.forEach(function (w) { r.war += w.cost; });
  r.rev = 20.3 + r.tax + cl((e.growth - 3.6) * .12, -1.2, 1) + (G.reg[12] - 33) * .03 + (e.rex > 1.1 ? .2 : 0) + (27 - e.infm) * .07 - (e.trf || 0) + (G.eu.mem ? G.eux.net || 0 : 0);
- r.wage = (e.rw.pub - 1) * 6.5 + (e.rw.pen - 1) * 5.5; r.intr = trsIntr(); r.spend = r.mb + 5 + r.sup + r.intr + r.wage + r.pj + r.war + (gv.scand - 34) * .012 + (e.once || 0); r.bal = r.rev - r.spend; return r;
+ r.wage = (e.rw.pub - 1) * 6.5 + (e.rw.pen - 1) * 5.5; r.intr = trsIntr(); r.spend = r.mb + 5 + r.sup + r.intr + r.wage + r.pj + r.np + r.war + (gv.scand - 34) * .012 + (e.once || 0); r.bal = r.rev - r.spend; return r;
 }
 function trsIntr() { var t0 = trs(), D = G.eco.debt; return D * ((1 - t0.f) * t0.il + t0.f * t0.ix) / 100; }
 

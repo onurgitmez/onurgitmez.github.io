@@ -168,7 +168,7 @@ function scnPost(o) { var s = SCN[G.scn]; for (var k in s.pol || {}) { G.pol[k] 
 function sys2Init(sv) {
  if (!G.sec) trInit(); if (!G.eux) euxInit(); if (!G.orgs) orgInit(); G.ivd = G.ivd || {}; G.pact = G.pact || []; G.iva = G.iva || []; G.iss = G.iss || {}; G.scn = G.scn || 'r23'; if (G.eco.infm == null) G.eco.infm = 27; if (G.eco.rgdp == null) G.eco.rgdp = 100; if (G.eco.defl == null) G.eco.defl = 1; if (!G.pr.some(function (p) { return p.old; })) assetInit(); G.pr.forEach(function (p) { if (p.st === 2 && p.cond == null) { p.cond = 90; p.cap = 1; p.f = 1; } }); if (!G.dmp) munMonth(); if (!G.ilp) ilPolls();
 }
-function sysInit(sv) { sys1Init(sv); sys2Init(sv); trs(); if (sv) presBack(); }
+function sysInit(sv) { sys1Init(sv); sys2Init(sv); trs(); npInit(); if (sv) presBack(); }
 /* saves in which the player lost the presidency because a former president retired */
 function presBack() {
  var g = G.gov, q = G.ppl[g.pres]; if (G.over || g.junta || G.me.role !== 'pres' || g.pres === 'me' || !q || g.party !== G.me.party || G.me.jail > 0 || G.me.ban > G.day) return;
@@ -177,7 +177,7 @@ function presBack() {
  G.q = G.q.filter(function (x) { return x.k !== 'camp0' && x.k !== 'prescand'; }); news('gov', ['Cumhurbaşkanlığı görevinize geri döndünüz', 'You are back in office as President'], { i: 4 }); calcSup();
 }
 function sysWeek() { agWeek(); tbWeek(); qWeek(); }
-function sysMonth(m) { repMonth(); motMonth(); xplMonth(); trfMonth(); trMonth(); infMonth(); assetMonth(); munMonth(); wageMonth(m); dipMonth(); euxMonth(); orgMonth(); issMonth(); ilPolls(); famMonth(); if (isHead() && chance(.17)) { var i = ivPick(); if (i >= 0) ask('unv', { i: i }); } else if (!isHead() && chance(.08)) { var j = ivPick(); if (j >= 0) { var v = IV[j], s = 0, pos = G.P[G.gov.party].pos; for (var k in v.s) s += v.s[k] * (1 - dist(pos, SEGS[SI[k]][2])); ivVote(j, s > .6 ? 1 : s < -.6 ? -1 : v.cons ? 1 : 0); } } }
+function sysMonth(m) { npMonth(); repMonth(); motMonth(); xplMonth(); trfMonth(); trMonth(); infMonth(); assetMonth(); munMonth(); wageMonth(m); dipMonth(); euxMonth(); orgMonth(); issMonth(); ilPolls(); famMonth(); if (isHead() && chance(.17)) { var i = ivPick(); if (i >= 0) ask('unv', { i: i }); } else if (!isHead() && chance(.08)) { var j = ivPick(); if (j >= 0) { var v = IV[j], s = 0, pos = G.P[G.gov.party].pos; for (var k in v.s) s += v.s[k] * (1 - dist(pos, SEGS[SI[k]][2])); ivVote(j, s > .6 ? 1 : s < -.6 ? -1 : v.cons ? 1 : 0); } } }
 
 /* ---------- decision cards for the new systems ---------- */
 function sysCards() {
