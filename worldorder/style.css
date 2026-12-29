@@ -79,7 +79,7 @@ input[type=text], input[type=search] { font: 600 16px system-ui, sans-serif; wid
 
 
 
-.pic { background: linear-gradient(#3a4a52, #5d6f73 70%, #56604f 70%); border-radius: 10px; } .pic.sky { background: linear-gradient(#48667f, #8fa9b8); } .pic.water { background: linear-gradient(#567387 0 62%, #24485c 62%); } .prod .pic { width: 124px; height: 62px; padding: 3px; } .type .pic { padding: 4px 8px; } .bench .pic { padding: 12px 10px; } .pic svg { display: block; width: 100%; height: 100%; }
+.pic { background: linear-gradient(#3a4a52, #5d6f73 70%, #56604f 70%); border-radius: 10px; } .pic.dark { background: radial-gradient(circle at 30% 120%, #2f5f8f 0 38%, #0d1526 40%); } .pic.sky { background: linear-gradient(#48667f, #8fa9b8); } .pic.water { background: linear-gradient(#567387 0 62%, #24485c 62%); } .prod .pic { width: 124px; height: 62px; padding: 3px; } .type .pic { padding: 4px 8px; } .bench .pic { padding: 12px 10px; } .pic svg { display: block; width: 100%; height: 100%; }
 .facts.four { grid-template-columns: repeat(4, 1fr); } .facts b { font-size: 15px; } .list button > .cost { flex: none !important; margin-left: auto; }
 #mapbox { position: relative; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; background: #1b3040; margin-bottom: 8px; } #world { display: block; width: 100%; height: 380px; touch-action: none; cursor: grab; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
 #zoom { position: absolute; right: 8px; top: 8px; display: flex; flex-direction: column; gap: 6px; } #zoom button { width: 38px; height: 38px; padding: 0; font-size: 19px; background: #19212ae0; color: var(--text); border-color: var(--line); }
