@@ -104,4 +104,19 @@ const finite=(o,p='',out=[])=>{for(const k in o){const v=o[k];if(typeof v==='num
  E=mk();delete E.G.np;E.G.day+=365*14;E.sysInit(1);T('an old save gets programmes at today\'s level',E.G.np.f.ai.w.us>100&&E.npRank('ai')>12,[E.G.np.f.ai.w.us,E.npRank('ai')]);
  for(const k of ['npfail','npbrain','npjobs','nppart','nppress']){let bad=0;for(let i=0;i<5;i++){E=mk();E.G.q=[];E.ask(k,{k:'ai',m:0,w:'us'});const q=E.G.q[0],L=E.EV[k].o(q.c);if(!L[i])continue;E.EV[k].t(q.c);E.EV[k].b(q.c);E.runEv(q,i);if(finite(E.G).length)bad++}T('event '+k+' works',!bad)}
 }
+{ // audit, December 2026
+ const mk=()=>{const E=NG({seed:5,party:'chp',role:'pres',il:6,age:40});E.G.nodeath=1;for(let i=0;i<4;i++){E.tick();E.G.q=[]}return E};
+ let E=mk(),e=E.G.eco,t=E.trs();t.cash=E.tlp(60);const r0=e.res,c0=t.cash,f0=e.fx;E.actDo('buyfx','25');T('buying dollars raises reserves by the amount',Math.abs(e.res-r0-25)<.01,e.res-r0);T('and costs lira',Math.abs(c0-t.cash-25*f0*1.02)<1);T('and weakens the lira a little',e.fx>f0&&e.fx<f0*1.05);t.cash=E.tlp(1);T('no buying without spare cash',!E.buySel().length);
+ E=mk();e=E.G.eco;t=E.trs();e.res=20;e.debt=40;t.f=.95;t.mix=.6;let a=e.res;for(let i=0;i<26;i++){E.tick();E.G.q=[]}T('maturing dollar debt no longer drains reserves',e.res>a-12,[a,e.res]);
+ E=mk();e=E.G.eco;t=E.trs();t.cash=E.tlp(80);t.auto=0;const w0=t.cash/e.gdpt+0;t.f=1;const d0=e.debt;E.trsAdd(-5,0);T('repaying debt that does not exist costs nothing',Math.abs(t.cash/e.gdpt-w0)<1e-9&&Math.abs(e.debt-d0)<1e-9);
+ E=mk();E.G.eco.res=10;E.fx({res:-22});T('reserves never go below zero',E.G.eco.res>0);T('no defending with empty reserves',!!E.EV.crisis.o({})[1].no);
+ E=mk();const D=E.G.eco.debt;E.EV.crisis.o({})[3].go();T('IMF loan in a crisis is a loan',E.G.eco.debt>D+1&&E.trs().imf>E.G.day);T('and cannot be taken twice',!!E.EV.crisis.o({})[3].no);for(let i=0;i<60;i++){E.tick();E.G.q=[]}T('IMF does not make the country risk-free',E.G.eco.cds>150,E.G.eco.cds);
+ E=mk();E.G.eco.infl=5;E.G.eco.sinceW={min:5,pub:5,pen:5};const wi=E.wageProj;E.wageEnd('pub',6,2);T('price rises since the last raise are counted',E.G.eco.sinceW.pub===0&&E.G.eco.sinceW.pen===5);
+ E=mk();const P=E.G.P.tip||E.G.P.iyi,ld=P.lead;E.dropP(ld);T('a party leader is not deleted with a lesser post',!!E.G.ppl[ld]);const mp=E.G.mps.find(x=>x!=='me');E.dropP(mp);T('nor is an MP',!!E.G.ppl[mp]);
+ E=mk();E.G.cal.loc=E.G.day+200;T('a president cannot run for mayor',!!E.actOk(E.ACT.find(x=>x.id==='applymay')));
+}
+{ // a candidate who disappears is replaced
+ const E=NG({seed:5,party:'chp',role:'pres',il:6,age:40});E.G.nodeath=1;for(let i=0;i<300&&!(E.G.camp&&E.G.camp.c&&E.G.camp.c.length>1);i++){E.tick();E.G.q=[];E.G.night=null}const c=E.G.camp.c.find(c=>c.id!=='me'),o=c.id;delete E.G.ppl[o];E.candFix();T('missing candidate replaced',c.id!==o&&!!E.G.ppl[c.id]);
+ const F=NG({seed:6,party:'chp',role:'member',il:6});F.G.nodeath=1;for(let i=0;i<5;i++){F.tick();F.G.q=[]}F.G.camp={type:'gen',day:F.G.day+70,c:[],prom:[],cmp:{}};const b={id:9,t:['a','a'],ch:[{p:'terms',to:3}],line:{},pop:.1,gov:1};F.G.ref=b;const r=F.refShare(.1);T('a referendum during a campaign has a result',r.y>0&&r.y<100,r.y);
+}
 console.log('passed',ok,'failed',bad.length);bad.forEach(b=>console.log(' ✗',b.slice(0,260)));
