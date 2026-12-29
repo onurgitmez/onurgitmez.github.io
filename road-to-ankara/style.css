@@ -155,3 +155,4 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:18px;heigh
 #nctl{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:10px}#nsel{background:#29252e;color:#f4f1f5;border:0;border-radius:10px;padding:9px 12px;font:600 15px var(--b);min-width:200px}
 #night .map .o{fill:none;stroke:#121014;stroke-width:5;pointer-events:none}#night .map.byil .d path{stroke:none}#night .map.one .o{stroke-width:2}#night .map.one .d path{stroke-width:1}
 #nil .pick{cursor:pointer}#nil .pick:hover{background:#1f1b24}#night .lk{color:#f4f1f5}#nil h3 .lk{font-size:13.5px;font-weight:500;margin-left:8px}#night .ilh{font-size:26px;letter-spacing:-.02em;margin:8px 0 8px}
+.fld{min-width:0}.fld select{width:100%;min-width:0}
