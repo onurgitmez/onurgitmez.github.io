@@ -86,4 +86,12 @@ const finite=(o,p='',out=[])=>{for(const k in o){const v=o[k];if(typeof v==='num
  E=mk();E.G.eco.debt=120;d=E.G.eco.debt;E.runEv(E.ask('cash',{})||E.G.q[0],4);T('default cuts the debt and closes markets',E.G.eco.debt<d*.7&&E.trust01()<.1,[E.G.eco.debt,E.trust01()]);T('no second default at once',!!E.EV.cash.o({})[4].no);E.G.q=[];go(E,60);T('no NaN after default',!finite(E.G).length,finite(E.G).slice(0,4));
  E=mk();delete E.G.tre;d=E.G.eco.debt;E.sysInit(1);T('an old save gets a treasury',E.G.tre.cash>0&&E.G.eco.debt===d);go(E,30);T('and plays on',!finite(E.G).length,finite(E.G).slice(0,4));
 }
+{ // the presidency
+ const mk=()=>{const E=NG({seed:5,party:'chp',role:'pres',il:6,age:45});E.G.nodeath=1;for(let i=0;i<4;i++){E.tick();E.G.q=[]}return E},yr=(E,n)=>{const y=new Date(E.G.day*864e5).getUTCFullYear();for(let i=0;i<n;i++)E.yearly(y)};
+ let E=mk(),x=E.mkP('akp',6,'pres',{a:85,z:86});const cg=E.G.cal.gen;yr(E,30);T('a former president retires',!E.G.ppl[x]);T('and the sitting president stays',E.G.gov.pres==='me'&&E.G.cal.gen===cg&&E.G.me.role==='pres',[E.G.gov.pres,E.G.cal.early]);
+ E=mk();let ask=0,no=1;for(let i=0;i<256&&!ask;i++){E.tick();const q=E.G.q.find(q=>q.k==='prescand');if(q){ask=1;no=E.EV.prescand.o(q.c)[0].no;E.G.q=[q];E.runEv(q,0)}E.G.q=[];E.G.night=null}T('a sitting president may stand again',ask&&!no);T('and is on the ballot',E.G.camp&&E.G.camp.c.some(c=>c.id==='me'),E.G.camp&&E.G.camp.c.map(c=>c.id));
+ E=mk();E.presGone();T('bug state: someone else holds the office',E.G.gov.pres!=='me'&&E.G.me.role==='pres');const was=E.G.gov.pres;E.G.gov.terms=2;E.sysInit(1);T('the save is repaired',E.G.gov.pres==='me'&&E.isHead()&&E.G.gov.terms===1&&E.G.cal.early!=='vac'&&!!E.G.ppl[was],[E.G.gov.pres,E.G.gov.terms]);run(E,60);T('repaired game plays on',!finite(E.G).length&&E.G.gov.pres==='me',finite(E.G).slice(0,3));
+ E=mk();E.G.me.role='gb';E.G.gov.pres=E.mkP('chp',6,'pres');E.sysInit(1);T('a president who really lost stays out',E.G.gov.pres!=='me');
+ E=mk();E.setPol('system',2,['a','a']);E.setPM(['chp'],'me');const g2=E.G.cal.gen;E.presGone();T('parliamentary: a new president without elections',E.G.cal.gen===g2&&E.G.gov.pm==='me'&&E.G.gov.pres!=='me');
+}
 console.log('passed',ok,'failed',bad.length);bad.forEach(b=>console.log(' ✗',b.slice(0,260)));
