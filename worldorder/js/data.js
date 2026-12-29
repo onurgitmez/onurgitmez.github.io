@@ -4,18 +4,19 @@ const START = 2027, WEEKS = 52;
 const GOODS = { food: ['Food', '🌾'], energy: ['Energy', '🛢️'], metal: ['Metals', '⛏️'], rare: ['Rare earths', '💎'], chip: ['Chips', '🔲'], uran: ['Uranium', '☢️'] };
 // uranium in thousand tonnes a year: what the ground gives, what the reactors burn. ORE: countries with rich ground
 const URAN = { KAZ: 23, CAN: 14.5, NAM: 7, AUS: 4.6, UZB: 4, RUS: 2.7, CHN: 1.7, NER: 1, IND: 0.5, USA: 0.4, UKR: 0.3, ZAF: 0.2, IRN: 0.07, PAK: 0.05, BRA: 0.05 }, REAC = { USA: 18, CHN: 11.5, FRA: 8.2, RUS: 5.5, KOR: 5, JPN: 2.5, UKR: 1.8, CAN: 1.7, IND: 1.4, ESP: 1, PAK: 1, SWE: 0.9, ARE: 0.9, GBR: 0.8, CZE: 0.7, FIN: 0.6, SVK: 0.5, BEL: 0.4, CHE: 0.4, BLR: 0.4, HUN: 0.33, BGR: 0.33, BRA: 0.34, ZAF: 0.28, ROU: 0.2, MEX: 0.2, ARG: 0.2, TUR: 0.19, IRN: 0.16, SVN: 0.13, NLD: 0.07, ARM: 0.06 }, ORE = 'KAZ CAN NAM AUS UZB RUS CHN NER IND USA UKR ZAF BRA MNG TZA GRL TUR JOR MAR BWA MWI DZA ARG IRN MLI CZE KGZ';
+const DEPOSIT = { KAZ: 'Shymkent|Taraz|Qyzylorda', CAN: 'Saskatoon', NAM: 'Walvis Bay', AUS: 'Adelaide|Darwin', UZB: 'Bukhara|Samarkand', RUS: 'Chita|Kurgan|Ulan-Ude', CHN: 'Baotou|Ürümqi|Nanchang', NER: 'Agadez', IND: 'Jamshedpur|Hyderabad', USA: 'Cheyenne|Salt Lake City|Albuquerque', UKR: 'Dnipro|Cherkasy|Mykolayiv', ZAF: 'Klerksdorp|Bloemfontein', BRA: 'Salvador|Fortaleza', IRN: 'Yazd', TUR: 'Manisa|Kayseri', MNG: 'Choibalsan', JOR: 'Amman', DZA: 'Arak', ARG: 'Mendoza', CZE: 'Prague', TZA: 'Morogoro|Mbeya' };
 const ENRI = { USA: 3, RUS: 4, CHN: 3, FRA: 2, GBR: 1, IND: 2, PAK: 1, ISR: 1, PRK: 1, IRN: 2 };
 // name|gdp $B|people M|government|stability|tech|active K|reserve K|tanks|armoured|artillery|jets|jet level|bombers|helicopters|drones|air defence|warships|submarines|carriers|missiles|warheads|self-supply % food energy metal rare chip|camp -100 east .. 100 west
-const C = `USA|United States|31800|343|d|66|9.6|1320|800|4650|32000|5200|2650|3.5|140|5000|13000|620|110|67|11|5200|3700|125|112|80|25|55|100
-CHN|China|20600|1405|a|74|8.8|2030|510|5600|24000|9400|2100|3.2|220|1500|15000|900|165|60|3|4200|620|92|82|150|460|45|-78
+const C = `USA|United States|31800|343|d|66|9.6|1320|800|4650|32000|5200|2650|3.5|140|5000|13000|620|110|67|11|5200|3700|125|112|80|25|34|100
+CHN|China|20600|1405|a|74|8.8|2030|510|5600|24000|9400|2100|3.2|220|1500|15000|900|165|60|3|4200|620|92|82|150|460|66|-78
 RUS|Russia|2550|143|a|60|7.6|1320|1800|3600|14500|9500|1050|2.9|120|1250|16000|780|75|62|1|2600|4300|135|190|170|60|6|-95
 IND|India|4550|1465|d|63|6.8|1470|1150|3900|9200|8200|540|2.4|0|760|2600|260|46|18|2|700|180|106|62|105|35|6|18
-JPN|Japan|4500|122|d|80|8.9|247|56|460|1500|620|270|3.3|0|380|500|140|62|23|2|400|0|46|14|62|10|80|86
+JPN|Japan|4500|122|d|80|8.9|247|56|460|1500|620|270|3.3|0|380|500|140|62|23|2|400|0|46|14|62|10|75|86
 DEU|Germany|5300|84|d|75|8.7|184|34|310|2700|330|200|2.8|0|250|600|70|15|6|0|320|0|94|34|66|5|42|90
 GBR|United Kingdom|4300|69|d|72|8.7|141|70|210|1700|260|165|3.4|0|230|650|45|24|10|2|330|225|66|58|40|4|26|94
 FRA|France|3550|68|d|66|8.6|202|42|215|3200|210|235|2.9|0|390|600|60|28|10|1|380|290|118|56|48|5|30|82
 ITA|Italy|2700|59|d|68|8.1|161|18|200|2500|330|200|3.1|0|330|300|50|28|8|2|180|0|82|24|58|3|24|82
-KOR|South Korea|1950|52|d|73|8.8|450|3100|2200|4200|7800|400|3|0|680|900|260|46|21|0|2600|0|50|18|112|6|190|80
+KOR|South Korea|1950|52|d|73|8.8|450|3100|2200|4200|7800|400|3|0|680|900|260|46|21|0|2600|0|50|18|112|6|640|80
 CAN|Canada|2420|41|d|76|7.9|68|27|100|1100|170|75|2.2|0|140|120|10|15|4|0|60|0|180|172|150|60|12|90
 AUS|Australia|2000|27.5|d|79|8|59|33|75|1300|110|100|3.3|0|130|180|20|12|6|0|150|0|210|230|420|190|5|90
 BRA|Brazil|2350|213|d|60|6.2|375|1340|450|1900|1100|105|2.3|0|190|120|40|15|5|0|60|0|185|108|190|70|5|12
@@ -27,21 +28,21 @@ NLD|Netherlands|1330|18|d|77|8.7|42|8|18|600|60|45|4|0|70|120|20|9|3|0|160|0|150
 SAU|Saudi Arabia|1250|35|m|68|7|257|0|900|7600|1500|360|2.6|0|270|700|210|12|0|0|700|0|32|330|60|12|2|26
 POL|Poland|1130|38|d|71|7.6|230|210|850|2500|1050|105|2.7|0|210|500|50|6|1|0|350|0|122|52|82|3|6|90
 CHE|Switzerland|1080|9.1|d|89|8.6|20|125|220|1200|270|54|2.3|0|44|50|20|0|0|0|0|0|54|46|30|1|24|58
-TWN|Taiwan|980|23.4|d|72|9|170|1650|890|2300|1900|290|2.4|0|230|600|150|28|4|0|1700|0|32|8|60|2|1450|82
+TWN|Taiwan|980|23.4|d|72|9|170|1650|890|2300|1900|290|2.4|0|230|600|150|28|4|0|1700|0|32|8|60|2|4300|82
 BEL|Belgium|720|11.8|d|70|8.3|25|6|0|500|60|42|3|0|30|60|6|4|0|0|40|0|84|26|72|2|22|88
 SWE|Sweden|690|10.7|d|79|8.6|27|34|110|1000|80|95|2.8|0|55|160|15|9|4|0|80|0|78|74|210|30|14|86
 IRL|Ireland|680|5.5|d|81|7.8|8|2|0|130|24|0|1|0|8|10|0|4|0|0|0|0|190|28|30|1|40|62
 ISR|Israel|640|10|d|55|9|173|465|1370|6500|650|310|3.6|0|130|2100|90|10|5|0|900|90|44|68|32|4|46|74
 ARG|Argentina|720|47|d|52|5.6|74|0|230|900|320|30|2|0|85|60|4|14|0|0|0|0|290|96|80|30|2|42
 ARE|United Arab Emirates|580|11|m|80|7.4|65|0|400|2900|270|140|2.8|0|230|600|60|10|0|0|250|0|22|270|120|6|3|32
-SGP|Singapore|580|6.1|h|88|8.9|51|252|160|1700|200|105|3.1|0|75|200|35|10|4|0|80|0|8|4|20|1|230|56
+SGP|Singapore|580|6.1|h|88|8.9|51|252|160|1700|200|105|3.1|0|75|200|35|10|4|0|80|0|8|4|20|1|420|56
 NOR|Norway|530|5.6|d|87|8.4|25|40|44|450|90|48|4|0|30|80|12|5|6|0|120|0|58|690|120|20|4|90
 AUT|Austria|570|9.2|d|76|8|23|110|58|500|110|15|2.6|0|60|40|6|0|0|0|0|0|92|38|96|4|18|66
 THA|Thailand|580|72|h|52|5.9|360|200|400|2600|1100|100|2.2|0|290|120|20|15|1|1|40|0|170|56|66|30|12|22
 VNM|Vietnam|520|101|a|72|6|480|5000|1800|3600|3500|75|2.3|0|100|250|110|22|6|0|250|0|130|74|86|160|10|-12
 PHL|Philippines|510|117|d|58|5.2|145|130|20|800|360|24|2|0|100|80|10|14|0|0|60|0|78|52|90|20|14|58
 BGD|Bangladesh|500|175|h|44|4.4|163|0|320|600|460|44|1.8|0|65|50|12|10|2|0|20|0|94|50|20|4|1|4
-MYS|Malaysia|480|35|h|66|6.2|113|52|48|1300|300|40|2.3|0|60|60|10|12|2|0|30|0|62|130|60|40|32|10
+MYS|Malaysia|480|35|h|66|6.2|113|52|48|1300|300|40|2.3|0|60|60|10|12|2|0|30|0|62|130|60|40|95|10
 DNK|Denmark|480|6|d|84|8.4|17|44|44|350|40|40|4|0|35|60|6|9|0|0|60|0|190|54|30|60|6|92
 COL|Colombia|440|53|d|48|5.2|265|35|0|1000|330|20|1.8|0|270|100|2|8|4|0|0|0|92|210|90|10|1|30
 ZAF|South Africa|430|64|d|46|5.8|69|15|190|1700|400|20|2.4|0|90|80|10|4|3|0|10|0|112|92|330|60|3|-8
@@ -288,7 +289,7 @@ const CIVIL = ['med', 'ener', 'comm', 'trans', 'edu', 'cons', 'ind', 'elec', 'ag
 // name | icon | cost | weeks | what it does | needs [technology, level] | s only at the sea
 const BUILD = {
   infra: ['Infrastructure', '🛣️', 1.0, 40, 'Growth, supply and calmer people'], rail: ['Railway', '🚄', 1.2, 46, 'Growth, armies recover here', ['trans', 1]], port: ['Harbour', '⚓', 1.1, 44, 'Trade and growth', 0, 1], airp: ['Airport', '🛫', 1.0, 40, 'Growth, helps your air force'], net: ['Data network', '📶', 0.8, 30, 'Growth and influence', ['comm', 1]],
-  fact: ['Factory', '🏭', 1.6, 44, 'Bigger economy'], farm: ['Farms', '🌾', 0.6, 26, 'Food'], power: ['Power plant', '⚡', 1.5, 52, 'Energy'], npp: ['New reactor', '☢️', 3.4, 90, 'A lot of energy, burns uranium', ['ener', 2]], mine: ['Mine', '⛏️', 1.1, 40, 'Metals and rare earths'], fab: ['Chip plant', '🔲', 3.2, 72, 'Chips'], umine: ['Uranium mine', '🪨', 1.2, 44, 'Uranium for reactors and bombs'],
+  fact: ['Factory', '🏭', 1.6, 44, 'Bigger economy'], farm: ['Farms', '🌾', 1.8, 30, 'Food'], power: ['Power plant', '⚡', 3.6, 56, 'Energy'], npp: ['New reactor', '☢️', 7.5, 96, 'A lot of energy, burns uranium', ['ener', 2]], mine: ['Mine', '⛏️', 2.8, 46, 'Metals and rare earths'], fab: ['Chip plant', '🔲', 4.6, 72, 'Chips'], umine: ['Uranium mine', '🪨', 3.2, 52, 'Uranium for reactors and bombs'],
   hosp: ['Hospital', '🏥', 0.8, 34, 'Happier people'], univ: ['University', '🎓', 1.1, 44, 'National technology grows faster'], arms: ['Arms plant', '🔩', 1.4, 48, 'Builds more weapons at once'], yard: ['Shipyard', '🛠️', 1.5, 52, 'Builds ships faster', 0, 1], fort: ['Fortress', '🧱', 0.7, 30, 'Defenders fight better here'], radar: ['Air defence site', '📡', 0.8, 30, 'Stops missiles and drones here'], base: ['Military base', '🎯', 0.9, 36, 'Air power and supply nearby'],
   bunk: ['Shelters', '🚪', 0.7, 30, 'Far fewer die from a nuclear hit'], enri: ['Enrichment plant', '⚛️', 2.6, 64, 'Turns uranium into bomb material', ['nuke', 1]], silo: ['Missile silos', '🕳️', 1.6, 48, 'Your answer survives a first strike', ['nuke', 2]]
 };
@@ -319,6 +320,6 @@ const EVENTS = [
   { id: 'games', icon: '🏅', title: 'Host the Games?', text: 'The committee likes your bid.', opts: [{ t: 'Yes', c: 0.008, ap: 6, inf: -5, say: 'For two weeks everybody loves you.' }, { t: 'Too expensive', say: 'You watch them on television.' }] }
 ];
 const STEPS = [{ t: 'Start building something', k: 'built', at: 1 }, { t: 'Study a new technology', k: 'tech', at: 1 }, { t: 'Sign a treaty', k: 'treaty', at: 1 }, { t: 'Design your own weapon', k: 'design', at: 1 }, { t: 'Finish three civil technologies', k: 'civil', at: 3 }, { t: 'Reach an approval of 65', k: 'approval', at: 65 }, { t: 'Order 100 new weapons', k: 'made', at: 100 }, { t: 'Grow the economy by a quarter', k: 'grow', at: 1.25 }, { t: 'Climb five places in the power table', k: 'climb', at: 5 }, { t: 'Own 36 kinds of weapons', k: 'kinds', at: 36 }, { t: 'Reach technology level 9', k: 'level', at: 9 }, { t: 'Lead a new weapon generation', k: 'lead', at: 1 }, { t: 'Finish a war on your terms', k: 'won', at: 1 }, { t: 'Lead a bloc of five countries', k: 'bloc', at: 5 }, { t: 'Double the economy', k: 'grow', at: 2 }, { t: 'Become one of the five great powers', k: 'rank', at: 5 }, { t: 'Put a satellite army in space', k: 'space', at: 3 }, { t: 'Become the strongest country in the world', k: 'rank', at: 1 }];
-const data = { URAN, REAC, ORE, ENRI, BOMB, START, WEEKS, GOODS, LIST, GOV, BLOCS, PACTS, REL, CLAIMS, HELD, RENAME, EQ, LINES, TECHREQ, GROUPS, AHEAD, EXTRA, CIVIL, FOCUS, MAKE, NAMED, TECH, BUILD, LAWS, LEVELS, SPY, EVENTS, STEPS };
+const data = { DEPOSIT, URAN, REAC, ORE, ENRI, BOMB, START, WEEKS, GOODS, LIST, GOV, BLOCS, PACTS, REL, CLAIMS, HELD, RENAME, EQ, LINES, TECHREQ, GROUPS, AHEAD, EXTRA, CIVIL, FOCUS, MAKE, NAMED, TECH, BUILD, LAWS, LEVELS, SPY, EVENTS, STEPS };
 if (typeof module !== 'undefined') module.exports = data; else root.Data = data;
 })(this);
