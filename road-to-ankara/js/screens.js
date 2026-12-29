@@ -19,7 +19,7 @@ function pick1(a, cur, act, cls) { return a.map(function (x) { return '<button c
 
 function render() {
  if (!G) return startScr(); accent(G.P[G.me.party] ? G.P[G.me.party].col : ''); var m = G.me, P = G.P[m.party], a = pollAvg(), app = document.querySelector('.app'), sc = app ? $('main').scrollTop : 0, keep = app && UI.last === UI.s, i, dots = ''; UI.last = UI.s;
- var L = P && P.lead === 'me', pl = isHead() ? T('Bütçe dengesi', 'Budget balance') : L ? T('Parti kasası', 'Party funds') : T('Kişisel bütçe', 'Personal funds'), pv = isHead() ? pct(G.eco.bal) : L ? money(P.money) : money(m.money); for (i = 0; i < 7; i++) dots += '<i class="' + (i < m.time ? 'on' : '') + '"></i>';
+ var L = P && P.lead === 'me', pl = isHead() ? T('Hazine', 'Treasury') : L ? T('Parti kasası', 'Party funds') : T('Kişisel bütçe', 'Personal funds'), pv = isHead() ? bn(trs().cash) : L ? money(P.money) : money(m.money); for (i = 0; i < 7; i++) dots += '<i class="' + (i < m.time ? 'on' : '') + '"></i>';
  if (UI.s === 'kulis') G.rum.forEach(function (r) { r.s = 1; }); // opening the page clears its counter
  var nx = nextEv()[0], cnt = { inbox: G.q.length, deals: G.agr.filter(function (o) { return !o.st && o.a.id === 'me'; }).length, tbmm: G.bills.filter(function (b) { return b.st < 4; }).length, camp: G.camp ? '!' : 0, kulis: G.rum.filter(function (r) { return !r.v && !r.s; }).length };
  function kp(l, v, x, c, ti) { return '<div class="' + (c || '') + '" title="' + esc(ti || '') + '"><small>' + l + '</small><b>' + v + '</b> ' + (x || '') + '</div>'; }

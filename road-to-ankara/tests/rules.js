@@ -74,4 +74,16 @@ const finite=(o,p='',out=[])=>{for(const k in o){const v=o[k];if(typeof v==='num
  E=mk();E.G.tru.akp=-70;E.coalMonth();T('a warning comes first',E.G.q.some(q=>q.k==='coalw')&&E.isGovP('iyi'));E.G.q=[];for(let i=0;i<60&&E.isGovP('iyi');i++){E.G.day+=30;E.coalMonth()}T('then the partner ends it',!E.isGovP('iyi'));
  E=mk(2);T('parliamentary partner',E.inCoal(),E.G.gov.party);E.coalExit(0);let v=0,inv=0;for(let i=0;i<60&&!E.G.over;i++){E.tick();if(E.G.gov.party!=='akp'||E.G.gov.ally.length||E.G.cal.gen-E.G.day<100)v=1;while(E.G.q.length){const q=E.G.q[0];if(q.k==='coal'||q.k==='cinv')inv=1;const o=E.EV[q.k].o(q.c);E.runEv(q,q.k==='coal'||q.k==='cinv'?o.length-1:0);if(E.G.q[0]===q)E.G.q.shift()}if(E.isGovP('iyi')&&!E.G.els.slice(1).length)v=-9}T('parliamentary government falls or is rebuilt without you',v===1,[v,inv,E.G.gov.party,E.G.gov.ally]);
 }
+{ // Treasury
+ const mk=(f)=>{const E=NG({seed:5,party:'chp',role:'pres',il:6});E.G.nodeath=1;for(let i=0;i<3;i++){E.tick();E.G.q=[]}f&&f(E);return E};const go=(E,w)=>{for(let i=0;i<w&&!E.G.over;i++){E.tick();E.G.q=E.G.q.filter(q=>q.k==='cash');if(E.G.q.length){E.G._c=1;E.G.q=[]}E.G.night=null}};
+ let E=mk(),e=E.G.eco,t=E.trs();T('treasury starts with cash',E.trsMonths()>1&&E.trsMonths()<2,E.trsMonths());T('starting revenue unchanged',Math.abs(E.budCalc().rev-20.3)<1.2,E.budCalc().rev);
+ let c=t.cash,d=e.debt;E.trsAdd(2,0);T('a lira loan adds debt and cash',Math.abs(e.debt-d-2)<.01&&Math.abs(t.cash-c-E.tlp(2))<1);let r=e.res;E.trsAdd(1,1);T('a dollar loan adds reserves',e.res>r);E.trsAdd(-1,1);T('repaying takes them back',Math.abs(e.res-r)<.01);
+ c=t.cash;E.fx({debt:1});T('a cost is paid from the account',Math.abs(t.cash-c+E.tlp(1))<1);
+ const pk=E.txPeak('corptax');T('company tax earns less past its peak',E.txGain('corptax',pk)>E.txGain('corptax',40)&&E.txGain('corptax',pk)>E.txGain('corptax',20),pk);const a0=E.G.pol.audit;E.G.pol.audit=90;T('enforcement moves the peak up',E.txPeak('corptax')>pk);E.G.pol.audit=a0;
+ e.cds=400;const g=E.trust01();e.cds=1500;T('lenders walk away at high risk',g===1&&E.trust01()<.05,E.trust01());
+ E=mk(E=>{for(const k in E.G.gov.bud)E.G.gov.bud[k]*=1.6});go(E,208);T('reckless spending runs the account dry',E.G._c===1,E.trsMonths());T('no NaN in a crisis',!finite(E.G).length,finite(E.G).slice(0,4));
+ E=mk();go(E,208);T('ordinary budgets do not',!E.G._c&&E.G.eco.debt<60,E.G.eco.debt);
+ E=mk();E.G.eco.debt=120;d=E.G.eco.debt;E.runEv(E.ask('cash',{})||E.G.q[0],4);T('default cuts the debt and closes markets',E.G.eco.debt<d*.7&&E.trust01()<.1,[E.G.eco.debt,E.trust01()]);T('no second default at once',!!E.EV.cash.o({})[4].no);E.G.q=[];go(E,60);T('no NaN after default',!finite(E.G).length,finite(E.G).slice(0,4));
+ E=mk();delete E.G.tre;d=E.G.eco.debt;E.sysInit(1);T('an old save gets a treasury',E.G.tre.cash>0&&E.G.eco.debt===d);go(E,30);T('and plays on',!finite(E.G).length,finite(E.G).slice(0,4));
+}
 console.log('passed',ok,'failed',bad.length);bad.forEach(b=>console.log(' ✗',b.slice(0,260)));
