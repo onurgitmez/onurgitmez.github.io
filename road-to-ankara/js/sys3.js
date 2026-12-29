@@ -8,6 +8,16 @@ function relVote(b) {
  var m = G.me.party; if (!amLead() || !(seatsNow()[m] > 0) || !b.line[m]) return;
  G.pl.forEach(function (p) { if (p === 'oth' || p === m || !b.line[p]) return; var u = trust(p); G.tru[p] = cl(u + (b.line[p] === b.line[m] ? 1.6 * (1 - Math.max(0, u) / 60) : -.8), -100, 100); });
 }
+/* Attacking or backing the government is noticed by every party. Points of relations out of 100; w is the weight of the act.
+   A partner who attacks its own government hurts the coalition far more than an opponent does. */
+function critMap(w, back) {
+ var o = {}, m = G.me.party, inn = isRule(); if (!amLead() || isHead()) return o;
+ G.pl.forEach(function (p) { if (p === 'oth' || p === m) return; var v = p === G.gov.party ? (inn ? -5 : -2) : isGovP(p) ? (inn ? -2 : -1) : back ? (inn ? -.5 : 0) : 1; if (back) v = isGovP(p) ? -v * (inn ? .6 : .75) : v; if (v) o[p] = v * w; }); return o;
+}
+function crit(w, back) { var o = critMap(w, back); for (var p in o) trustAdd(p, o[p] * 2); }
+function critTx(d, w, back) { // adds the effect on the leading governing party to an option's description
+ var v = critMap(w, back)[G.gov.party]; if (!v) return d; var s = (v > 0 ? '+' : '−') + Math.round(Math.abs(v) * 10) / 10, n = G.P[G.gov.party].n; return [(d[0] ? d[0] + ' · ' : '') + n + ' ile ilişki ' + s.replace('.', ','), (d[1] ? d[1] + ' · ' : '') + 'Relations with ' + n + ' ' + s];
+}
 /* why a merger is out of reach, or null */
 function mgNo(p) {
  if (!amLead()) return ['Genel başkan olmalısınız', 'You must lead your party']; if (G.camp) return ['Seçim döneminde olmaz', 'Not during a campaign']; if (isHead()) return ['Ülkeyi yönetirken olmaz', 'Not while governing'];

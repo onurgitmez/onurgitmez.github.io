@@ -63,4 +63,9 @@ const finite=(o,p='',out=[])=>{for(const k in o){const v=o[k];if(typeof v==='num
  const a=E.NAT_().iyi,z=E.NAT_().zafer;E.mgDo('zafer');const c=E.NAT_().iyi;T('merger gains some, not all, of their votes',c>a&&c<a+z,[a,z,c]);T('merged party is gone',!E.G.pl.includes('zafer'));T('600 MPs after merger',mps(E).n===600&&!mps(E).dup&&!mps(E).ghost,mps(E));T('faction weights sum to 100',E.G.P.iyi.fac.reduce((s,f)=>s+f.w,0)===100);
  const n=E.G.P.iyi.fac.length,v=E.NAT_().iyi,id=E.facSplit(E.G.P.iyi,n-1);T('split creates a party and costs votes',!!id&&E.NAT_().iyi<v&&E.G.P.iyi.fac.length===n-1,[id,v,E.NAT_().iyi]);T('600 MPs after split',mps(E).n===600&&!mps(E).dup&&!mps(E).ghost,mps(E));run(E,52);T('no NaN a year later',!finite(E.G).length,finite(E.G).slice(0,5));
 }
+{ // criticising the government moves relations, more so for a coalition partner
+ const go=(partner,ev)=>{const E=NG({party:'iyi',role:'gb',seed:5});E.govChange(E.G.P.chp.lead,'chp',partner?['chp','iyi','deva']:['chp','deva']);E.G.q=[];E.G.tru={};if(ev==='back')E.crit(1,1);else E.crit(1);return[E.relOf('chp'),E.relOf('deva'),E.relOf('akp')]};
+ const a=go(true),b=go(false),c=go(true,'back');T('partner criticism costs more',a[0]<b[0]&&b[0]<50,[a,b]);T('other partners notice too',a[1]<50,a);T('the opposition likes it',a[2]>50&&b[2]>50,[a,b]);T('defending the government helps',c[0]>50&&c[2]<=50,c);
+ const E=NG({party:'chp',role:'pres',seed:5});T('no effect when you head the government',!Object.keys(E.critMap(1)).length);
+}
 console.log('passed',ok,'failed',bad.length);bad.forEach(b=>console.log(' ✗',b.slice(0,260)));
