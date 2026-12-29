@@ -160,7 +160,7 @@ var NSW = null; function natSeg(s) { if (!NSW) { NSW = new Array(NS).fill(0); fo
 var NEWP = { base: -5.4, pop: .05, org: .05, rec: .01, max: -.6, up: .04, down: .025, gov: .03 };
 function ownGoal() {
  var F = G.P[G.me.party]; if (!F || !F.y0 || F.par != null || F.lead !== 'me') return null; var K = NEWP;
- return Math.min(K.max, K.base + G.me.pop * K.pop + avgOrg(F) * K.org + G.me.rec * K.rec) + (isGovP(F.id) ? cl((approve() - 45) * K.gov, -1.6, .3) : 0);
+ return Math.min(K.max, K.base + G.me.pop * K.pop + avgOrg(F) * K.org + G.me.rec * K.rec) + (F.mgb || 0) + (isGovP(F.id) ? cl((approve() - 45) * K.gov, -1.6, .3) : 0);
 }
 function ownBase() {
  var goal = ownGoal(), F = G.P[G.me.party]; if (goal == null) return; if (!F.Bz) F.Bz = F.B.slice();

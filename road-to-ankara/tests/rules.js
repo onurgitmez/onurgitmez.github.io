@@ -56,4 +56,11 @@ const finite=(o,p='',out=[])=>{for(const k in o){const v=o[k];if(typeof v==='num
  E=start();work(E,156,55);const a=n(E);T('worked new party passes 7% in three years',a>7,a);work(E,78,20);T('falls when the leader loses popularity',n(E)<a*.6,[a,n(E)]);
  E=start();work(E,190,70);const id=E.G.me.party;E.govChange('me',id,[id]);E.G.q=[];const b=n(E);for(let i=0;i<52;i++){Object.assign(E.G.eco,{infl:110,un:17,growth:-6});E.tick();E.G.q=[];E.G.night=null}T('collapse in office costs votes',n(E)<b*.7,[b,n(E)]);
 }
+{ // early elections, relations, mergers and splits
+ let E=NG({party:'iyi',role:'gb',seed:5});const early=(d)=>{const G=E.G;G.bills=[];G.pl.forEach(p=>{if(p!=='oth')G.P[p].last=E.NAT_()[p]});G.P.akp.last=E.NAT_().akp+d;E.mkBill({k:'early',t:['a','b'],by:'me',bp:'iyi',gov:false});const b=G.bills[0];E.setLines(b);G.bills=[];return b.line.akp};
+ E.govChange(E.G.P.chp.lead,'chp',['chp']);E.G.q=[];T('main opposition backs early elections at -5 points',early(.05)===1);T('but not after a collapse',early(.13)===-1);
+ E=NG({party:'iyi',role:'gb',seed:5});T('no merger without relations',!!E.mgNo('zafer'));T('no merger across the spectrum',(E.trustAdd('tip',100),!!E.mgNo('tip')));E.trustAdd('zafer',60);T('merger open once close',!E.mgNo('zafer'),E.mgNo('zafer'));
+ const a=E.NAT_().iyi,z=E.NAT_().zafer;E.mgDo('zafer');const c=E.NAT_().iyi;T('merger gains some, not all, of their votes',c>a&&c<a+z,[a,z,c]);T('merged party is gone',!E.G.pl.includes('zafer'));T('600 MPs after merger',mps(E).n===600&&!mps(E).dup&&!mps(E).ghost,mps(E));T('faction weights sum to 100',E.G.P.iyi.fac.reduce((s,f)=>s+f.w,0)===100);
+ const n=E.G.P.iyi.fac.length,v=E.NAT_().iyi,id=E.facSplit(E.G.P.iyi,n-1);T('split creates a party and costs votes',!!id&&E.NAT_().iyi<v&&E.G.P.iyi.fac.length===n-1,[id,v,E.NAT_().iyi]);T('600 MPs after split',mps(E).n===600&&!mps(E).dup&&!mps(E).ghost,mps(E));run(E,52);T('no NaN a year later',!finite(E.G).length,finite(E.G).slice(0,5));
+}
 console.log('passed',ok,'failed',bad.length);bad.forEach(b=>console.log(' ✗',b.slice(0,260)));
